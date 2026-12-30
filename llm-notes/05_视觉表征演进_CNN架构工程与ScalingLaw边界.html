@@ -1,0 +1,2307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>第 5 讲：视觉表征演进、CNN 架构工程与 Scaling Law 边界 | 大模型算法深度讲义</title>
+  <!-- KaTeX CSS with fallback -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"
+        onerror="this.onerror=null;this.href='https://unpkg.com/katex@0.16.11/dist/katex.min.css';" />
+  <style>
+    :root {
+      --bg: #FAF9F5;
+      --surface: #FFFFFF;
+      --surface-2: #F3F1EA;
+      --surface-code: #1E222D;
+      --text: #1B1F27;
+      --text-secondary: #4B5565;
+      --text-muted: #737D8C;
+      --border: #E5E0D5;
+      --border-strong: #D1CBBF;
+      --accent: #2563EB;
+      --accent-soft: #EFF6FF;
+      --accent-text: #1D4ED8;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.07);
+      --radius: 12px;
+      --radius-sm: 8px;
+      --sidebar-w: 276px;
+      --topbar-h: 58px;
+      /* Semantic callouts */
+      --intuition-bg: #EFF6FF; --intuition-bd: #3B82F6; --intuition-fg: #1E40AF;
+      --correction-bg: #FFFBEB; --correction-bd: #D97706; --correction-fg: #92400E;
+      --math-bg: #F5F3FF; --math-bd: #7C3AED; --math-fg: #5B21B6;
+      --warn-bg: #FFF1F2; --warn-bd: #E11D48; --warn-fg: #9F1239;
+      --ok-bg: #ECFDF5; --ok-bd: #059669; --ok-fg: #065F46;
+    }
+    [data-theme="dark"] {
+      --bg: #0D1117;
+      --surface: #161B22;
+      --surface-2: #1E2530;
+      --surface-code: #0B0E14;
+      --text: #E6EDF3;
+      --text-secondary: #B1BAC4;
+      --text-muted: #8B949E;
+      --border: #2B3340;
+      --border-strong: #3D4756;
+      --accent: #60A5FA;
+      --accent-soft: rgba(96, 165, 250, 0.14);
+      --accent-text: #BFDBFE;
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.4);
+      --intuition-bg: rgba(59, 130, 246, 0.12); --intuition-bd: #60A5FA; --intuition-fg: #BFDBFE;
+      --correction-bg: rgba(245, 158, 11, 0.12); --correction-bd: #FBBF24; --correction-fg: #FDE68A;
+      --math-bg: rgba(139, 92, 246, 0.13); --math-bd: #A78BFA; --math-fg: #DDD6FE;
+      --warn-bg: rgba(244, 63, 94, 0.12); --warn-bd: #FB7185; --warn-fg: #FECDD3;
+      --ok-bg: rgba(16, 185, 129, 0.12); --ok-bd: #34D399; --ok-fg: #A7F3D0;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: calc(var(--topbar-h) + 20px); }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 16px;
+      line-height: 1.82;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* Top Navigation Bar */
+    .topbar {
+      position: fixed; top: 0; left: 0; right: 0; height: var(--topbar-h);
+      background: color-mix(in srgb, var(--surface) 88%, transparent);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 20px; z-index: 100; gap: 12px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand {
+      font-weight: 700; font-size: 14px; letter-spacing: 0.02em;
+      color: var(--accent); display: flex; align-items: center; gap: 8px;
+      white-space: nowrap; text-decoration: none;
+    }
+    .brand-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+    .chapter-pills { display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+    .chapter-pills::-webkit-scrollbar { display: none; }
+    .chapter-pill {
+      text-decoration: none; font-size: 12.5px; font-weight: 600;
+      padding: 4px 9px; border-radius: 6px; color: var(--text-secondary);
+      border: 1px solid transparent; transition: all 0.15s; white-space: nowrap;
+    }
+    .chapter-pill:hover { background: var(--surface-2); color: var(--text); }
+    .chapter-pill.active { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+    .topbar-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .icon-btn {
+      background: var(--surface-2); color: var(--text-secondary); border: 1px solid var(--border);
+      border-radius: 7px; padding: 5px 10px; font-size: 12.5px; font-weight: 500;
+      cursor: pointer; transition: all 0.15s; display: inline-flex; align-items: center; gap: 5px;
+    }
+    .icon-btn:hover { color: var(--text); border-color: var(--border-strong); }
+    .progress-track { position: fixed; top: var(--topbar-h); left: 0; right: 0; height: 2.5px; background: transparent; z-index: 101; }
+    .progress-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.1s linear; }
+    /* Main Layout */
+    .layout {
+      display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+      max-width: 1280px; margin: var(--topbar-h) auto 0; min-height: calc(100vh - var(--topbar-h));
+    }
+    .sidebar {
+      position: sticky; top: var(--topbar-h); height: calc(100vh - var(--topbar-h));
+      overflow-y: auto; padding: 24px 16px 32px 20px;
+      border-right: 1px solid var(--border); font-size: 13.5px;
+    }
+    .sidebar-section-title {
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--text-muted); margin: 18px 0 8px 8px;
+    }
+    .sidebar-section-title:first-child { margin-top: 0; }
+    .toc-list { list-style: none; padding: 0; margin: 0; }
+    .toc-list li { margin: 2px 0; }
+    .toc-link {
+      display: block; text-decoration: none; color: var(--text-secondary);
+      padding: 5px 10px; border-radius: 6px; border-left: 2px solid transparent;
+      line-height: 1.45; transition: all 0.15s;
+    }
+    .toc-link.toc-h3 { padding-left: 22px; font-size: 12.5px; color: var(--text-muted); }
+    .toc-link:hover { background: var(--surface-2); color: var(--text); }
+    .toc-link.active { color: var(--accent); background: var(--accent-soft); border-left-color: var(--accent); font-weight: 600; }
+    .series-list { list-style: none; padding: 0; margin: 8px 0 0; }
+    .series-list a {
+      display: flex; gap: 7px; text-decoration: none; color: var(--text-muted);
+      padding: 5px 8px; border-radius: 6px; font-size: 12.5px; line-height: 1.4;
+    }
+    .series-list a:hover { background: var(--surface-2); color: var(--text); }
+    .series-list a.current { color: var(--accent); font-weight: 600; background: var(--accent-soft); }
+    /* Article Content */
+    .content { padding: 36px 48px 80px; max-width: 920px; width: 100%; margin: 0 auto; }
+    .hero {
+      background: linear-gradient(135deg, var(--accent-soft) 0%, var(--surface) 72%);
+      border: 1px solid var(--border); border-radius: 16px;
+      padding: 32px 34px; margin-bottom: 36px; box-shadow: var(--shadow-sm);
+    }
+    .hero-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--border); color: var(--text-secondary);
+    }
+    .badge-accent { background: var(--accent); color: #fff; border-color: transparent; }
+    .hero h1 { font-size: 29px; line-height: 1.3; margin: 0 0 12px; letter-spacing: -0.015em; }
+    .hero-sub { font-size: 15.5px; color: var(--text-secondary); margin: 0 0 20px; line-height: 1.7; }
+    .hero-tags { display: flex; flex-wrap: wrap; gap: 7px; }
+    .hero-tag {
+      font-size: 12px; padding: 3px 9px; border-radius: 6px;
+      background: var(--surface-2); color: var(--text-secondary); border: 1px solid var(--border);
+    }
+    h2 {
+      font-size: 22px; line-height: 1.35; margin: 46px 0 16px; padding-bottom: 10px;
+      border-bottom: 1.5px solid var(--border); letter-spacing: -0.01em;
+      display: flex; align-items: baseline; gap: 10px;
+    }
+    h2 .sec-num { font-size: 14px; font-weight: 700; color: var(--accent); font-family: "JetBrains Mono", monospace; }
+    h3 { font-size: 17.5px; line-height: 1.4; margin: 28px 0 12px; color: var(--text); }
+    h4 { font-size: 15.5px; margin: 20px 0 8px; color: var(--text); }
+    p { margin: 0 0 15px; color: var(--text); }
+    ul, ol { margin: 0 0 16px; padding-left: 22px; }
+    li { margin-bottom: 7px; }
+    strong { color: var(--text); font-weight: 650; }
+    code {
+      font-family: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+      font-size: 0.87em; padding: 2px 6px; border-radius: 5px;
+      background: var(--surface-2); color: var(--accent-text); border: 1px solid var(--border);
+    }
+    pre {
+      background: var(--surface-code); color: #E2E8F0; border-radius: var(--radius-sm);
+      padding: 16px 18px; overflow-x: auto; margin: 18px 0; font-size: 13.5px; line-height: 1.65;
+      border: 1px solid var(--border); position: relative;
+    }
+    pre code { background: none; border: none; padding: 0; color: inherit; font-size: inherit; }
+    /* Callout Boxes */
+    .callout {
+      border-radius: var(--radius); padding: 16px 20px; margin: 20px 0;
+      border: 1px solid var(--border); border-left-width: 4px;
+    }
+    .callout-title { font-weight: 700; font-size: 14.5px; margin-bottom: 8px; display: flex; align-items: center; gap: 7px; }
+    .callout p:last-child, .callout ul:last-child { margin-bottom: 0; }
+    .callout-intuition { background: var(--intuition-bg); border-left-color: var(--intuition-bd); }
+    .callout-intuition .callout-title { color: var(--intuition-fg); }
+    .callout-correction { background: var(--correction-bg); border-left-color: var(--correction-bd); }
+    .callout-correction .callout-title { color: var(--correction-fg); }
+    .callout-math { background: var(--math-bg); border-left-color: var(--math-bd); }
+    .callout-math .callout-title { color: var(--math-fg); }
+    .callout-warn { background: var(--warn-bg); border-left-color: var(--warn-bd); }
+    .callout-warn .callout-title { color: var(--warn-fg); }
+    .callout-ok { background: var(--ok-bg); border-left-color: var(--ok-bd); }
+    .callout-ok .callout-title { color: var(--ok-fg); }
+    /* Collapsible Math Derivations */
+    details.derivation {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); margin: 18px 0; overflow: hidden; box-shadow: var(--shadow-sm);
+    }
+    details.derivation summary {
+      cursor: pointer; padding: 13px 18px; font-weight: 600; font-size: 14.5px;
+      color: var(--accent); background: var(--surface-2); list-style: none;
+      display: flex; align-items: center; justify-content: space-between; user-select: none;
+    }
+    details.derivation summary::-webkit-details-marker { display: none; }
+    details.derivation summary::after { content: "展开推导 ▾"; font-size: 12px; color: var(--text-muted); font-weight: 500; }
+    details.derivation[open] summary::after { content: "收起 ▴"; }
+    details.derivation .deriv-body { padding: 18px 20px; border-top: 1px solid var(--border); }
+    /* Tables */
+    .table-wrap { overflow-x: auto; margin: 20px 0; border-radius: var(--radius); border: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--surface); }
+    th, td { padding: 11px 14px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: var(--surface-2); font-weight: 700; color: var(--text); white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: color-mix(in srgb, var(--accent-soft) 35%, transparent); }
+    /* SVG Diagram & Interactive Widget Cards */
+    .diagram-box, .widget-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 20px 22px; margin: 24px 0; box-shadow: var(--shadow-sm);
+    }
+    .diagram-box svg { width: 100%; height: auto; display: block; }
+    .diagram-caption { font-size: 13px; color: var(--text-muted); text-align: center; margin-top: 12px; }
+    .widget-header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 8px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
+    }
+    .widget-title { font-weight: 700; font-size: 15.5px; display: flex; align-items: center; gap: 8px; }
+    .widget-badge { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+    .controls-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin: 14px 0; }
+    .control-item { background: var(--surface-2); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border); }
+    .control-label { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--text-secondary); }
+    .control-val { font-family: "JetBrains Mono", monospace; color: var(--accent); }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+    .w-btn {
+      padding: 6px 12px; font-size: 13px; font-weight: 600; border-radius: 7px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      cursor: pointer; transition: all 0.15s;
+    }
+    .w-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .w-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .metrics-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px; margin-top: 14px; }
+    .metric-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; text-align: center; }
+    .metric-label { font-size: 11.5px; color: var(--text-muted); margin-bottom: 3px; }
+    .metric-num { font-size: 17px; font-weight: 700; font-family: "JetBrains Mono", monospace; color: var(--accent); }
+    .metric-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+    canvas.lab-canvas { width: 100%; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); display: block; }
+    .inspector-bar {
+      margin-top: 10px; padding: 9px 13px; border-radius: 8px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      font-size: 12.5px; font-family: "JetBrains Mono", "PingFang SC", monospace;
+      color: var(--text-secondary); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px;
+    }
+    /* Two-column Grid Cards */
+    .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin: 18px 0; }
+    .mini-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; }
+    .mini-card h4 { margin: 0 0 8px; font-size: 15px; color: var(--accent); }
+    .mini-card p:last-child, .mini-card ul:last-child { margin-bottom: 0; }
+    /* Timeline Strip */
+    .timeline-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px; margin: 18px 0;
+    }
+    .tl-node {
+      background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--accent);
+      border-radius: 10px; padding: 11px 13px;
+    }
+    .tl-year { font-family: "JetBrains Mono", monospace; font-size: 12.5px; font-weight: 700; color: var(--accent); }
+    .tl-title { font-weight: 700; font-size: 14px; margin: 3px 0; color: var(--text); }
+    .tl-desc { font-size: 12.5px; color: var(--text-secondary); line-height: 1.48; }
+    /* Quiz / Self-Check */
+    .quiz-item { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; margin: 14px 0; }
+    .quiz-q { font-weight: 650; margin-bottom: 10px; }
+    .quiz-item details summary { cursor: pointer; font-size: 13.5px; color: var(--accent); font-weight: 600; }
+    .quiz-item details .quiz-a { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); font-size: 14.5px; color: var(--text-secondary); }
+    /* Footer Chapter Nav */
+    .chapter-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 52px; padding-top: 24px; border-top: 1.5px solid var(--border); }
+    .nav-card {
+      text-decoration: none; background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px 18px; transition: all 0.15s; display: block;
+    }
+    .nav-card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: var(--shadow-md); }
+    .nav-card.next { text-align: right; }
+    .nav-dir { font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
+    .nav-title { font-size: 14.5px; font-weight: 700; color: var(--text); }
+    /* KaTeX overflow protection */
+    .katex-display { overflow-x: auto; overflow-y: hidden; padding: 6px 0; }
+    /* Responsive */
+    .mobile-toc-btn { display: none; }
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar {
+        position: fixed; left: 0; top: var(--topbar-h); bottom: 0; width: 280px;
+        background: var(--surface); z-index: 95; transform: translateX(-105%);
+        transition: transform 0.22s ease; box-shadow: var(--shadow-md);
+      }
+      .sidebar.open { transform: translateX(0); }
+      .mobile-toc-btn { display: inline-flex; }
+      .content { padding: 24px 18px 60px; }
+      .hero { padding: 22px 20px; }
+      .hero h1 { font-size: 23px; }
+      .chapter-nav { grid-template-columns: 1fr; }
+    }
+    @media print {
+      .topbar, .sidebar, .progress-track, .chapter-nav, .widget-card .controls-grid, .widget-card .btn-group { display: none !important; }
+      .layout { display: block; margin-top: 0; }
+      .content { max-width: 100%; padding: 0; }
+      details.derivation { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Fixed Top Navigation Bar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="icon-btn mobile-toc-btn" id="mobileTocBtn" aria-label="展开目录">☰ 目录</button>
+      <a class="brand" href="05_视觉表征演进_CNN架构工程与ScalingLaw边界.html">
+        <span class="brand-dot"></span>大模型算法深度讲义
+      </a>
+      <nav class="chapter-pills" aria-label="讲义导航">
+        <a class="chapter-pill" href="01_稀疏表示_压缩感知与模型剪枝稀疏注意力.html">01 稀疏表示</a>
+        <a class="chapter-pill" href="02_强化学习原理_状态估计与最优控制实践.html">02 强化学习</a>
+        <a class="chapter-pill" href="03_后训练SFT_目标检测演进与神经网络建模大统一.html">03 SFT与检测</a>
+        <a class="chapter-pill" href="04_生成式模型全景_GAN_VAE与扩散模型实战排障.html">04 生成模型</a>
+        <a class="chapter-pill active" href="05_视觉表征演进_CNN架构工程与ScalingLaw边界.html">05 视觉与CNN</a>
+        <a class="chapter-pill" href="06_模型量化数学本质_期望松弛与李群流形优化.html">06 模型量化</a>
+        <a class="chapter-pill" href="07_GPU微架构_GEMM性能工程与分布式并行本质.html">07 GPU与GEMM</a>
+        <a class="chapter-pill" href="08_大模型算法数学原理全景与深度学习路线.html">08 算法全景</a>
+      </nav>
+    </div>
+    <div class="topbar-actions">
+      <button class="icon-btn" id="expandAllBtn">展开全部推导</button>
+      <button class="icon-btn" id="themeToggle">🌙 深色</button>
+    </div>
+  </header>
+  <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+
+  <!-- Main Grid Layout -->
+  <div class="layout">
+    <!-- Sticky Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-section-title">本讲目录</div>
+      <ul class="toc-list" id="tocList"></ul>
+
+      <div class="sidebar-section-title">全系列 8 讲</div>
+      <ul class="series-list">
+        <li><a href="01_稀疏表示_压缩感知与模型剪枝稀疏注意力.html"><span>01</span><span>稀疏表示、压缩感知与模型剪枝 / 稀疏注意力</span></a></li>
+        <li><a href="02_强化学习原理_状态估计与最优控制实践.html"><span>02</span><span>强化学习原理、状态估计与最优控制实践</span></a></li>
+        <li><a href="03_后训练SFT_目标检测演进与神经网络建模大统一.html"><span>03</span><span>后训练 SFT、目标检测演进与神经网络建模大统一</span></a></li>
+        <li><a href="04_生成式模型全景_GAN_VAE与扩散模型实战排障.html"><span>04</span><span>生成式模型全景：GAN、VAE 与扩散模型实战排障</span></a></li>
+        <li><a class="current" href="05_视觉表征演进_CNN架构工程与ScalingLaw边界.html"><span>05</span><span>视觉表征演进、CNN 架构工程与 Scaling Law 边界</span></a></li>
+        <li><a href="06_模型量化数学本质_期望松弛与李群流形优化.html"><span>06</span><span>模型量化数学本质、期望松弛与李群流形优化</span></a></li>
+        <li><a href="07_GPU微架构_GEMM性能工程与分布式并行本质.html"><span>07</span><span>GPU 微架构、GEMM 性能工程与分布式并行本质</span></a></li>
+        <li><a href="08_大模型算法数学原理全景与深度学习路线.html"><span>08</span><span>大模型算法数学原理全景与深度学习路线</span></a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Article -->
+    <main class="content">
+      <!-- Hero Banner -->
+      <section class="hero">
+        <div class="hero-meta">
+          <span class="badge badge-accent">第 5 讲</span>
+          <span class="badge">视觉表征 × CNN 架构 × 算子工程</span>
+          <span class="badge">算法与 Infra 交叉核心</span>
+        </div>
+        <h1>视觉表征演进、CNN 架构工程与 Scaling Law 边界</h1>
+        <p class="hero-sub">
+          穿透“调包训分类器”的表层，从多模态表征百年演进史出发，拆解 Tiny-ImageNet 训练排障、BatchNorm 地形平滑机理、ResNet 与 Depthwise/Group Conv 到 RepLKNet 大核重参数化的架构哲学，打通 <code>im2col/Implicit GEMM</code> 与 <code>Winograd</code> 在 GPU Tensor Core 与手机端芯片上的硬件分流逻辑，最终厘清 SGD 泛化之谜与 Scaling Law 的适用边界。
+        </p>
+        <div class="hero-tags">
+          <span class="hero-tag">SIFT / MFCC / TF-IDF</span>
+          <span class="hero-tag">ViT Patch 物理直觉</span>
+          <span class="hero-tag">BatchNorm Lipschitz 平滑</span>
+          <span class="hero-tag">Group Conv ↔ GQA</span>
+          <span class="hero-tag">RepLKNet 结构重参数化</span>
+          <span class="hero-tag">Implicit GEMM vs Winograd</span>
+          <span class="hero-tag">Flat Minima &amp; Scaling Law</span>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- SECTION 01 -->
+      <!-- ========================================================= -->
+      <h2 id="sec-representation"><span class="sec-num">01</span>多模态表征演进史：从手工启发式特征到深度学习统一表征</h2>
+
+      <p>
+        在深度学习统治多模态感知之前，机器学习面临的头号难题并非“怎么画分类超平面”，而是<strong>如何把形态各异的非结构化原始信号转化为定长、可比较的数值向量</strong>。图像是尺寸可变的 $H \times W \times 3$ 像素张量，音频是长度不定的一维声压波形，文本是长短悬殊的离散词元序列——传统统计学习模型（逻辑回归、SVM、随机森林、GBDT）无法直接吞下原始像素或波形，必须依赖人类领域专家手工设计<strong>特征提取器（Feature Extractor）</strong> $\phi(\cdot)$。
+      </p>
+
+      <h3>1.1 三大模态的经典手工特征与本质硬伤</h3>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>模态</th>
+              <th>经典手工表征</th>
+              <th>核心数学构造</th>
+              <th>致命局限与工程硬伤</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>图像 (Vision)</strong></td>
+              <td><strong>SIFT</strong> (Lowe, 1999/2004)<br/><strong>SURF</strong> (Bay, 2006)</td>
+              <td>多尺度高斯差分（DoG）极值检测 + 关键点主方向对齐 + $4\times 4$ 子块 $\times$ 8 方向梯度直方图 = <strong>128 维局部描述子</strong>（SURF 借积分图提速至 64 维）</td>
+              <td>① 大面积纯色、平滑或弱纹理区域（天空、白墙、纯色衣物）几乎无梯度极值，完全“失明”却丢失重要上下文语义；② 整图定长化需额外依赖 BoVW / VLAD 聚类；③ 历史上受严格商业专利封锁（美国专利至 2020 年才过期）</td>
+            </tr>
+            <tr>
+              <td><strong>音频 (Audio)</strong></td>
+              <td><strong>FFT / STFT</strong><br/><strong>MFCC</strong>（梅尔频率倒谱系数）</td>
+              <td>分帧加窗 STFT 转频域 $\to$ 梅尔刻度三角滤波器组映射（模拟人耳低频密、高频疏的非线性听觉）$\to$ 取对数能量 $\to$ DCT 去相关</td>
+              <td>强烈绑定<strong>人类语音发声与听觉先验</strong>；一旦迁移至工业机械异响、乐器泛音、动物声学或超声波场景，高频段的梅尔压缩直接抹杀关键判别频段</td>
+            </tr>
+            <tr>
+              <td><strong>文本 (NLP)</strong></td>
+              <td><strong>BoW</strong>（词袋模型）<br/><strong>TF-IDF</strong></td>
+              <td>统计词表 $|V|$ 中各词出现频次，并乘以逆文档频率权重抑制高频停用词</td>
+              <td>维度灾难（常达数万至百万维且高度稀疏）；彻底丢弃词序（“狗咬人”与“人咬狗”特征完全相同）；词项正交假设无法表达“汽车”与“轿车”的语义邻近</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <details class="derivation">
+        <summary>数学展开：SIFT 尺度空间 DoG、MFCC 梅尔尺度与 TF-IDF 闭式定义</summary>
+        <div class="deriv-body">
+          <p><strong>1. SIFT 的尺度不变性构造（Scale-Space Extrema）：</strong></p>
+          <p>对图像 $I(x,y)$ 与不同标准差 $\sigma$ 的二维高斯核 $G(x,y,\sigma)$ 做卷积构建尺度空间 $L(x,y,\sigma) = G(x,y,\sigma) * I(x,y)$，再用相邻尺度的<strong>高斯差分（DoG）</strong>近似尺度归一化的拉普拉斯算子 $\sigma^2 \nabla^2 G$：</p>
+          $$D(x,y,\sigma) = \big(G(x,y,k\sigma) - G(x,y,\sigma)\big) * I(x,y) = L(x,y,k\sigma) - L(x,y,\sigma)$$
+          <p>在当前像素的 $3\times 3$ 空间邻域及上下相邻尺度的 $2\times 9 = 18$ 个邻点（共 26 个邻居）中寻找局部极大/极小值，并通过二维 Hessian 矩阵特征值比值 $\frac{\text{Tr}(H)^2}{\det(H)} \lt \frac{(r+1)^2}{r}$ 滤除不稳定的边缘点。确定主方向后，在旋转对齐的 $16\times 16$ 窗口内划分为 $4\times 4$ 网格，每格统计 8 个方向的梯度直方图，拼接为 $4\times 4\times 8 = 128$ 维局部描述子并做 $L_2$ 截断归一化。</p>
+
+          <p><strong>2. MFCC 的梅尔频标变换：</strong></p>
+          $$m(f) = 2595 \log_{10}\!\left(1 + \frac{f}{700}\right)$$
+          <p>在梅尔刻度上均匀放置 $M$ 个三角带通滤波器，对每帧功率谱 $S_k$ 滤波取对数能量 $E_m = \ln\!\left(\sum_k S_k H_m(k)\right)$，最后施加离散余弦变换（DCT）得到近似互不相关的倒谱系数 $c_n = \sum_{m=1}^{M} E_m \cos\!\left[\frac{\pi n (m - 0.5)}{M}\right]$。</p>
+
+          <p><strong>3. TF-IDF 文档权重向量：</strong></p>
+          $$\text{TF-IDF}(t, d, \mathcal{D}) = \text{tf}(t, d) \cdot \log\!\left(\frac{|\mathcal{D}|}{1 + |\{d' \in \mathcal{D} : t \in d'\}|}\right)$$
+          <p>其中 $\text{tf}(t,d)$ 度量词 $t$ 在文档 $d$ 内的局部显著性，对数逆文档频率压制在全语料库 $\mathcal{D}$ 中泛滥的虚词。</p>
+        </div>
+      </details>
+
+      <h3>1.2 深度学习统一表征演进时间线（精准校准版）</h3>
+
+      <p>
+        深度学习的真正革命，是用<strong>梯度下降驱动的端到端可微网络</strong>取代人类手工编写的启发式特征——视觉、文本、音频三大模态在十余年间陆续完成了从“手工先验特征”到“端到端稠密表征（Dense Representation）”的范式大统一。
+      </p>
+
+      <div class="timeline-grid">
+        <div class="tl-node">
+          <div class="tl-year">1999 / 2004</div>
+          <div class="tl-title">SIFT 巅峰</div>
+          <div class="tl-desc">David Lowe 提出尺度不变特征变换，成为前深度学习时代视觉检索与匹配的黄金标准。</div>
+        </div>
+        <div class="tl-node">
+          <div class="tl-year">2012</div>
+          <div class="tl-title">AlexNet</div>
+          <div class="tl-desc">ILSVRC 2012 以 15.3% Top-5 错误率碾压传统手工特征（26.2%），引爆 GPU 深度学习浪潮。</div>
+        </div>
+        <div class="tl-node">
+          <div class="tl-year">2015</div>
+          <div class="tl-title">ResNet</div>
+          <div class="tl-desc">何恺明等提出残差连接突破百层退化壁垒，ILSVRC 2015 Top-5 错误率降至 3.57%，超越人类基准。</div>
+        </div>
+        <div class="tl-node">
+          <div class="tl-year">2017</div>
+          <div class="tl-title">Transformer</div>
+          <div class="tl-desc">Vaswani 等以纯自注意力替代循环与卷积，奠定现代大语言模型与多模态统一基座。</div>
+        </div>
+        <div class="tl-node">
+          <div class="tl-year">2018</div>
+          <div class="tl-title">BERT / GPT-1</div>
+          <div class="tl-desc">大规模预训练表征彻底终结 NLP 传统特征与碎片化小模型，开启预训练-微调新时代。</div>
+        </div>
+      </div>
+
+      <div class="callout callout-correction">
+        <div class="callout-title">⚠️ 课堂时间线与技术细节小纠偏</div>
+        <ul>
+          <li><strong>AlexNet 年份与精度</strong>：AlexNet 夺冠于 <strong>2012 年</strong>（非 2013 年），在 ImageNet-1K 上单模型 Top-1 准确率约 63.3%、Top-5 准确率约 84.7%（课堂口述的“56%”接近更早传统方法或简化复现的 Top-1 水平）。</li>
+          <li><strong>ResNet 年份</strong>：何恺明团队的 ResNet 发表于 <strong>2015 年底</strong>（ILSVRC 2015 冠军、CVPR 2016 最佳论文，非 2017 年），ResNet-50 Top-1 准确率约 76%，ResNet-152 约 78.3%。</li>
+          <li><strong>SIFT 提出时间与定长机制</strong>：SIFT 初版发表于 <strong>1999 年</strong>（ICCV）、完善于 2004 年（IJCV），距今约二十余年（并非“1980 年代/快 50 年”）。此外，每张图片提取出的 SIFT <strong>关键点数量随图像纹理复杂度动态变化</strong>，并非固定 64 个点；固定的是<strong>单个关键点的局部描述子维度（SIFT 为 128 维，SURF 为 64 维）</strong>。要将一张图的所有局部描述子汇总为定长全图向量，传统方法通常还需借助 <strong>BoVW（视觉词袋）</strong>、VLAD 或 Fisher Vector 编码。</li>
+          <li><strong>语音领域转折点</strong>：语音端到端深度学习的演进节点分别为 Deep Speech（2014）、LAS（2015）、自监督预训练 wav2vec 2.0（2020）与多任务弱监督 Whisper（2022），其中现代语音大模型常保留对数梅尔谱（Log-Mel）作为轻量前端，但彻底交由深层 Transformer 提取高阶声学与语义表征。</li>
+        </ul>
+      </div>
+
+      <h3>1.3 核心洞见：神经网络强在「通用特征提取」，而非单纯的分类边界</h3>
+
+      <p>
+        一个常被忽视但极具启发性的实证现象是：当你用 ResNet 在图像分类任务上训练完毕，如果把倒数第二层（全局平均池化后）输出的 2048 维稠密 Embedding 导出，<strong>扔掉神经网络自带的最后一层线性分类头（<code>nn.Linear + Softmax</code>），改喂给传统的 SVM（RBF 核或线性最大间隔）或 GBDT（XGBoost / LightGBM）</strong>，在大量中小规模及迁移任务上，最终分类精度往往<strong>持平甚至超越原神经网络</strong>！
+      </p>
+
+      <div class="callout callout-intuition">
+        <div class="callout-title">💡 底层机理：为何「深度表征 + 传统分类器」和「表格数据上的 GBDT」如此坚挺？</div>
+        <ul>
+          <li><strong>神经网络的核心贡献是流形展平（Manifold Unfolding）</strong>：深度网络通过几十层非线性复合变换，把原本在像素空间高度纠缠的非结构化流形，映射成一个近似<strong>线性可分的高维语义特征空间</strong>。到了最后一层，单个线性分类头受交叉熵驱动，只追求拉大正确类 logit，未必找到几何最大间隔（Maximum Margin）超平面；而 SVM 显式最大化决策边界间隔，GBDT 则能在该特征空间执行精准的非线性分段交互切分。</li>
+          <li><strong>表格数据（Tabular Data）上树模型为何至今不败？</strong> 视觉、语音和文本都具有极强的<strong>空间/时序局部相关性与组合层级结构</strong>，神经网络的平滑连续插值偏置能高效提取深层特征；但结构化表格数据的每一列已经是由人类高度语义化、彼此异构的字段（年龄、余额、类别 ID、缺失标记），其最优决策边界往往充满<strong>不规则的轴对齐阈值跳变</strong>而非平滑流形。GBDT（XGBoost / LightGBM / CatBoost）的轴对齐树分裂天然契合这种非平滑、异构尺度与缺失值特征，无需海量数据即可建立精准判别（参见 Grinsztajn et al., NeurIPS 2022）。</li>
+        </ul>
+      </div>
+
+      <!-- ========================================================= -->
+      <!-- SECTION 02 -->
+      <!-- ========================================================= -->
+      <h2 id="sec-training"><span class="sec-num">02</span>Tiny-ImageNet 训练实战复盘与正则化 / 归一化本质</h2>
+
+      <p>
+        从零搭建并训练一个视觉网络是理解深度优化动力学最好的试金石。标准 ImageNet-1K 包含约 128 万张训练图（1000 类，常见输入 $224\times 224$），而 <strong>Tiny-ImageNet</strong> 是其微缩基准：包含 <strong>200 个类别</strong>、每类 500 张训练图（共 10 万张训练、1 万张验证），分辨率压缩至 <strong>$64\times 64$</strong>。当我们在这样一个“小样本 + 低分辨率”数据集上横向对比 ResNet、Inception 与 ViT 时，深度学习训练最核心的几大暗礁会瞬间全部暴露。
+      </p>
+
+      <h3>2.1 过拟合诊断闭环与四大生死线</h3>
+
+      <p>
+        实战中最典型的报警信号是：<strong>Train Loss 一路丝滑贴地、Train Acc 飙升至 90% 以上，而 Validation Acc 死死卡在低位平台期（如 25%–45%）甚至 Val Loss 反弹上翘</strong>。这表明网络已陷入“死记硬背训练样本纹理”的过拟合状态。扭转训练成败的四大底层杠杆如下：
+      </p>
+
+      <div class="card-grid">
+        <div class="mini-card">
+          <h4>① 输入标准化（缺失必崩）</h4>
+          <p>像素原值分布在 $[0, 255]$ 且全为非负数。若不做逐通道零均值单位方差标准化 $(x-\mu)/\sigma$，第一层线性映射 $z=Wx+b$ 会出现两大致命故障：① 激活方差直接爆增数个数量级，彻底破坏 Kaiming / Xavier 初始化的方差守恒前提；② 输入全正导致同层权重梯度全同号，梯度下降只能在参数空间做低效的锯齿形（Zig-zag）震荡，大概率直接训崩。</p>
+        </div>
+        <div class="mini-card">
+          <h4>② 强数据增强（对抗小数据过拟合）</h4>
+          <p>小数据集的本质解药是扩大有效数据流形覆盖：基础几何与色彩扰动（<code>RandomResizedCrop</code>、<code>RandomHorizontalFlip</code>、<code>ColorJitter</code>、<code>RandAugment</code>），叠加现代标配的样本/标签联合混合正则——<strong>Mixup</strong>（图像与标签线性凸组合）与 <strong>CutMix</strong>（局部区域剪切拼接并按面积比例混合标签），再配合 <strong>Label Smoothing</strong> 防止模型对错误或模糊标签过度自信。</p>
+        </div>
+        <div class="mini-card">
+          <h4>③ 激活函数：ReLU vs Sigmoid / Tanh</h4>
+          <p>Sigmoid 导数满足 $\sigma'(z) = \sigma(z)(1-\sigma(z)) \le 0.25$，在 $|z| \gt 4$ 的饱和区导数趋近于 0；反向传播连乘数十层后，浅层梯度按 $0.25^L$ 指数级归零（梯度消失）。<strong>ReLU</strong> 在正半轴导数恒为 $1$（非饱和），彻底解放了深层梯度流；现代视觉与 LLM 主干进一步采用平滑无死区的 <strong>GELU / SiLU (Swish)</strong>。</p>
+        </div>
+        <div class="mini-card">
+          <h4>④ 学习率预热与余弦退火</h4>
+          <p>使用 <strong>Warmup + Cosine Annealing</strong> 时，初期线性升温稳定随机初始化的剧烈方差，随后沿余弦曲线平滑退火。注意在带周期重启（Cosine Annealing with Warm Restarts）的曲线中，验证精度和 Loss 可能随学习率周期回升出现短暂“鼓包”，这正是优化器借升温跳出局部极小值的正常特征。</p>
+        </div>
+      </div>
+
+      <h3>2.2 ViT Patch Size 的物理直觉与归纳偏置缺失</h3>
+
+      <p>
+        在 Tiny-ImageNet（$64\times 64$）实验中，默认配置的 ViT 往往惨遭滑铁卢（Val Acc 甚至卡在 27% 附近），而将 <strong>Patch Size 从 $8\times 8$ 改为 $4\times 4$</strong> 后精度立刻跃升至 50%+。这背后隐藏着两个截然不同却同时发力的物理机理：
+      </p>
+
+      <ul>
+        <li>
+          <strong>空间分辨率瓶颈（欠表达，而非单纯过拟合）</strong>：当图像只有 $64\times 64$ 时，若切分为 $8\times 8$ 的 Patch，整张图仅产生 $N = (64/8)^2 = \mathbf{64}$ <strong>个视觉 Token</strong>！每个 Patch 强行通过单层线性映射把 $8\times 8\times 3 = 192$ 个像素压扁为一个向量，在 Tiny-ImageNet 这种小目标常只占十余像素的数据集上，关键边缘和局部结构在第一层就被彻底糊掉。将 Patch 缩小为 $4\times 4$ 后，Token 数量翻了 4 倍达到 $N = (64/4)^2 = \mathbf{256}$，细粒度空间信息得以完整进入自注意力层。
+        </li>
+        <li>
+          <strong>归纳偏置（Inductive Bias）缺失引发的数据饥渴</strong>：CNN 天生内置了两大强先验——<strong>局部性（Locality）</strong>与<strong>平移等变性（Translation Equivariance）</strong>（同一个 $3\times 3$ 卷积核在图像左上角和右下角共享权重），等价于把“图像特征在局部相邻且跨位置通用”的物理规律硬编码进了网络架构。而纯 ViT 在第一层之后几乎没有空间邻近先验，所有位置靠全局自注意力从零学起；假设空间极度庞大，导致在 10 万张级别的小数据集上极易过拟合，同等训练条件下精度显著落后于轻量级 ResNet（例如 9–18 层 ResNet 往往又快又稳）。
+        </li>
+      </ul>
+
+      <h3>2.3 BatchNorm 的深度本质：从 ICS 假说到损失地形平滑定理</h3>
+
+      <p>
+        对于一个输入批次特征 $x \in \mathbb{R}^{B \times C \times H \times W}$，<strong>Batch Normalization（BN）</strong>在每个通道 $c$ 上跨 Batch 维与空间维 $(B, H, W)$ 计算均值 $\mu_c$ 和方差 $\sigma_c^2$，执行归一化后再用可学习的缩放与偏移参数 $\gamma_c, \beta_c$ 恢复表征能力：
+      </p>
+
+      $$\hat{x}_{b,c,h,w} = \frac{x_{b,c,h,w} - \mu_c}{\sqrt{\sigma_c^2 + \epsilon}}, \qquad y_{b,c,h,w} = \gamma_c \hat{x}_{b,c,h,w} + \beta_c$$
+
+      <p>
+        推理阶段则冻结不再依赖当前 Batch，改用训练期指数滑动平均（EMA）累积的全局统计量 $\bar{\mu}_c, \bar{\sigma}_c^2$。但是，<strong>BatchNorm 究竟为什么能让深层网络大幅提速且几乎“随便加都不会坏”？</strong>学术界对此经历了一次极具颠覆性的认知跃迁：
+      </p>
+
+      <div class="callout callout-math">
+        <div class="callout-title">📐 理论升级：Ioffe &amp; Szegedy (2015) vs Santurkar et al. (NeurIPS 2018)</div>
+        <p>
+          <strong>原始解释（Internal Covariate Shift, ICS）</strong>：Ioffe &amp; Szegedy (2015) 最初认为，训练时浅层权重不断更新会导致深层输入的分布剧烈漂移（ICS），迫使深层持续重新适配，而 BN 把激活拉回零均值单位方差的“稳态区”从而缓解偏移。
+        </p>
+        <p>
+          <strong>现代核心理论（Loss Landscape Smoothing）</strong>：MIT 团队 <strong>Santurkar et al. (NeurIPS 2018)</strong> 通过反事实实验发现，即使在 BN 层之后人为注入非平稳随机噪声、刻意制造比无 BN 网络更严重的分布漂移，带 BN 的网络依然收敛得更快、精度更高！他们从优化理论上严格证明：BN 的真正魔法在于<strong>重参数化了优化目标，极大地平滑了损失函数地形（Loss Landscape）</strong>——显著压低了损失函数的 <strong>Lipschitz 常数 $L$</strong> 以及梯度的 <strong>$\beta$-平滑度（Hessian 矩阵最大特征值上界）</strong>。
+        </p>
+        <p>
+          直观而言，未加 BN 的损失曲面布满悬崖峭壁与狭窄沟壑，稍微迈大一步（高学习率）就会直接震荡发散；加入 BN 后，梯度方向在步长邻域内变得高度可预测，因此我们得以使用数倍甚至十倍于前的学习率大步流星地稳定收敛。
+        </p>
+      </div>
+
+      <details class="derivation">
+        <summary>数学直觉：为何归一化天然降低梯度 Lipschitz 常数（尺度不变性效应）</summary>
+        <div class="deriv-body">
+          <p>考虑线性层后接 BN 的复合函数 $y = \text{BN}(W x)$。注意到对权重矩阵任意正标量缩放 $\alpha \gt 0$，都有严格的前向尺度不变性：</p>
+          $$\text{BN}\big((\alpha W) x\big) = \text{BN}(W x)$$
+          <p>对两侧关于 $W$ 求导，链式法则直接给出梯度缩放规律：</p>
+          $$\frac{\partial \mathcal{L}}{\partial (\alpha W)} = \frac{1}{\alpha} \frac{\partial \mathcal{L}}{\partial W}, \qquad \frac{\partial^2 \mathcal{L}}{\partial (\alpha W)^2} = \frac{1}{\alpha^2} \frac{\partial^2 \mathcal{L}}{\partial W^2}$$
+          <p>更重要的是，Santurkar 等进一步导出带 BN 时的损失梯度模长与二次型上界满足：</p>
+          $$\left\|\nabla_{y_j} \mathcal{L}_{\text{BN}}\right\|^2 \le \frac{\gamma^2}{\sigma_j^2}\left(\left\|\nabla_{y_j} \mathcal{L}\right\|^2 - \frac{1}{m}\langle \mathbf{1}, \nabla_{y_j}\mathcal{L}\rangle^2 - \frac{1}{m}\langle \hat{y}_j, \nabla_{y_j}\mathcal{L}\rangle^2\right)$$
+          <p>括号内减去了两个非负投影项！这意味着无论输入激活方差如何演化，BN 都会自动把梯度投影到正交于全 1 向量与归一化激活 $\hat{y}_j$ 的子空间上，直接削平了沿最陡方向的极端曲率，从而令局部梯度变化率显著下降。</p>
+        </div>
+      </details>
+
+      <h4>横向对比：为何 LayerNorm / RMSNorm 取代 BatchNorm 成为 LLM 标配？</h4>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>归一化方式</th>
+              <th>统计计算维度</th>
+              <th>依赖 Batch Size?</th>
+              <th>典型适用场景与工程特性</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>BatchNorm (BN)</strong></td>
+              <td>同一通道内跨 $(B, H, W)$</td>
+              <td><strong>强依赖</strong>（小 Batch 统计噪声极大）</td>
+              <td>经典 CNN（ResNet / MobileNet）；推理期可与前置 Conv <strong>无损融合（零推理耗时）</strong>；但无法优雅处理变长序列和分布式微批（Micro-batch = 1）训练</td>
+            </tr>
+            <tr>
+              <td><strong>LayerNorm (LN)</strong></td>
+              <td>单个 Token 内跨特征维 $d$</td>
+              <td><strong>完全独立</strong></td>
+              <td>标准 Transformer / ViT / BERT；每个 Token 独立计算均值与方差，天然适配变长序列与自回归逐 Token 解码，无训练/推理统计量割裂</td>
+            </tr>
+            <tr>
+              <td><strong>RMSNorm</strong></td>
+              <td>单个 Token 内仅算均方根 $\sqrt{\frac{1}{d}\sum x_i^2 + \epsilon}$</td>
+              <td><strong>完全独立</strong></td>
+              <td><strong>现代 LLM 绝对标配（LLaMA / Qwen / DeepSeek）</strong>；省去减均值中心化（Re-centering），仅保留缩放不变性（Re-scaling），实测精度无损但减少一次归约遍历，GPU 访存带宽开销显著降低</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>2.4 Dropout 的工程权衡与现代范式演进</h3>
+
+      <p>
+        <strong>Dropout</strong>（Hinton / Srivastava et al., 2012/2014）在训练阶段每次前向传播时以概率 $p$ 将神经元激活独立置零，并用 Inverted Dropout 缩放 $\frac{1}{1-p}$ 保持激活期望不变。其本质作用有二：一是强迫网络打破神经元间的脆弱<strong>共适应（Co-adaptation）</strong>，防止单条通路包办特征；二是隐式地在每次迭代采样一个指数级子网络集合中的成员，推理期相当于对海量权重共享子网络做近似几何平均集成。
+      </p>
+
+      <ul>
+        <li><strong>经典超参权衡</strong>：在容易过拟合的小数据集分类头中，将 $p$ 设为 <code>0.1</code> 往往约束太弱、防过拟合效果不明显；调升至 <code>0.3–0.5</code> 时防过拟合立竿见影，但代价是每步有效梯度信号被随机丢弃大半、梯度方差上升，导致<strong>模型收敛速度明显变慢</strong>，需要配套更多 Epoch。</li>
+        <li><strong>现代工业界范式反转</strong>：你若去翻阅现代视觉网络与主流大语言模型（LLaMA-2/3、Qwen、DeepSeek）的配置文件，会惊奇地发现<strong><code>dropout = 0.0</code> 已成为常态</strong>！原因有二：① 现代 CNN 普遍结合了全局平均池化（省去了参数爆炸的全连接层）、BatchNorm 以及 Mixup/CutMix 等强数据增强，在残差主干中更偏好按整块随机跳过分支的 <strong>Stochastic Depth (DropPath)</strong> 而非逐元素 Dropout；② 万亿级 Token 的 LLM 预训练几乎是<strong>单 Epoch（Single-pass）流式训练</strong>，每个样本只见一次，优化瓶颈在于“模型容量不足以拟合海量世界知识（欠拟合）”而非“死背训练集（过拟合）”，此时加 Dropout 只会白白扼杀有效容量与算力吞吐（仅在极小数据集 SFT 微调阶段偶尔启用微量 Dropout）。</li>
+      </ul>
+
+      <!-- ========================================================= -->
+      <!-- SECTION 03 -->
+      <!-- ========================================================= -->
+      <h2 id="sec-cnn-arch"><span class="sec-num">03</span>CNN 架构深度解构：感受野、小核堆叠与大核重参数化</h2>
+
+      <h3>3.1 特征金字塔与小核堆叠的数学红利</h3>
+
+      <p>
+        经典视觉网络呈现出清晰的<strong>特征金字塔（Feature Pyramid）</strong>演化规律：越靠近输入像素的浅层，特征图空间分辨率高、感受野小，捕捉的是局部边缘、纹理、颜色对比等低阶几何基元；随着卷积与下采样逐层加深，空间分辨率收缩、通道维扩张、<strong>感受野（Receptive Field）</strong>逐级扩大，直至深层单点特征已能覆盖整张图片，编码出“狗头”“车轮”“整车类别”等高度抽象的全局语义。
+      </p>
+
+      <p>
+        那么一个极具洞察力的反问来了：既然只有深层大感受野才能看清全局以完成分类，<strong>为什么不在第一层直接上一个 $64\times 64$ 或 $7\times 7$ 的超大卷积核一把梭，反而要苦哈哈地一层层堆叠 $3\times 3$ 小核？</strong>
+      </p>
+
+      <details class="derivation">
+        <summary>数学推导：感受野递推公式与「多层 3×3 替代大核」的参数 / 非线性红利</summary>
+        <div class="deriv-body">
+          <p><strong>1. 理论感受野（Theoretical Receptive Field）通用递推公式：</strong></p>
+          <p>设第 $l$ 层卷积核尺寸为 $k_l$，步长为 $s_l$，前 $l-1$ 层的累计有效步长（总下采样倍率）为 $J_{l-1} = \prod_{i=1}^{l-1} s_i$（定义 $R_0 = 1, J_0 = 1$），则第 $l$ 层单个输出像素对应回输入图像的感受野边长为：</p>
+          $$R_l = R_{l-1} + (k_l - 1) \cdot J_{l-1} = 1 + \sum_{l'=1}^{l} (k_{l'} - 1) \prod_{i=1}^{l'-1} s_i$$
+          <p>当所有层步长 $s_i = 1$ 且均使用 $3\times 3$ 卷积时，每加深一层，感受野边长线性增加 $+2$：$R_1 = 3,\; R_2 = 5,\; R_3 = 7,\; \dots,\; R_L = 2L + 1$。</p>
+
+          <p><strong>2. 同等感受野下的参数量与计算量对比（设输入输出通道均为 $C$）：</strong></p>
+          <ul>
+            <li><strong>达到 $5\times 5$ 感受野</strong>：单层 $5\times 5$ 参数量为 $5^2 C^2 = 25 C^2$；两层 $3\times 3$ 堆叠参数量仅 $2 \times 3^2 C^2 = 18 C^2 \lt 25 C^2$，<strong>参数与 FLOPs 同步节省 $28\%$</strong>，且中间多了一次 ReLU 非线性激活！</li>
+            <li><strong>达到 $7\times 7$ 感受野</strong>：单层 $7\times 7$ 参数量为 $49 C^2$；三层 $3\times 3$ 堆叠仅 $3 \times 9 C^2 = 27 C^2 \lt 49 C^2$，<strong>直降 $44.9\%$</strong>，且多嵌入 2 次非线性变换，函数判别能力指数级增强！</li>
+            <li><strong>为何不能直接上 $64\times 64$ 巨核？</strong> ① 参数量按 $K^2$ 平方级暴涨至 $4096 C^2$，远超中小数据集信息量，瞬间过拟合且计算显存爆炸；② 缺乏多层次非线性组合，无法复用“边缘 $\to$ 局部构件 $\to$ 物体”的组合层次；③ 如下文 3.3 节所示，直接用梯度下降优化超大稠密核极易发生优化塌缩。</li>
+          </ul>
+        </div>
+      </details>
+
+      <h3>3.2 ResNet Bottleneck、Depthwise Separable 与 Group Conv ↔ GQA 映射</h3>
+
+      <div class="callout callout-correction">
+        <div class="callout-title">⚠️ 关键结构纠偏：精准区分 ResNet Bottleneck、Depthwise Conv 与 Group Conv</div>
+        <p>课堂口头回顾时曾出现两处常见混用：① 将 ResNet Block 说成“先 <code>1×1 Depthwise</code> 再 <code>3×3</code>”；② 将 <code>groups = 1</code> 误称为 Depthwise 卷积。在工程与源码实现中务必严格厘清以下三大结构：</p>
+        <ol>
+          <li><strong>标准 ResNet-50/101/152 Bottleneck（瓶颈残差块）</strong>：采用 <code>1×1 标准卷积（降维 4×，如 256→64）</code> $\to$ <code>3×3 标准空间卷积（64→64）</code> $\to$ <code>1×1 标准卷积（升维 4×，64→256）</code>，全程均为 <strong><code>groups = 1</code> 的标准卷积</strong>！（注：<code>1×1</code> 卷积的使命正是跨通道线性混合，若它同时是 Depthwise 则退化为逐通道乘标量，失去意义；而较浅的 ResNet-18/34 使用 BasicBlock，即两个 <code>3×3</code> 标准卷积）。</li>
+          <li><strong>分组卷积（Group Convolution，ResNeXt 核心）</strong>：将 $C_{\text{in}}$ 与 $C_{\text{out}}$ 均匀切分为 $G$ 组，每组内部独立做全连接通道卷积，参数量与 FLOPs 严格缩减为标准卷积的 $\frac{1}{G}$。其两个极端边界分别为：
+            <ul>
+              <li><code>groups = 1</code>：<strong>标准卷积（Standard Conv）</strong>，全通道密集交互；</li>
+              <li><code>groups = C_in</code>（且 $C_{\text{out}} = C_{\text{in}}$）：<strong>深度卷积（Depthwise Conv）</strong>，每个通道各自独享一个 $K\times K$ 空间滤波器，<strong>只做空间卷积、完全不做跨通道交互</strong>！</li>
+            </ul>
+          </li>
+          <li><strong>深度可分离卷积（Depthwise Separable Conv，MobileNet / Xception / ConvNeXt 灵魂）</strong>：将一次昂贵的标准卷积拆解为两步——先做 <code>K×K Depthwise Conv</code>（提取各通道独立空间特征），再接一个 <code>1×1 Pointwise Conv</code>（全通道信息融合）。参数量与计算量从 $K^2 C_{\text{in}} C_{\text{out}}$ 暴降至 $K^2 C_{\text{in}} + C_{\text{in}} C_{\text{out}}$，压缩比高达 $\frac{1}{C_{\text{out}}} + \frac{1}{K^2}$（对 $3\times 3$ 核约省 <strong>8–9×</strong>，对 $7\times 7$ 核省 <strong>30–40×+</strong>）！</li>
+        </ol>
+      </div>
+
+      <p>
+        更令人拍案叫绝的是，深度神经网络在不同时代解决“表达力与算力/访存墙矛盾”的架构智慧惊人相通：<strong>CNN 时代的 Group Convolution（分组卷积）与今日 LLM 推理标配的 GQA（Grouped-Query Attention，分组查询注意力）在本质上是完全同构的设计哲学！</strong>
+      </p>
+
+      <!-- INLINE SVG DIAGRAM #1 -->
+      <figure class="diagram-box">
+        <svg viewBox="0 0 860 390" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Standard Conv vs Group Conv vs Depthwise Separable Conv 与 LLM GQA 结构类比图">
+          <defs>
+            <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)" />
+            </marker>
+            <marker id="arrMuted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--text-muted)" />
+            </marker>
+          </defs>
+
+          <!-- Title strip -->
+          <text x="430" y="24" text-anchor="middle" font-size="15" font-weight="700" fill="var(--text)">卷积通道拓扑演进：Standard Conv vs Group Conv vs Depthwise Separable（附 LLM 注意力结构映射）</text>
+
+          <!-- Column 1: Standard Conv (G = 1) -->
+          <rect x="14" y="42" width="266" height="238" rx="12" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.2" />
+          <rect x="14" y="42" width="266" height="32" rx="12" fill="var(--accent-soft)" />
+          <text x="147" y="63" text-anchor="middle" font-size="13" font-weight="700" fill="var(--accent)">① 标准卷积 Standard (G = 1)</text>
+
+          <!-- Input channels col 1 -->
+          <text x="54" y="92" text-anchor="middle" font-size="11" fill="var(--text-muted)">输入 C_in = 4</text>
+          <rect x="34" y="102" width="40" height="22" rx="4" fill="#3B82F6" fill-opacity="0.22" stroke="#3B82F6" stroke-width="1.3" />
+          <rect x="34" y="132" width="40" height="22" rx="4" fill="#10B981" fill-opacity="0.22" stroke="#10B981" stroke-width="1.3" />
+          <rect x="34" y="162" width="40" height="22" rx="4" fill="#F59E0B" fill-opacity="0.22" stroke="#F59E0B" stroke-width="1.3" />
+          <rect x="34" y="192" width="40" height="22" rx="4" fill="#8B5CF6" fill-opacity="0.22" stroke="#8B5CF6" stroke-width="1.3" />
+          <text x="54" y="117" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--text)">Ch 0</text>
+          <text x="54" y="147" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--text)">Ch 1</text>
+          <text x="54" y="177" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--text)">Ch 2</text>
+          <text x="54" y="207" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--text)">Ch 3</text>
+
+          <!-- Dense connections -->
+          <g stroke="var(--text-muted)" stroke-opacity="0.5" stroke-width="1.1">
+            <line x1="74" y1="113" x2="210" y2="113" /><line x1="74" y1="113" x2="210" y2="143" /><line x1="74" y1="113" x2="210" y2="173" /><line x1="74" y1="113" x2="210" y2="203" />
+            <line x1="74" y1="143" x2="210" y2="113" /><line x1="74" y1="143" x2="210" y2="143" /><line x1="74" y1="143" x2="210" y2="173" /><line x1="74" y1="143" x2="210" y2="203" />
+            <line x1="74" y1="173" x2="210" y2="113" /><line x1="74" y1="173" x2="210" y2="143" /><line x1="74" y1="173" x2="210" y2="173" /><line x1="74" y1="173" x2="210" y2="203" />
+            <line x1="74" y1="203" x2="210" y2="113" /><line x1="74" y1="203" x2="210" y2="143" /><line x1="74" y1="203" x2="210" y2="173" /><line x1="74" y1="203" x2="210" y2="203" />
+          </g>
+          <rect x="115" y="141" width="56" height="32" rx="6" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.3" />
+          <text x="143" y="155" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--accent)">全稠密</text>
+          <text x="143" y="168" text-anchor="middle" font-size="9.5" fill="var(--text-secondary)">K×K 核</text>
+
+          <!-- Output channels col 1 -->
+          <text x="234" y="92" text-anchor="middle" font-size="11" fill="var(--text-muted)">输出 C_out = 4</text>
+          <rect x="210" y="102" width="48" height="22" rx="4" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.2" />
+          <rect x="210" y="132" width="48" height="22" rx="4" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.2" />
+          <rect x="210" y="162" width="48" height="22" rx="4" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.2" />
+          <rect x="210" y="192" width="48" height="22" rx="4" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.2" />
+          <text x="234" y="117" text-anchor="middle" font-size="10.5" fill="var(--text)">Out 0</text>
+          <text x="234" y="147" text-anchor="middle" font-size="10.5" fill="var(--text)">Out 1</text>
+          <text x="234" y="177" text-anchor="middle" font-size="10.5" fill="var(--text)">Out 2</text>
+          <text x="234" y="207" text-anchor="middle" font-size="10.5" fill="var(--text)">Out 3</text>
+
+          <text x="147" y="242" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--text)">参数量: K² · C_in · C_out</text>
+          <text x="147" y="262" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">每条输出通道汇聚全部输入通道</text>
+
+          <!-- Column 2: Group Conv (G = 2) -->
+          <rect x="296" y="42" width="268" height="238" rx="12" fill="var(--surface-2)" stroke="var(--accent)" stroke-width="1.5" />
+          <rect x="296" y="42" width="268" height="32" rx="12" fill="var(--accent-soft)" />
+          <text x="430" y="63" text-anchor="middle" font-size="13" font-weight="700" fill="var(--accent)">② 分组卷积 Group Conv (G = 2)</text>
+
+          <!-- Group 1 dashed box -->
+          <rect x="308" y="96" width="244" height="58" rx="8" fill="#3B82F6" fill-opacity="0.06" stroke="#3B82F6" stroke-dasharray="4 3" stroke-width="1.2" />
+          <text x="430" y="109" text-anchor="middle" font-size="10" font-weight="700" fill="#3B82F6">Group 0（组内全连，跨组隔离）</text>
+          <rect x="318" y="114" width="38" height="16" rx="3" fill="#3B82F6" fill-opacity="0.25" stroke="#3B82F6" />
+          <rect x="318" y="134" width="38" height="16" rx="3" fill="#10B981" fill-opacity="0.25" stroke="#10B981" />
+          <text x="337" y="126" text-anchor="middle" font-size="9.5" fill="var(--text)">Ch 0</text>
+          <text x="337" y="146" text-anchor="middle" font-size="9.5" fill="var(--text)">Ch 1</text>
+          <g stroke="#3B82F6" stroke-width="1.3">
+            <line x1="356" y1="122" x2="496" y2="122" /><line x1="356" y1="122" x2="496" y2="142" />
+            <line x1="356" y1="142" x2="496" y2="122" /><line x1="356" y1="142" x2="496" y2="142" />
+          </g>
+          <rect x="496" y="114" width="44" height="16" rx="3" fill="var(--surface)" stroke="#3B82F6" />
+          <rect x="496" y="134" width="44" height="16" rx="3" fill="var(--surface)" stroke="#3B82F6" />
+          <text x="518" y="126" text-anchor="middle" font-size="9.5" fill="var(--text)">Out 0</text>
+          <text x="518" y="146" text-anchor="middle" font-size="9.5" fill="var(--text)">Out 1</text>
+
+          <!-- Group 2 dashed box -->
+          <rect x="308" y="162" width="244" height="58" rx="8" fill="#F59E0B" fill-opacity="0.06" stroke="#F59E0B" stroke-dasharray="4 3" stroke-width="1.2" />
+          <text x="430" y="175" text-anchor="middle" font-size="10" font-weight="700" fill="#D97706">Group 1（组内全连，跨组隔离）</text>
+          <rect x="318" y="180" width="38" height="16" rx="3" fill="#F59E0B" fill-opacity="0.25" stroke="#F59E0B" />
+          <rect x="318" y="200" width="38" height="16" rx="3" fill="#8B5CF6" fill-opacity="0.25" stroke="#8B5CF6" />
+          <text x="337" y="192" text-anchor="middle" font-size="9.5" fill="var(--text)">Ch 2</text>
+          <text x="337" y="212" text-anchor="middle" font-size="9.5" fill="var(--text)">Ch 3</text>
+          <g stroke="#D97706" stroke-width="1.3">
+            <line x1="356" y1="188" x2="496" y2="188" /><line x1="356" y1="188" x2="496" y2="208" />
+            <line x1="356" y1="208" x2="496" y2="188" /><line x1="356" y1="208" x2="496" y2="208" />
+          </g>
+          <rect x="496" y="180" width="44" height="16" rx="3" fill="var(--surface)" stroke="#D97706" />
+          <rect x="496" y="200" width="44" height="16" rx="3" fill="var(--surface)" stroke="#D97706" />
+          <text x="518" y="192" text-anchor="middle" font-size="9.5" fill="var(--text)">Out 2</text>
+          <text x="518" y="212" text-anchor="middle" font-size="9.5" fill="var(--text)">Out 3</text>
+
+          <text x="430" y="242" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--text)">参数量: (K² · C_in · C_out) / G</text>
+          <text x="430" y="262" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">块对角稀疏化：计算/参数同降 G 倍</text>
+
+          <!-- Column 3: Depthwise Separable (G = C_in + 1x1) -->
+          <rect x="580" y="42" width="266" height="238" rx="12" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.2" />
+          <rect x="580" y="42" width="266" height="32" rx="12" fill="var(--accent-soft)" />
+          <text x="713" y="63" text-anchor="middle" font-size="13" font-weight="700" fill="var(--accent)">③ Depthwise (G=C) + 1×1 PW</text>
+
+          <text x="612" y="92" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">输入</text>
+          <text x="692" y="92" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--accent)">DW (K×K)</text>
+          <text x="795" y="92" text-anchor="middle" font-size="10.5" font-weight="600" fill="#059669">PW (1×1)</text>
+
+          <!-- Input boxes col 3 -->
+          <rect x="594" y="102" width="34" height="22" rx="4" fill="#3B82F6" fill-opacity="0.22" stroke="#3B82F6" />
+          <rect x="594" y="132" width="34" height="22" rx="4" fill="#10B981" fill-opacity="0.22" stroke="#10B981" />
+          <rect x="594" y="162" width="34" height="22" rx="4" fill="#F59E0B" fill-opacity="0.22" stroke="#F59E0B" />
+          <rect x="594" y="192" width="34" height="22" rx="4" fill="#8B5CF6" fill-opacity="0.22" stroke="#8B5CF6" />
+          <text x="611" y="117" text-anchor="middle" font-size="10" fill="var(--text)">0</text>
+          <text x="611" y="147" text-anchor="middle" font-size="10" fill="var(--text)">1</text>
+          <text x="611" y="177" text-anchor="middle" font-size="10" fill="var(--text)">2</text>
+          <text x="611" y="207" text-anchor="middle" font-size="10" fill="var(--text)">3</text>
+
+          <!-- 1-to-1 DW arrows -->
+          <line x1="628" y1="113" x2="674" y2="113" stroke="#3B82F6" stroke-width="2" marker-end="url(#arrBlue)" />
+          <line x1="628" y1="143" x2="674" y2="143" stroke="#10B981" stroke-width="2" marker-end="url(#arrBlue)" />
+          <line x1="628" y1="173" x2="674" y2="173" stroke="#F59E0B" stroke-width="2" marker-end="url(#arrBlue)" />
+          <line x1="628" y1="203" x2="674" y2="203" stroke="#8B5CF6" stroke-width="2" marker-end="url(#arrBlue)" />
+
+          <!-- Intermediate DW outputs -->
+          <rect x="678" y="102" width="34" height="22" rx="4" fill="#3B82F6" fill-opacity="0.14" stroke="#3B82F6" />
+          <rect x="678" y="132" width="34" height="22" rx="4" fill="#10B981" fill-opacity="0.14" stroke="#10B981" />
+          <rect x="678" y="162" width="34" height="22" rx="4" fill="#F59E0B" fill-opacity="0.14" stroke="#F59E0B" />
+          <rect x="678" y="192" width="34" height="22" rx="4" fill="#8B5CF6" fill-opacity="0.14" stroke="#8B5CF6" />
+          <text x="695" y="117" text-anchor="middle" font-size="9.5" fill="var(--text)">s₀</text>
+          <text x="695" y="147" text-anchor="middle" font-size="9.5" fill="var(--text)">s₁</text>
+          <text x="695" y="177" text-anchor="middle" font-size="9.5" fill="var(--text)">s₂</text>
+          <text x="695" y="207" text-anchor="middle" font-size="9.5" fill="var(--text)">s₃</text>
+
+          <!-- PW 1x1 dense mix -->
+          <g stroke="#059669" stroke-opacity="0.55" stroke-width="1.1">
+            <line x1="712" y1="113" x2="778" y2="113" /><line x1="712" y1="113" x2="778" y2="143" /><line x1="712" y1="113" x2="778" y2="173" /><line x1="712" y1="113" x2="778" y2="203" />
+            <line x1="712" y1="143" x2="778" y2="113" /><line x1="712" y1="143" x2="778" y2="143" /><line x1="712" y1="143" x2="778" y2="173" /><line x1="712" y1="143" x2="778" y2="203" />
+            <line x1="712" y1="173" x2="778" y2="113" /><line x1="712" y1="173" x2="778" y2="143" /><line x1="712" y1="173" x2="778" y2="173" /><line x1="712" y1="173" x2="778" y2="203" />
+            <line x1="712" y1="203" x2="778" y2="113" /><line x1="712" y1="203" x2="778" y2="143" /><line x1="712" y1="203" x2="778" y2="173" /><line x1="712" y1="203" x2="778" y2="203" />
+          </g>
+          <rect x="778" y="102" width="52" height="22" rx="4" fill="var(--surface)" stroke="#059669" />
+          <rect x="778" y="132" width="52" height="22" rx="4" fill="var(--surface)" stroke="#059669" />
+          <rect x="778" y="162" width="52" height="22" rx="4" fill="var(--surface)" stroke="#059669" />
+          <rect x="778" y="192" width="52" height="22" rx="4" fill="var(--surface)" stroke="#059669" />
+          <text x="804" y="117" text-anchor="middle" font-size="10" fill="var(--text)">Out 0</text>
+          <text x="804" y="147" text-anchor="middle" font-size="10" fill="var(--text)">Out 1</text>
+          <text x="804" y="177" text-anchor="middle" font-size="10" fill="var(--text)">Out 2</text>
+          <text x="804" y="207" text-anchor="middle" font-size="10" fill="var(--text)">Out 3</text>
+
+          <text x="713" y="242" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--text)">参数量: K²·C_in + C_in·C_out</text>
+          <text x="713" y="262" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">空间提取与通道混合彻底解耦</text>
+
+          <!-- Bottom Cross-Era Analogy Bridge to LLM Attention -->
+          <line x1="147" y1="280" x2="147" y2="306" stroke="var(--text-muted)" stroke-dasharray="3 3" stroke-width="1.3" marker-end="url(#arrMuted)" />
+          <line x1="430" y1="280" x2="430" y2="306" stroke="var(--accent)" stroke-dasharray="3 3" stroke-width="1.5" marker-end="url(#arrBlue)" />
+          <line x1="713" y1="280" x2="713" y2="306" stroke="var(--text-muted)" stroke-dasharray="3 3" stroke-width="1.3" marker-end="url(#arrMuted)" />
+
+          <rect x="14" y="310" width="266" height="66" rx="10" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.2" />
+          <text x="147" y="331" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">LLM 类比：MHA（多头注意力）</text>
+          <text x="147" y="350" text-anchor="middle" font-size="11" fill="var(--text-secondary)">每组 Query 独享独立 KV Head</text>
+          <text x="147" y="366" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">表达满血，但参数 / KV Cache 带宽最重</text>
+
+          <rect x="296" y="310" width="268" height="66" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5" />
+          <text x="430" y="331" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent)">LLM 类比：GQA（分组查询注意力）</text>
+          <text x="430" y="350" text-anchor="middle" font-size="11" fill="var(--text)">将 Query 划为 G 组共享 KV 投影</text>
+          <text x="430" y="366" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">精度与带宽成本的帕累托最优点（LLaMA-3 / Qwen）</text>
+
+          <rect x="580" y="310" width="266" height="66" rx="10" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.2" />
+          <text x="713" y="331" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">LLM 类比：MQA / 彻底解耦设计</text>
+          <text x="713" y="350" text-anchor="middle" font-size="11" fill="var(--text-secondary)">极简独立滤波 + FFN/1×1 恢复通道交互</text>
+          <text x="713" y="366" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">算力与显存极限压缩，端侧与大核卷积必备</text>
+        </svg>
+        <figcaption class="diagram-caption">图 1：Standard Conv ($G=1$)、Group Conv ($1 \lt G \lt C$) 与 Depthwise Separable Conv ($G=C$ + $1\times 1$) 的通道连接拓扑，及其与大模型 MHA / GQA / MQA 的跨时代架构同构性。</figcaption>
+      </figure>
+
+      <h3>3.3 大核卷积（RepLKNet $31\times 31$ / SLaK）的破局之道</h3>
+
+      <p>
+        既然 $3\times 3$ 堆叠统治了视觉界近十年，为什么近年来又涌现出 <strong>RepLKNet（Ding et al., CVPR 2022，将卷积核做到惊人的 $31\times 31$）</strong> 与 <strong>SLaK（做到 $51\times 51$ 稀疏条带核）</strong> 等“反其道而行之”的大核复兴？核心动机在于挑战 ViT 的超大<strong>有效感受野（Effective Receptive Field, ERF）</strong>——理论证明，深度堆叠的 $3\times 3$ 网络虽然理论感受野很大，但其有效梯度响应呈中心尖峰的高斯分布（边角像素贡献几乎为零）；而原生超大卷积核能产生更宽广、更偏向形状而非局部纹理的 ERF。
+      </p>
+
+      <p>
+        然而，历史上凡是直接把 $3\times 3$ 换成 $23\times 23$ 或 $31\times 31$ 的尝试，几乎全军覆没——既<strong>参数量与计算量爆炸</strong>，又出现诡异的<strong>优化崩塌（根本训不出来或精度暴跌）</strong>。RepLKNet 仅凭两板斧便彻底破局：
+      </p>
+
+      <ol>
+        <li><strong>第一板斧：Depthwise 大核解耦（破算力墙）</strong>——超大卷积核<strong>绝不做标准稠密卷积</strong>，而是采用 <code>Depthwise Conv</code>（$G=C$），参数量从 $O(K^2 C^2)$ 暴降至 $O(K^2 C)$，把通道混合全部交给前后相邻的 `1×1` Pointwise / ConvFFN 模块。</li>
+        <li><strong>第二板斧：结构重参数化（Structural Re-parameterization，破优化墙）</strong>——训练期不再孤零零地直接训单个大核，而是与大核<strong>并行挂载 $3\times 3$（以及可选 $1\times 1$）小核分支</strong>（各自带独立的 BatchNorm）共同接收同一输入，输出相加后再过非线性激活。小核分支负责在训练早期快速捕捉图像的高频局部细节（边缘、角点）并提供清晰梯度，把难以自行起步的超大核“带着一起收敛”。进入部署推理期时，利用<strong>卷积与 BN 的严格线性可加性</strong>，先将各分支 BN 折算进卷积权重，再把 $3\times 3$ 和 $1\times 1$ 核周围<strong>零填充（Zero-Pad）</strong>至与大核同尺寸，<strong>直接逐元素加到大核中心</strong>，合体为单个等价大核——<strong>推理期零额外计算、零额外显存读写、零额外 Kernel Launch！</strong></li>
+      </ol>
+
+      <details class="derivation">
+        <summary>数学推导：Conv + BN 融合闭式解与多分支重参数化严格等价定理</summary>
+        <div class="deriv-body">
+          <p><strong>第一步：将 BatchNorm 无损折入前置卷积核与偏置</strong></p>
+          <p>设第 $b$ 条分支（$b \in \{K, 3, 1\}$）的卷积核为 $W^{(b)}$，推理期冻结 BN 统计量为均值 $\mu^{(b)}$、方差 $(\sigma^{(b)})^2$、缩放 $\gamma^{(b)}$ 与平移 $\beta^{(b)}$。对于输出通道 $o$：</p>
+          $$\text{BN}^{(b)}\!\left(W^{(b)}_o * X\right) = \frac{\gamma^{(b)}_o}{\sqrt{(\sigma^{(b)}_o)^2 + \epsilon}} \big(W^{(b)}_o * X - \mu^{(b)}_o\big) + \beta^{(b)}_o = \widetilde{W}^{(b)}_o * X + \widetilde{b}^{(b)}_o$$
+          <p>其中融合后的等价权重与偏置为：</p>
+          $$\widetilde{W}^{(b)}_o = \frac{\gamma^{(b)}_o}{\sqrt{(\sigma^{(b)}_o)^2 + \epsilon}} W^{(b)}_o, \qquad \widetilde{b}^{(b)}_o = \beta^{(b)}_o - \frac{\gamma^{(b)}_o \mu^{(b)}_o}{\sqrt{(\sigma^{(b)}_o)^2 + \epsilon}}$$
+
+          <p><strong>第二步：利用二维卷积的线性可加性（叠加原理）合体多分支</strong></p>
+          <p>只要多分支输出相加<strong>之前没有插入非线性激活函数</strong>，由卷积的分配律 $\widetilde{W}_A * X + \widetilde{W}_B * X = (\widetilde{W}_A + \widetilde{W}_B) * X$，对小核做对称零填充 $\text{Pad}_{K}(\cdot)$ 对齐中心坐标，即得推理态单核：</p>
+          $$W_{\text{eq}} = \widetilde{W}^{(K)} + \text{Pad}_{K}\!\big(\widetilde{W}^{(3)}\big) + \text{Pad}_{K}\!\big(\widetilde{W}^{(1)}\big), \qquad b_{\text{eq}} = \widetilde{b}^{(K)} + \widetilde{b}^{(3)} + \widetilde{b}^{(1)}$$
+          <p>于是推理前向严格满足 $W_{\text{eq}} * X + b_{\text{eq}} \equiv \sum_{b \in \{K,3,1\}} \text{BN}^{(b)}(W^{(b)} * X)$，浮点精度内 100% 数学等价！</p>
+        </div>
+      </details>
+
+      <!-- INTERACTIVE LAB #1 -->
+      <section class="widget-card" id="lab-reparam">
+        <div class="widget-header">
+          <div class="widget-title">🔬 交互实验 1：RepLKNet 结构重参数化交互演示</div>
+          <span class="widget-badge">零推理开销等价合体</span>
+        </div>
+        <p style="font-size: 14px; color: var(--text-secondary); margin-bottom: 12px;">
+          直观观察训练态的三条并行卷积分支（$7\times 7$ 大核 + $3\times 3$ 局部核 + $1\times 1$ 尺度核，均已折入 BN 缩放）如何通过中心对齐零填充逐元素叠加，无缝合体为推理态单个等价 $7\times 7$ 卷积核。<strong>鼠标悬停任意格子</strong>可查看精确数值拆解！
+        </p>
+
+        <div class="btn-group">
+          <button class="w-btn active" id="rpBtnTrain">训练态：3 分支并行</button>
+          <button class="w-btn" id="rpBtnAnimate">▶ 动画执行重参数化合并 / 拆分</button>
+          <button class="w-btn" id="rpBtnInfer">推理态：合并单核 (Zero-Overhead)</button>
+          <button class="w-btn" id="rpBtnPreset">切换权重模式：大核平滑+局部锐化</button>
+          <button class="w-btn" id="rpBtnRandom">随机采样新权重</button>
+        </div>
+
+        <div class="controls-grid">
+          <div class="control-item">
+            <div class="control-label"><span>重参数化融合进度 $\alpha$</span><span class="control-val" id="rpAlphaVal">0% (训练态)</span></div>
+            <input type="range" id="rpAlphaSlider" min="0" max="100" value="0" />
+          </div>
+          <div class="control-item">
+            <div class="control-label"><span>3×3 局部小核 BN 增益 $\gamma_3/\sigma_3$</span><span class="control-val" id="rpGain3Val">1.00×</span></div>
+            <input type="range" id="rpGain3Slider" min="0" max="200" value="100" />
+          </div>
+          <div class="control-item">
+            <div class="control-label"><span>1×1 中心核 BN 增益 $\gamma_1/\sigma_1$</span><span class="control-val" id="rpGain1Val">1.00×</span></div>
+            <input type="range" id="rpGain1Slider" min="0" max="200" value="100" />
+          </div>
+        </div>
+
+        <canvas id="reparamCanvas" class="lab-canvas" height="330"></canvas>
+        <div class="inspector-bar" id="rpInspector">
+          <span>💡 悬停画布中的任意 7×7 单元格，查看 $W_{\text{eq}}[r,c] = \widetilde{W}_7 + \widetilde{W}_3^{\text{pad}} + \widetilde{W}_1^{\text{pad}}$ 精确分解</span>
+          <span id="rpHoverRegion" style="color: var(--accent); font-weight: 600;">等待悬停...</span>
+        </div>
+
+        <div class="metrics-row">
+          <div class="metric-box">
+            <div class="metric-label">当前状态 Kernel Launch</div>
+            <div class="metric-num" id="rpMetricLaunch">3 次 + 3×BN</div>
+            <div class="metric-sub" id="rpMetricLaunchSub">多分支串/并行调度</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">每像素 MACs (单通道)</div>
+            <div class="metric-num" id="rpMetricMac">59 MACs</div>
+            <div class="metric-sub" id="rpMetricMacSub">49 + 9 + 1 (训练态)</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">相对推理延迟估算</div>
+            <div class="metric-num" id="rpMetricLat">1.78×</div>
+            <div class="metric-sub" id="rpMetricLatSub">含额外 HBM 读写与 Add</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">与训练态最大数值误差</div>
+            <div class="metric-num" id="rpMetricErr">0.00e+0</div>
+            <div class="metric-sub">严格线性等价</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- SECTION 04 -->
+      <!-- ========================================================= -->
+      <h2 id="sec-operators"><span class="sec-num">04</span>卷积算子的四大工程实现与硬件亲和性（算法 × Infra 核心桥梁）</h2>
+
+      <p>
+        在 GPU 算子教学与推理框架开发中，为什么写好一个高性能卷积往往比写通用矩阵乘（GEMM）难得多？因为同一个数学卷积表达式 $Y = X * W$，在底层系统实现上至少存在<strong>四大截然不同的算子流派</strong>；更关键的是，<strong>“理论浮点乘法量（FLOPs）最少”绝不等于“实际硬件上跑得最快”</strong>——真正决定胜负的，是算子的计算访存模式与目标芯片微架构的契合度。
+      </p>
+
+      <h3>4.1 卷积算子的四大流派深度拆解</h3>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>实现流派</th>
+              <th>核心思想与数学变换</th>
+              <th>理论计算复杂度</th>
+              <th>显存与数值特性</th>
+              <th>工程主战场</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>① Direct Conv</strong><br/>（直接滑窗卷积）</td>
+              <td>严格按定义嵌套循环在特征图上滑动窗口逐点乘加</td>
+              <td>$O(N H W C_{\text{in}} C_{\text{out}} K^2)$</td>
+              <td><strong>零额外显存膨胀</strong>；数值精确；但访存复用与向量化极依赖手工定制微内核</td>
+              <td><code>1×1</code>、特殊步长、Depthwise Conv、大核专用融合算子</td>
+            </tr>
+            <tr>
+              <td><strong>② im2col + GEMM / Implicit GEMM</strong></td>
+              <td>把每个感受野滑窗拉成矩阵列，将卷积严格归约为大矩阵乘 $Y = W_{\text{row}} X_{\text{col}}$；<strong>Implicit GEMM</strong> 在片上 Shared Memory 动态索引拼块</td>
+              <td>同 Direct Conv（但可 100% 映射到 <strong>Tensor Core</strong> 脉动矩阵乘单元）</td>
+              <td>显式 im2col 显存膨胀 $K^2$ 倍；<strong>Implicit GEMM 零显存膨胀</strong>，FP16/BF16/FP8 数值极稳</td>
+              <td><strong>NVIDIA 数据中心 GPU（cuDNN / CUTLASS）绝对主力</strong></td>
+            </tr>
+            <tr>
+              <td><strong>③ 2D FFT 频域卷积</strong></td>
+              <td>利用卷积定理：空域二维卷积 = 频域逐点乘 $\mathcal{F}^{-1}(\mathcal{F}(X)\odot \mathcal{F}(W))$</td>
+              <td>$O(N^2 \log N)$（与核尺寸 $K$ 近乎解耦）</td>
+              <td>核须零填充至与特征图同尺寸，<strong>复数工作空间显存极大</strong>；低精度蝶形变换误差显著</td>
+              <td>仅在超大卷积核（如 $K \ge 15$）且 FP32 科学计算 / 信号处理场景具备优势</td>
+            </tr>
+            <tr>
+              <td><strong>④ Winograd 快速卷积</strong><br/>（$F(m\times m, r\times r)$）</td>
+              <td>借多项式插值 / 中国剩余定理将小块卷积映射至变换域逐点乘：$Y = A^T[(GgG^T)\odot(B^TdB)]A$</td>
+              <td>对 $3\times 3$ 核，乘法量直降 <strong>$2.25\times$（$F(2,3)$）至 $4.0\times$（$F(4,3)$）</strong></td>
+              <td>存在变换矩阵加减与中间 Tile 缓存；Tile 过大时范德蒙德条件数恶化，FP16 易溢出</td>
+              <td><strong>手机端 ARM CPU / 移动 GPU / 端侧 DSP（NCNN / MNN / XNNPACK）主力引擎</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <details class="derivation">
+        <summary>数学推导：Winograd $F(2\times 2, 3\times 3)$ 如何用 16 次乘法替代 36 次乘法（2.25× 加速）</summary>
+        <div class="deriv-body">
+          <p><strong>第一步：从一维最小滤波算法 $F(2, 3)$ 出发</strong></p>
+          <p>考虑用 3 元素卷积核 $g = [g_0, g_1, g_2]^T$ 对 4 元素输入向量 $d = [d_0, d_1, d_2, d_3]^T$ 做步长为 1 的卷积，产生 2 个输出 $[y_0, y_1]^T$：</p>
+          $$\begin{bmatrix} y_0 \\ y_1 \end{bmatrix} = \begin{bmatrix} d_0 & d_1 & d_2 \\ d_1 & d_2 & d_3 \end{bmatrix} \begin{bmatrix} g_0 \\ g_1 \\ g_2 \end{bmatrix}$$
+          <p>直接计算需要 $2 \times 3 = 6$ 次乘法。Winograd 构造如下 4 个中间乘积（仅 <strong>4 次乘法</strong>，其余全为廉价的加减法与除以 2）：</p>
+          $$\begin{aligned}
+          m_1 &= (d_0 - d_2) g_0, & m_2 &= (d_1 + d_2) \frac{g_0 + g_1 + g_2}{2}, \\
+          m_3 &= (d_2 - d_1) \frac{g_0 - g_1 + g_2}{2}, & m_4 &= (d_1 - d_3) g_2
+          \end{aligned}$$
+          <p>读者可直接展开验证：$y_0 = m_1 + m_2 + m_3 = d_0 g_0 + d_1 g_1 + d_2 g_2$，且 $y_1 = m_2 - m_3 - m_4 = d_1 g_0 + d_2 g_1 + d_3 g_2$！写作矩阵形式即 $y = A^T \big[(G g) \odot (B^T d)\big]$，其中：</p>
+          $$B^T = \begin{bmatrix} 1 & 0 & -1 & 0 \\ 0 & 1 & 1 & 0 \\ 0 & -1 & 1 & 0 \\ 0 & 1 & 0 & -1 \end{bmatrix}, \quad G = \begin{bmatrix} 1 & 0 & 0 \\ \frac{1}{2} & \frac{1}{2} & \frac{1}{2} \\ \frac{1}{2} & -\frac{1}{2} & \frac{1}{2} \\ 0 & 0 & 1 \end{bmatrix}, \quad A^T = \begin{bmatrix} 1 & 1 & 1 & 0 \\ 0 & 1 & -1 & -1 \end{bmatrix}$$
+
+          <p><strong>第二步：嵌套推广至二维 $F(2\times 2, 3\times 3)$</strong></p>
+          <p>对 $4\times 4$ 输入块 $d$ 和 $3\times 3$ 卷积核 $g$ 沿行、列分别嵌套应用一维变换：</p>
+          $$Y = A^T \Big[ \underbrace{(G g G^T)}_{4\times 4\;\text{离线预计算}} \odot \underbrace{(B^T d B)}_{4\times 4\;\text{在线输入变换}} \Big] A$$
+          <p>直接卷积计算 $2\times 2$ 输出需 $2^2 \times 3^2 = \mathbf{36}$ 次乘法；而 Winograd 仅需做一次 $4\times 4$ 逐点乘 = $\mathbf{16}$ 次乘法（权重变换 $GgG^T$ 在部署加载时离线算完一次即可），理论乘法量锐减 $\frac{36}{16} = \mathbf{2.25\times}$！更进一步，对 $F(4\times 4, 3\times 3)$（$6\times 6$ 输入块），乘法量从 $16\times 9 = 144$ 骤降至 $36$，实现惊人的 $\mathbf{4.0\times}$ 理论缩减！</p>
+        </div>
+      </details>
+
+      <h3>4.2 深度硬件洞察：为什么 GPU 拥抱 Implicit GEMM，而手机端拥抱 Winograd？</h3>
+
+      <p>
+        既然 Winograd 对最主流的 $3\times 3$ 卷积能减少 2.25× 甚至 4× 的乘法计算量，为什么在 NVIDIA A100 / H100 / B200 服务器上，cuDNN 大多数时候反而绕开 FFT 和 Winograd，坚定地选择 <strong>Implicit GEMM</strong>？反之，为什么我们手里每一台手机的拍照夜景降噪、人像虚化和实时超分模型里，底层推理引擎（NCNN / MNN / TNN）几乎清一色狂用 <strong>Winograd</strong>？
+      </p>
+
+      <div class="callout callout-intuition">
+        <div class="callout-title">⚡ 算力微架构决定算子命运：Tensor Core 的数十倍算力代差</div>
+        <ul>
+          <li><strong>数据中心 GPU 的现实（Tensor Core ≫ CUDA Core）</strong>：现代 NVIDIA GPU 是极度偏科的“矩阵乘怪兽”——以 H100 为例，FP32 通用标量 <strong>CUDA Core</strong> 算力约 67 TFLOPS，而专用脉动矩阵单元 <strong>Tensor Core</strong> 在 FP16/BF16 下高达 989 TFLOPS、FP8 下近 1979 TFLOPS（与普通标量核心形成 <strong>15×–30×+ 乃至面向低精度近 50× 量级</strong>的算力断层！）。
+            <ul>
+              <li><strong>Implicit GEMM</strong> 完美迎合 Tensor Core：在 Shared Memory 中通过坐标重映射动态组装 Tile（规避显式 <code>im2col</code> 的 $K^2$ 显存爆炸），直接把整块乘加塞进 Tensor Core 满载吞吐；</li>
+              <li>反观 <strong>FFT 与 Winograd</strong>：前后的域变换（输入变换 $B^T d B$、逆变换 $A^T M A$、复数蝶形计算）包含大量非规则搬运与标量/向量加减，很难高效利用 Tensor Core，被迫落在低速 CUDA Core 或卡死在显存带宽（Memory-Bound）上；再加上 Winograd 在大 Tile 下的 FP16/INT8 量化精度劣化，在 Tensor Core 几十倍绝对算力碾压面前，减少的那点乘法量根本得不偿失！</li>
+            </ul>
+          </li>
+          <li><strong>手机端芯片的现实（ARM CPU NEON / 移动 GPU / 端侧 DSP）</strong>：手机 SoC 受限于几瓦级别的功耗与发热天花板，CPU/GPU 上通常<strong>没有数据中心级超大脉动 Tensor Core</strong>，标量/SIMD 向量 FMA（融合乘加）吞吐就是最硬的瓶颈。而且端侧视觉任务（ISP 后处理、超分、检测骨干）充斥着大量 <code>stride=1</code> 的 <code>3×3</code> 卷积——正中 Winograd $F(2\times 2, 3\times 3)$ 与 $F(4\times 4, 3\times 3)$ 的“黄金甜点区”，<strong>2.25×–4× 的乘法削减直接兑换为端侧实时帧率翻倍与电池功耗锐减！</strong></li>
+        </ul>
+      </div>
+
+      <!-- INLINE SVG DIAGRAM #2 -->
+      <figure class="diagram-box">
+        <svg viewBox="0 0 860 390" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="CNN四大算子实现路径与GPU Tensor Core vs Mobile 端侧硬件路由决策图">
+          <defs>
+            <marker id="arrowAccent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)" />
+            </marker>
+            <marker id="arrowGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+            </marker>
+            <marker id="arrowGray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--text-muted)" />
+            </marker>
+          </defs>
+
+          <text x="430" y="24" text-anchor="middle" font-size="15" font-weight="700" fill="var(--text)">卷积四大算子实现路径 × 异构硬件微架构路由决策图</text>
+
+          <!-- Left Input Box -->
+          <rect x="16" y="138" width="142" height="126" rx="12" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.4" />
+          <text x="87" y="164" text-anchor="middle" font-size="13" font-weight="700" fill="var(--text)">2D 卷积算子</text>
+          <text x="87" y="184" text-anchor="middle" font-size="11.5" font-family="JetBrains Mono, monospace" fill="var(--accent)">Y = X * W</text>
+          <line x1="30" y1="196" x2="144" y2="196" stroke="var(--border-strong)" />
+          <text x="87" y="214" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">X: (N, C_in, H, W)</text>
+          <text x="87" y="232" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">W: (C_out, C_in/G, K, K)</text>
+          <text x="87" y="250" text-anchor="middle" font-size="10" fill="var(--text-muted)">同一数学定义 · 4 种路径</text>
+
+          <!-- Branch arrows left -> mid -->
+          <path d="M 158 176 C 184 176, 184 78, 212 78" fill="none" stroke="var(--text-muted)" stroke-width="1.4" marker-end="url(#arrowGray)" />
+          <path d="M 158 192 C 184 192, 184 162, 212 162" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#arrowAccent)" />
+          <path d="M 158 210 C 184 210, 184 246, 212 246" fill="none" stroke="#059669" stroke-width="2" marker-end="url(#arrowGreen)" />
+          <path d="M 158 226 C 184 226, 184 330, 212 330" fill="none" stroke="var(--text-muted)" stroke-width="1.4" marker-end="url(#arrowGray)" />
+
+          <!-- Mid Box 1: Direct Conv -->
+          <rect x="216" y="44" width="278" height="68" rx="10" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.2" />
+          <text x="230" y="66" font-size="12.5" font-weight="700" fill="var(--text)">① Direct Conv（直接滑窗）</text>
+          <text x="230" y="84" font-size="11" fill="var(--text-secondary)">零显存膨胀 · 手工 Tiling/SIMD 微内核</text>
+          <text x="230" y="101" font-size="10.5" fill="var(--text-muted)">适用：Depthwise Conv、大核特化融合算子、1×1</text>
+
+          <!-- Mid Box 2: Implicit GEMM -->
+          <rect x="216" y="128" width="278" height="68" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.7" />
+          <text x="230" y="150" font-size="12.5" font-weight="700" fill="var(--accent)">② im2col / Implicit GEMM（隐式矩阵乘）</text>
+          <text x="230" y="168" font-size="11" fill="var(--text)">片上坐标动态映射，规避 K² 显存爆炸</text>
+          <text x="230" y="185" font-size="10.5" fill="var(--text-secondary)">100% 吃满脉动矩阵乘阵列 · FP16/FP8 数值极稳</text>
+
+          <!-- Mid Box 3: Winograd -->
+          <rect x="216" y="212" width="278" height="68" rx="10" fill="var(--ok-bg)" stroke="#059669" stroke-width="1.7" />
+          <text x="230" y="234" font-size="12.5" font-weight="700" fill="#059669">③ Winograd 快速卷积 F(m×m, 3×3)</text>
+          <text x="230" y="252" font-size="11" fill="var(--text)">多项式域逐点乘：乘法量锐减 2.25× ~ 4.0×</text>
+          <text x="230" y="269" font-size="10.5" fill="var(--text-secondary)">仅含廉价加减变换 · 锁定 stride=1 的 3×3 甜点区</text>
+
+          <!-- Mid Box 4: FFT -->
+          <rect x="216" y="296" width="278" height="68" rx="10" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.2" />
+          <text x="230" y="318" font-size="12.5" font-weight="700" fill="var(--text)">④ 2D FFT 频域卷积</text>
+          <text x="230" y="336" font-size="11" fill="var(--text-secondary)">空域卷积 → 频域点乘，复杂度 O(N² log N)</text>
+          <text x="230" y="353" font-size="10.5" fill="var(--text-muted)">复数显存开销大 · 仅 K ≥ 15 超大核具备理论红利</text>
+
+          <!-- Routing arrows mid -> hardware targets -->
+          <!-- Implicit GEMM -> GPU -->
+          <path d="M 494 162 C 532 162, 532 122, 566 122" fill="none" stroke="var(--accent)" stroke-width="2.4" marker-end="url(#arrowAccent)" />
+          <rect x="504" y="128" width="52" height="18" rx="4" fill="var(--accent)" />
+          <text x="530" y="140" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FFFFFF">主力路由</text>
+
+          <!-- Direct -> GPU (secondary dashed) -->
+          <path d="M 494 78 C 534 78, 534 95, 566 95" fill="none" stroke="var(--text-muted)" stroke-dasharray="4 3" stroke-width="1.3" marker-end="url(#arrowGray)" />
+
+          <!-- Winograd -> Mobile -->
+          <path d="M 494 246 C 532 246, 532 276, 566 276" fill="none" stroke="#059669" stroke-width="2.4" marker-end="url(#arrowGreen)" />
+          <rect x="504" y="255" width="52" height="18" rx="4" fill="#059669" />
+          <text x="530" y="267" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FFFFFF">端侧首选</text>
+
+          <!-- Direct -> Mobile (1x1 / DW dashed) -->
+          <path d="M 494 92 C 542 92, 520 245, 566 245" fill="none" stroke="var(--text-muted)" stroke-dasharray="4 3" stroke-width="1.2" marker-end="url(#arrowGray)" />
+
+          <!-- FFT -> niche note -->
+          <path d="M 494 330 C 532 330, 532 346, 566 346" fill="none" stroke="var(--text-muted)" stroke-dasharray="3 3" stroke-width="1.2" marker-end="url(#arrowGray)" />
+
+          <!-- Right Target 1: Data Center GPU -->
+          <rect x="570" y="54" width="274" height="134" rx="12" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.8" />
+          <rect x="570" y="54" width="274" height="30" rx="12" fill="var(--accent-soft)" />
+          <text x="707" y="74" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--accent)">🖥️ 数据中心 GPU（H100 / B200）</text>
+          <text x="584" y="103" font-size="11" font-weight="600" fill="var(--text)">• Tensor Core ≫ CUDA Core（数十倍代差）</text>
+          <text x="584" y="122" font-size="10.8" fill="var(--text-secondary)">• 矩阵乘吞吐碾压标量域变换，Implicit GEMM</text>
+          <text x="584" y="138" font-size="10.8" fill="var(--text-secondary)">  打满脉动阵列即获极致 Roofline 性能</text>
+          <text x="584" y="157" font-size="10.5" fill="var(--text-muted)">• 规避 Winograd/FFT 变换带宽瓶颈与精度损失</text>
+          <text x="584" y="175" font-size="10.5" font-weight="600" fill="var(--accent)">代表库：cuDNN / CUTLASS / Triton</text>
+
+          <!-- Right Target 2: Mobile / Edge SoC -->
+          <rect x="570" y="204" width="274" height="118" rx="12" fill="var(--surface)" stroke="#059669" stroke-width="1.8" />
+          <rect x="570" y="204" width="274" height="30" rx="12" fill="var(--ok-bg)" />
+          <text x="707" y="224" text-anchor="middle" font-size="12.5" font-weight="700" fill="#059669">📱 手机 / 端侧芯片（ARM NEON / DSP）</text>
+          <text x="584" y="252" font-size="11" font-weight="600" fill="var(--text)">• 无超大脉动 Tensor Core · 严苛功耗墙</text>
+          <text x="584" y="270" font-size="10.8" fill="var(--text-secondary)">• 减少 FMA 乘法指令数直接兑换端侧帧率</text>
+          <text x="584" y="288" font-size="10.8" fill="var(--text-secondary)">• 拍照降噪 / 超分 / 轻量化 3×3 全线启用 Winograd</text>
+          <text x="584" y="308" font-size="10.5" font-weight="600" fill="#059669">代表库：NCNN / MNN / TNN / XNNPACK</text>
+
+          <!-- Right Target 3: Niche FFT Note -->
+          <rect x="570" y="332" width="274" height="38" rx="8" fill="var(--surface-2)" stroke="var(--border)" stroke-width="1.1" />
+          <text x="707" y="355" text-anchor="middle" font-size="10.8" fill="var(--text-secondary)">科学计算 / K ≥ 15 超大核特例 → 2D FFT / 定制 DW Kernel</text>
+        </svg>
+        <figcaption class="diagram-caption">图 2：从同一数学卷积出发的四大工程算子实现，以及数据中心 GPU（Tensor Core 主导）与手机端芯片（乘法受限主导）的硬件路由分流逻辑。</figcaption>
+      </figure>
+
+      <!-- INTERACTIVE LAB #2 -->
+      <section class="widget-card" id="lab-conv-calc">
+        <div class="widget-header">
+          <div class="widget-title">🧮 交互实验 2：卷积感受野、参数量与 Winograd 乘法加速计算器</div>
+          <span class="widget-badge">架构与算子定量分析</span>
+        </div>
+        <p style="font-size: 14px; color: var(--text-secondary); margin-bottom: 12px;">
+          动态调节通道数 $C$、卷积核尺寸 $K$、堆叠层数 $L$ 与分组数 $G$，实时对比“标准单层大核”与“等价 $3\times 3$ 堆叠 / Group Conv / Depthwise Separable Conv”的参数与 FLOPs 压缩倍数，并观测不同 Tile 下 Winograd $F(m\times m, 3\times 3)$ 的乘法红利与低精度稳定性权衡。
+        </p>
+
+        <div class="controls-grid">
+          <div class="control-item">
+            <div class="control-label"><span>输入/输出通道数 $C$</span><span class="control-val" id="ccCVal">128</span></div>
+            <input type="range" id="ccCSlider" min="16" max="512" step="16" value="128" />
+          </div>
+          <div class="control-item">
+            <div class="control-label"><span>卷积核边长 $K$（奇数）</span><span class="control-val" id="ccKVal">7 × 7</span></div>
+            <input type="range" id="ccKSlider" min="3" max="31" step="2" value="7" />
+          </div>
+          <div class="control-item">
+            <div class="control-label"><span>同核堆叠层数 $L$（$s=1$）</span><span class="control-val" id="ccLVal">3 层</span></div>
+            <input type="range" id="ccLSlider" min="1" max="8" step="1" value="3" />
+          </div>
+          <div class="control-item">
+            <div class="control-label"><span>分组数 $G$（自动取 $C$ 约数）</span><span class="control-val" id="ccGVal">G = 4</span></div>
+            <input type="range" id="ccGSlider" min="0" max="5" step="1" value="2" />
+          </div>
+        </div>
+
+        <div class="btn-group">
+          <button class="w-btn active" data-wino="2" id="winoBtn2">Winograd F(2×2, 3×3) · 4×4 Tile</button>
+          <button class="w-btn" data-wino="4" id="winoBtn4">Winograd F(4×4, 3×3) · 6×6 Tile</button>
+          <button class="w-btn" data-wino="6" id="winoBtn6">Winograd F(6×6, 3×3) · 8×8 Tile</button>
+        </div>
+
+        <canvas id="convCalcCanvas" class="lab-canvas" height="310"></canvas>
+
+        <div class="metrics-row">
+          <div class="metric-box">
+            <div class="metric-label">$L$ 层堆叠理论感受野</div>
+            <div class="metric-num" id="ccMetricRF">19 × 19</div>
+            <div class="metric-sub" id="ccMetricRFSub">R = 1 + L·(K − 1)</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">等价 3×3 堆叠省参比</div>
+            <div class="metric-num" id="ccMetricStack">44.9%</div>
+            <div class="metric-sub" id="ccMetricStackSub">3 层 3×3 替代 1 层 7×7</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Group Conv 压缩倍数</div>
+            <div class="metric-num" id="ccMetricGroup">4.0×</div>
+            <div class="metric-sub" id="ccMetricGroupSub">G = 4 组</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Depthwise Sep 压缩倍数</div>
+            <div class="metric-num" id="ccMetricDW">35.5×</div>
+            <div class="metric-sub" id="ccMetricDWSub">K²C + C² vs K²C²</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Winograd 乘法缩减</div>
+            <div class="metric-num" id="ccMetricWino">2.25×</div>
+            <div class="metric-sub" id="ccMetricWinoSub">36 → 16 次乘法 / Tile</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- SECTION 05 -->
+      <!-- ========================================================= -->
+      <h2 id="sec-opt-scaling"><span class="sec-num">05</span>优化器泛化之谜与 Scaling Law 的成立边界</h2>
+
+      <h3>5.1 为什么 CNN 上 SGD+Momentum 往往反杀 AdamW 1–2 个点？</h3>
+
+      <p>
+        在 Tiny-ImageNet 与 ImageNet-1K 的 ResNet 训练实战中，几乎所有工程师都会撞见一个反直觉的经典现象：<strong>AdamW 训练前期 Loss 掉得飞快、曲线丝滑悦目，但最终验证集准确率往往比 SGD + Momentum（配经典 Weight Decay 与阶梯学习率衰减 StepLR）低 1–2 个百分点！</strong>而用 SGD 训练时，Loss 曲线常常在几十个 Epoch 内呈现令人焦躁的“高平台期”，随后在某个学习率衰减节点（如第 30 / 60 / 80 Epoch）突然<strong>断崖式骤降</strong>，验证精度随之反超。
+      </p>
+
+      <div class="card-grid">
+        <div class="mini-card">
+          <h4>🌊 SGD 的大噪声与平坦极小值（Flat Minima）</h4>
+          <p>小批量 SGD 在高学习率阶段带有显著的各向同性随机梯度噪声。这种“热扰动”令参数根本无法在窄而深的<strong>尖锐极小值（Sharp Minima）</strong>里立足——尖锐谷底虽然训练 Loss 极低，但只要测试集分布稍有偏移，Loss 便剧烈飙升。SGD 借着噪声不断逃逸尖锐陷阱，最终被筛选进宽阔平缓的<strong>平坦极小值（Flat Minima）</strong>盆地；待 StepLR 突然将步长砍掉 10×，噪声骤减，参数瞬间沉降到平坦盆地最低点，形成经典的“平台 $\to$ 骤降”曲线与更强的泛化能力（Keskar et al., 2017; Wilson et al., 2017）。</p>
+        </div>
+        <div class="mini-card">
+          <h4>⚡ Transformer 为何必须拥抱 AdamW / Muon？</h4>
+          <p>既然 SGD 泛化这么强，为什么训练 GPT / LLaMA 却根本不敢用 SGD？<strong>Zhang et al. (NeurIPS 2020)</strong> 与 <strong>Kunstner et al. (2023)</strong> 揭示了根本原因：Transformer 的损失地形存在极其严重的<strong>块间各向异性（Block Heterogeneity）</strong>——词嵌入（受长尾词频支配）、QKV 投影、Softmax Attention、FFN 与 LayerNorm 的梯度量级及 Hessian 曲率谱跨越数个数量级！全局单一学习率的 SGD 必然顾此失彼（步长大则 Attention 爆炸，步长小则低频词嵌入纹丝不动），唯有 <strong>AdamW</strong> 靠逐参数二阶矩自适应归一化（以及新一代基于矩阵谱正交化的 <strong>Muon</strong> 优化器），才能把悬殊的各向异性曲率拉平并稳定推进。</p>
+        </div>
+      </div>
+
+      <pre><code># 典型 CNN (ResNet) vs Transformer (ViT / LLM) 工业级优化配方对照
+# 1. ResNet 经典泛化王者配方（平坦极小值 + 阶梯/余弦退火）
+opt_cnn = torch.optim.SGD(
+    model.parameters(), lr=0.1, momentum=0.9, weight_decay=1e-4, nesterov=True
+)
+sched_cnn = torch.optim.lr_scheduler.MultiStepLR(opt_cnn, milestones=[30, 60, 80], gamma=0.1)
+
+# 2. Transformer / ViT 稳健训练配方（克服 Hessian 块间极端各向异性）
+opt_vit = torch.optim.AdamW(
+    model.parameters(), lr=3e-4, betas=(0.9, 0.95), weight_decay=0.05
+)
+# 配合 Linear Warmup + CosineAnnealingLR，以及梯度裁剪 clip_grad_norm_(1.0)</code></pre>
+
+      <h3>5.2 Scaling Law 的成立边界：为何它并非放之四海而皆准？</h3>
+
+      <p>
+        大模型时代的 <strong>Scaling Law（缩放定律）</strong>指出，在算力最优分配下，测试交叉熵损失随模型参数量 $N$、训练数据量 $D$ 与总算力 $C$ 呈现出跨越数个数量级的平滑幂律下降：
+      </p>
+
+      $$L(N, D) = E + \frac{A}{N^\alpha} + \frac{B}{D^\beta}$$
+
+      <p>
+        许多初学者容易由此滑向“参数越大、堆得越深就一定越强”的教条误区。回顾 CNN 十年沉浮与今日多模态大模型的真实格局，我们必须清醒地划出 Scaling Law 成立的<strong>三大硬性边界</strong>：
+      </p>
+
+      <ol>
+        <li>
+          <strong>架构鲁棒性边界：为什么 CNN 时代从未诞生过 Scaling Law？</strong>
+          <br/>经典 CNN 结构具有高度的<strong>手工微调脆弱性</strong>——在当年的检测（YOLO）或分类骨干上，随便把第一层 `7×7` 换成 `5×5`、把 Block 内的操作顺序颠倒一下、甚至换个随机种子，精度就可能狂掉 10 个点甚至直接训崩。更致命的是，单纯把卷积核做大、通道加宽或层数堆深，都会在某个阈值后迅速触顶甚至掉点，无法无脑线性扩张。直到 <strong>Transformer</strong> 凭借<strong>极度同质化的模块化堆叠（Pre-Norm + Multi-Head Attention + FFN）</strong>与无阻碍的残差高速路，才首次在工程上打通了“只管统一放大深度 $L$ 与宽度 $d$ 就能稳定兑现收益”的底层通道。
+        </li>
+        <li>
+          <strong>数据规模与信息熵边界：小数据集上大模型必败！</strong>
+          <br/>缩放定律隐含着严苛的<strong>数据-参数协同比例</strong>（Chinchilla 定律建议每参数配比约 20 Tokens 起步）。回顾数据体量的数量级代差：经典 ImageNet 仅 <strong>100 万张</strong>图片（哪怕当年工业界巨型人脸库也仅数亿级）；而引爆文生图与视觉大模型的 <strong>LAION-5B 达 58.5 亿图文对</strong>，现代 LLM 预训练语料更迈入 <strong>15T–30T+ Tokens</strong>。在 Tiny-ImageNet 这类小样本任务中，ViT 之所以被轻量级 ResNet 暴打，正是因为脱离了海量数据的支撑，高容量无偏置模型只会极速过拟合！
+        </li>
+        <li>
+          <strong>多模态大模型（VLM）的视觉编码器悖论：为何百 B 级 LLM 前面只配 0.4B–6B 的 ViT？</strong>
+          <br/>审视当今顶尖多模态模型（LLaVA / Qwen2-VL / InternVL / Gemini / GPT-4V 系）的架构配比，你会发现一个极富深意的不对称设计：后端语言大模型常高达 70B–600B+，但前置 Vision Encoder（如 SigLIP-SO400M 约 0.4B、CLIP ViT-L 约 0.3B、EVA-CLIP 约 4.4B、InternViT 约 6B）往往比 LLM 小整整一到两个数量级。为何不把 ViT 也同步堆到 100B？原因直击多模态本质：
+          <ul>
+            <li><strong>视觉信号的高空间冗余性</strong>：相比人类高度压缩的离散文字符号，自然图像的像素空间存在极高自相关与局部冗余；数亿至数十亿参数的 ViT 已足够把视觉像素提纯为高质量视觉 Token 序列。</li>
+            <li><strong>图文对齐数据的稀缺性</strong>：高质量细粒度图文描述、OCR、图表与多图逻辑对齐数据远少于纯文本语料，盲目扩充 ViT 参数极易饱和且难以涌现高级推理能力。</li>
+            <li><strong>算力投入的边际收益（Compute-Optimal Allocation）</strong>：视觉理解真正拉开代差的瓶颈，在于<strong>跨模态语义推理、复杂指令遵循与世界知识调用</strong>——这些全部由 LLM 主干承担。实证表明（如 ViT-22B 等超大视觉编码器探索），在超过数 B 参数后继续堆大 ViT 收益急剧递减，把同样算力投入到<strong>动态高分辨率切片（AnyRes / Native Resolution）</strong>与<strong>更强的 LLM 主干</strong>，性价比高出数倍！</li>
+          </ul>
+        </li>
+      </ol>
+
+      <div class="callout callout-ok">
+        <div class="callout-title">✅ 本讲核心结论速览（Algorithm × Infra 思维地图）</div>
+        <ol>
+          <li><strong>表征本质</strong>：深度学习用端到端可微特征提取终结了 SIFT/MFCC/TF-IDF 的手工先验时代；其真正魔力在于展平非结构化数据流形，而非最后一层线性分类头本身。</li>
+          <li><strong>训练机理</strong>：BatchNorm 的根本力量是平滑损失地形（压低梯度 Lipschitz 常数）；Dropout 在强增强/海量大语料预训练时代已退居次席；ViT 在小图上须匹配足够细的 Patch Size 且天然缺乏局部归纳偏置。</li>
+          <li><strong>架构与算子双轮驱动</strong>：ResNet Bottleneck 是 <code>1×1→3×3→1×1</code>，Group Conv 与 LLM 的 GQA 本质同构，RepLKNet 靠 Depthwise + 重参数化实现大核零推理开销；算子选型由硬件微架构决定——GPU Tensor Core 锁定 Implicit GEMM，端侧芯片锁定 Winograd。</li>
+          <li><strong>Scaling 的边界</strong>：SGD 凭噪声寻找平坦极小值称霸 CNN，AdamW 凭二阶自适应驯服 Transformer 各向异性；Scaling Law 的成立同时以“架构鲁棒同质化 + 匹配数量级的数据信息熵”为硬性前提，切忌陷入“唯参数论”。</li>
+        </ol>
+      </div>
+
+      <!-- ========================================================= -->
+      <!-- SECTION 06: SELF-CHECK QUIZZES -->
+      <!-- ========================================================= -->
+      <h2 id="sec-quiz"><span class="sec-num">06</span>深度自测思考题</h2>
+
+      <div class="quiz-item">
+        <div class="quiz-q">Q1（表征与分类解耦）：为什么将训练好的 ResNet 倒数第二层特征导出后喂给 SVM 或 GBDT，在中小数据集上往往不弱于甚至强于自带的线性分类头？这一观察又如何解释表格数据上 GBDT 至今强势？</div>
+        <details>
+          <summary>点击查看深度解析</summary>
+          <div class="quiz-a">
+            <p><strong>核心解析：</strong>神经网络最不可替代的威力在于<strong>逐层非线性流形展平</strong>——把像素空间中高度扭曲纠缠的原始图像，映射到高维近似线性可分的语义 Embedding 空间。但标准交叉熵损失驱动的最后一层 <code>nn.Linear</code> 仅追求拉大 logit 概率差，在样本量偏小时未必能找到几何最大间隔（Maximum Margin）超平面；而替换成 SVM 可显式最大化分类间隔、提升边界鲁棒性，替换成 GBDT 则能对高维语义特征做非线性组合切分。</p>
+            <p>反观<strong>表格数据（Tabular Data）</strong>，其每一列本身已经是人类提炼好的结构化语义特征，不存在图像/音频那种“局部空间平移不变的连续流形”，相反充满异构尺度、缺失值和非平滑阈值跳变。神经网络擅长的“平滑表征提取”无用武之地，而 GBDT 的轴对齐分段决策天然与表格分布的几何结构完全契合。</p>
+          </div>
+        </details>
+      </div>
+
+      <div class="quiz-item">
+        <div class="quiz-q">Q2（ViT Patch 物理代价与算力账）：在 $64\times 64$ 的 Tiny-ImageNet 上，将 ViT 的 Patch Size 从 $8\times 8$ 缩小到 $4\times 4$ 后，视觉 Token 数 $N$ 扩大了 4 倍。请问单个 Self-Attention 层的注意力矩阵计算量（$QK^T$ 与加权 $V$）扩大了多少倍？为何依然值得付出这一代价？</div>
+        <details>
+          <summary>点击查看深度解析</summary>
+          <div class="quiz-a">
+            <p><strong>核心解析：</strong>序列长度 $N$ 从 $(64/8)^2 = 64$ 变为 $(64/4)^2 = 256$（扩大 $4\times$）。由于标准全局自注意力的 $QK^T$ 与 $\text{Attn}\cdot V$ 计算复杂度为 $O(N^2 d)$，与序列长度呈<strong>平方级</strong>关系，因此这部分计算量暴涨了 $4^2 = \mathbf{16}$ <strong>倍</strong>（线性投影 QKV/FFN 部分则线性扩大 $4\times$）。</p>
+            <p>之所以绝对值得，是因为 $8\times 8$ 切片把 $64\times 64$ 图像粗暴压缩成仅 $8\times 8$ 的粗糙网格，许多目标物体仅占 1–2 个 Patch，在首层线性投影就被彻底损失掉空间几何结构（严重欠表达）；缩至 $4\times 4$ 后虽然绝对 Token 数升至 256，但相对于现代 GPU 上动辄数千 Token 的上下文而言，$N=256$ 的平方开销极低，却换来了空间精细度的质变，精度从 ~27% 一举突破 50%+。</p>
+          </div>
+        </details>
+      </div>
+
+      <div class="quiz-item">
+        <div class="quiz-q">Q3（结构重参数化边界条件）：在 RepLKNet 中，训练期 $7\times 7$ 大核与 $3\times 3$ 小核各自接独立 BatchNorm 后相加，再统一通过 ReLU，推理期可以零误差合并为单核。如果某位工程师误把 ReLU 写进了分支内部——即 $\text{ReLU}(\text{BN}_7(W_7 * X)) + \text{ReLU}(\text{BN}_3(W_3 * X))$，请问推理期还能无损合并吗？为什么？</div>
+        <details>
+          <summary>点击查看深度解析</summary>
+          <div class="quiz-a">
+            <p><strong>核心解析：绝对不能无损合并！</strong>结构重参数化得以成立的唯一数学基石是<strong>算子的线性叠加原理（分配律）</strong>：因为卷积与冻结统计量的推理态 BN 均为仿射线性算子，所以它们的组合依然是仿射算子，满足 $f_1(X) + f_2(X) = (f_1 + f_2)(X)$。</p>
+            <p>一旦在两条分支相加之前各自套上了非线性算子 $\text{ReLU}(\cdot)$，由于 $\text{ReLU}(a) + \text{ReLU}(b) \neq \text{ReLU}(a + b)$（例如 $a = 2, b = -2$ 时左侧为 $2+0=2$，右侧为 $\text{ReLU}(0)=0$），线性分配律瞬间失效，无法用任何单个等价卷积核复现两分支之和的输出。这也是所有 RepVGG / RepLKNet 系列设计中“激活函数必须严格置于分支求和之后”的铁律。</p>
+          </div>
+        </details>
+      </div>
+
+      <div class="quiz-item">
+        <div class="quiz-q">Q4（算子与硬件协同推理）：同样面对 $3\times 3$ ($s=1$) 标准卷积，为什么 H100 服务器倾向于 Implicit GEMM，而手机端 ARM CPU 倾向于 Winograd？如果现在卷积层换成了 RepLKNet 的 $31\times 31$ Depthwise Conv，上述两种实现又会遭遇什么致命瓶颈？</div>
+        <details>
+          <summary>点击查看深度解析</summary>
+          <div class="quiz-a">
+            <p><strong>核心解析：</strong>① 对 $3\times 3$ 标准卷积：H100 的 Tensor Core 脉动矩阵乘算力比普通 CUDA Core 高出数十倍，Implicit GEMM 将通道维与空间维打包后直接吃满 Tensor Core，而 Winograd 的域变换与额外访存反而落入带宽/标量瓶颈；手机端缺少超大 Tensor Core，乘法指令吞吐直接卡死延迟和功耗，Winograd 减少 $2.25\times$–$4\times$ 乘法量的数学红利因此直接兑现为端侧提速。</p>
+            <p>② 一旦换成 <strong>$31\times 31$ Depthwise Conv</strong>：首先，Winograd 的变换矩阵尺寸随核大小剧增且范德蒙德条件数彻底崩溃，完全无法用于大核；其次，Implicit GEMM 对 Depthwise Conv 极其低效——因为 Depthwise 没有跨通道累加（归约维度为 1，不再是大矩阵乘），极度 <strong>Memory-Bound（算术强度极低）</strong>，强行套 GEMM 会导致大量 Tensor Core 算力空转和重复全局显存读取。工业界（如 RepLKNet / MegEngine 专用大核 CUDA Kernel）必须采用定制化的 <strong>Direct Depthwise 融合算子</strong>，利用 Shared Memory 重用大滑窗图像块或采用分块隐式索引来逼近显存带宽上限。</p>
+          </div>
+        </details>
+      </div>
+
+      <!-- Footer Prev / Next Chapter Nav -->
+      <nav class="chapter-nav" aria-label="上下讲导航">
+        <a class="nav-card prev" href="04_生成式模型全景_GAN_VAE与扩散模型实战排障.html">
+          <div class="nav-dir">← 上一讲</div>
+          <div class="nav-title">第 4 讲：生成式模型全景：GAN、VAE 与扩散模型实战排障</div>
+        </a>
+        <a class="nav-card next" href="06_模型量化数学本质_期望松弛与李群流形优化.html">
+          <div class="nav-dir">下一讲 →</div>
+          <div class="nav-title">第 6 讲：模型量化数学本质、期望松弛与李群流形优化</div>
+        </a>
+      </nav>
+    </main>
+  </div>
+
+  <!-- Shared Scripts: KaTeX + Theme + Auto-TOC + ScrollSpy + Expand All -->
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"
+          onerror="var s=document.createElement('script');s.src='https://unpkg.com/katex@0.16.11/dist/katex.min.js';document.head.appendChild(s);"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+          onerror="var s=document.createElement('script');s.src='https://unpkg.com/katex@0.16.11/dist/contrib/auto-render.min.js';document.head.appendChild(s);"></script>
+  <script>
+    (function () {
+      // 1. Theme persistence
+      const saved = localStorage.getItem('llm-notes-theme');
+      if (saved === 'dark' || (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+      const themeBtn = document.getElementById('themeToggle');
+      function syncThemeBtn() {
+        if (!themeBtn) return;
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        themeBtn.textContent = isDark ? '☀️ 浅色' : '🌙 深色';
+      }
+      syncThemeBtn();
+      if (themeBtn) {
+        themeBtn.addEventListener('click', () => {
+          const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+          document.documentElement.setAttribute('data-theme', isDark ? 'light' : 'dark');
+          localStorage.setItem('llm-notes-theme', isDark ? 'light' : 'dark');
+          syncThemeBtn();
+          window.dispatchEvent(new Event('themechange'));
+        });
+      }
+      // 2. Mobile sidebar toggle
+      const sidebar = document.getElementById('sidebar');
+      const tocBtn = document.getElementById('mobileTocBtn');
+      if (tocBtn && sidebar) {
+        tocBtn.addEventListener('click', () => sidebar.classList.toggle('open'));
+        sidebar.addEventListener('click', (e) => {
+          if (e.target.tagName === 'A') sidebar.classList.remove('open');
+        });
+      }
+      // 3. Expand / Collapse all derivations
+      const expandBtn = document.getElementById('expandAllBtn');
+      let allExpanded = false;
+      if (expandBtn) {
+        expandBtn.addEventListener('click', () => {
+          allExpanded = !allExpanded;
+          document.querySelectorAll('details.derivation').forEach(d => { d.open = allExpanded; });
+          expandBtn.textContent = allExpanded ? '收起推导' : '展开全部推导';
+        });
+      }
+      // 4. Auto-generate TOC & ScrollSpy
+      const tocList = document.getElementById('tocList');
+      const headings = Array.from(document.querySelectorAll('main.content h2, main.content h3'));
+      if (tocList && headings.length) {
+        headings.forEach((h, idx) => {
+          if (!h.id) h.id = 'sec-' + idx;
+          const li = document.createElement('li');
+          const a = document.createElement('a');
+          a.href = '#' + h.id;
+          a.textContent = h.textContent.replace(/^\d+\.\s*/, '');
+          a.className = 'toc-link ' + (h.tagName === 'H3' ? 'toc-h3' : 'toc-h2');
+          li.appendChild(a);
+          tocList.appendChild(li);
+        });
+        const links = Array.from(tocList.querySelectorAll('a'));
+        const onScroll = () => {
+          const scrollTop = window.scrollY;
+          const docH = document.documentElement.scrollHeight - window.innerHeight;
+          const prog = document.getElementById('progressFill');
+          if (prog && docH > 0) prog.style.width = Math.min(100, (scrollTop / docH) * 100) + '%';
+          let activeIdx = 0;
+          for (let i = 0; i < headings.length; i++) {
+            if (headings[i].getBoundingClientRect().top <= 110) activeIdx = i;
+          }
+          links.forEach((l, i) => l.classList.toggle('active', i === activeIdx));
+        };
+        window.addEventListener('scroll', onScroll, { passive: true });
+        onScroll();
+      }
+      // 5. KaTeX auto-render with safe retry
+      function tryRenderMath(tries) {
+        if (typeof renderMathInElement === 'function') {
+          renderMathInElement(document.body, {
+            delimiters: [
+              { left: '$$', right: '$$', display: true },
+              { left: '$', right: '$', display: false },
+              { left: '\\(', right: '\\)', display: false },
+              { left: '\\[', right: '\\]', display: true }
+            ],
+            throwOnError: false,
+            strict: false
+          });
+        } else if (tries > 0) {
+          setTimeout(() => tryRenderMath(tries - 1), 150);
+        }
+      }
+      window.addEventListener('DOMContentLoaded', () => tryRenderMath(25));
+    })();
+  </script>
+
+  <!-- Chapter-Specific Interactive Widgets Script -->
+  <script>
+    (function () {
+      function getPalette() {
+        const cs = getComputedStyle(document.documentElement);
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        return {
+          isDark,
+          bg: cs.getPropertyValue('--surface-2').trim() || (isDark ? '#1E2530' : '#F3F1EA'),
+          surface: cs.getPropertyValue('--surface').trim() || (isDark ? '#161B22' : '#FFFFFF'),
+          text: cs.getPropertyValue('--text').trim() || (isDark ? '#E6EDF3' : '#1B1F27'),
+          textSec: cs.getPropertyValue('--text-secondary').trim() || (isDark ? '#B1BAC4' : '#4B5565'),
+          textMuted: cs.getPropertyValue('--text-muted').trim() || (isDark ? '#8B949E' : '#737D8C'),
+          border: cs.getPropertyValue('--border-strong').trim() || (isDark ? '#3D4756' : '#D1CBBF'),
+          accent: cs.getPropertyValue('--accent').trim() || (isDark ? '#60A5FA' : '#2563EB'),
+          accentSoft: cs.getPropertyValue('--accent-soft').trim() || 'rgba(37,99,235,0.12)',
+          green: isDark ? '#34D399' : '#059669',
+          amber: isDark ? '#FBBF24' : '#D97706',
+          rose: isDark ? '#FB7185' : '#E11D48',
+          purple: isDark ? '#A78BFA' : '#7C3AED'
+        };
+      }
+
+      function roundRectPath(ctx, x, y, w, h, r) {
+        if (typeof ctx.roundRect === 'function') {
+          ctx.beginPath();
+          ctx.roundRect(x, y, w, h, r);
+          return;
+        }
+        const rr = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + rr, y);
+        ctx.arcTo(x + w, y, x + w, y + h, rr);
+        ctx.arcTo(x + w, y + h, x, y + h, rr);
+        ctx.arcTo(x, y + h, x, y, rr);
+        ctx.arcTo(x, y, x + w, y, rr);
+        ctx.closePath();
+      }
+
+      function setupRetinaCanvas(canvas, cssHeight) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        const rect = canvas.getBoundingClientRect();
+        const cssW = Math.max(320, rect.width || canvas.parentElement.clientWidth - 44);
+        canvas.style.height = cssHeight + 'px';
+        canvas.width = Math.round(cssW * dpr);
+        canvas.height = Math.round(cssHeight * dpr);
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { ctx, w: cssW, h: cssHeight };
+      }
+
+      function weightToColor(val, maxAbs, isDark) {
+        const norm = Math.max(-1, Math.min(1, val / (maxAbs || 1)));
+        if (norm >= 0) {
+          // Warm blue / cyan-blue positive weights
+          const t = norm;
+          if (isDark) {
+            const r = Math.round(30 + (59 - 30) * t);
+            const g = Math.round(41 + (155 - 41) * t);
+            const b = Math.round(59 + (246 - 59) * t);
+            return `rgb(${r},${g},${b})`;
+          } else {
+            const r = Math.round(244 - 207 * t);
+            const g = Math.round(246 - 147 * t);
+            const b = Math.round(252 - 17 * t);
+            return `rgb(${r},${g},${b})`;
+          }
+        } else {
+          // Warm coral / amber-rose negative weights
+          const t = -norm;
+          if (isDark) {
+            const r = Math.round(44 + (235 - 44) * t);
+            const g = Math.round(34 + (82 - 34) * t);
+            const b = Math.round(42 + (104 - 42) * t);
+            return `rgb(${r},${g},${b})`;
+          } else {
+            const r = Math.round(252 - 27 * t);
+            const g = Math.round(244 - 185 * t);
+            const b = Math.round(242 - 170 * t);
+            return `rgb(${r},${g},${b})`;
+          }
+        }
+      }
+
+      /* ==================================================================
+       * LAB 1: RepLKNet Structural Re-parameterization Interactive Demo
+       * ================================================================== */
+      const rpCanvas = document.getElementById('reparamCanvas');
+      const rpAlphaSlider = document.getElementById('rpAlphaSlider');
+      const rpGain3Slider = document.getElementById('rpGain3Slider');
+      const rpGain1Slider = document.getElementById('rpGain1Slider');
+      const rpAlphaVal = document.getElementById('rpAlphaVal');
+      const rpGain3Val = document.getElementById('rpGain3Val');
+      const rpGain1Val = document.getElementById('rpGain1Val');
+      const rpBtnTrain = document.getElementById('rpBtnTrain');
+      const rpBtnAnimate = document.getElementById('rpBtnAnimate');
+      const rpBtnInfer = document.getElementById('rpBtnInfer');
+      const rpBtnPreset = document.getElementById('rpBtnPreset');
+      const rpBtnRandom = document.getElementById('rpBtnRandom');
+      const rpInspector = document.getElementById('rpInspector');
+      const rpHoverRegion = document.getElementById('rpHoverRegion');
+
+      const rpState = {
+        alpha: 0,       // 0 = multi-branch training, 1 = merged single kernel
+        gain3: 1.0,
+        gain1: 1.0,
+        presetIdx: 0,
+        w7: [],
+        w3: [],
+        w1: 0,
+        animId: null,
+        hoverCell: null, // { r, c } in 7x7
+        gridBoxes: []    // hit-testing boxes for hover
+      };
+
+      const presets = [
+        {
+          name: '大核平滑+局部锐化',
+          init() {
+            const w7 = [];
+            for (let r = 0; r < 7; r++) {
+              const row = [];
+              for (let c = 0; c < 7; c++) {
+                const d2 = (r - 3) * (r - 3) + (c - 3) * (c - 3);
+                const v = 0.55 * Math.exp(-d2 / 7.5) - 0.16 * Math.exp(-Math.abs(d2 - 8) / 3.0);
+                row.push(Number(v.toFixed(2)));
+              }
+              w7.push(row);
+            }
+            const w3 = [
+              [-0.18, -0.35, -0.18],
+              [-0.35,  1.25, -0.35],
+              [-0.18, -0.35, -0.18]
+            ];
+            return { w7, w3, w1: 0.72 };
+          }
+        },
+        {
+          name: '方向边缘+全局上下文',
+          init() {
+            const w7 = [];
+            for (let r = 0; r < 7; r++) {
+              const row = [];
+              for (let c = 0; c < 7; c++) {
+                const dx = c - 3, dy = r - 3;
+                const v = 0.42 * Math.exp(-(dx * dx + dy * dy) / 10) * Math.cos(0.65 * dx) - 0.12 * Math.sin(0.5 * dy);
+                row.push(Number(v.toFixed(2)));
+              }
+              w7.push(row);
+            }
+            const w3 = [
+              [ 0.48,  0.00, -0.48],
+              [ 0.85,  0.15, -0.85],
+              [ 0.48,  0.00, -0.48]
+            ];
+            return { w7, w3, w1: -0.55 };
+          }
+        }
+      ];
+
+      function loadPreset(idx) {
+        rpState.presetIdx = idx % presets.length;
+        const p = presets[rpState.presetIdx].init();
+        rpState.w7 = p.w7;
+        rpState.w3 = p.w3;
+        rpState.w1 = p.w1;
+        rpBtnPreset.textContent = '切换权重模式：' + presets[rpState.presetIdx].name;
+      }
+
+      function loadRandomWeights() {
+        const w7 = [];
+        for (let r = 0; r < 7; r++) {
+          const row = [];
+          for (let c = 0; c < 7; c++) {
+            row.push(Number(((Math.random() - 0.48) * 0.9).toFixed(2)));
+          }
+          w7.push(row);
+        }
+        const w3 = [];
+        for (let r = 0; r < 3; r++) {
+          const row = [];
+          for (let c = 0; c < 3; c++) {
+            row.push(Number(((Math.random() - 0.45) * 1.6).toFixed(2)));
+          }
+          w3.push(row);
+        }
+        rpState.w7 = w7;
+        rpState.w3 = w3;
+        rpState.w1 = Number(((Math.random() - 0.4) * 1.8).toFixed(2));
+      }
+
+      loadPreset(0);
+
+      function getPadded3(r, c) {
+        if (r >= 2 && r <= 4 && c >= 2 && c <= 4) {
+          return rpState.w3[r - 2][c - 2] * rpState.gain3;
+        }
+        return 0;
+      }
+      function getPadded1(r, c) {
+        return (r === 3 && c === 3) ? rpState.w1 * rpState.gain1 : 0;
+      }
+      function getMerged(r, c) {
+        return rpState.w7[r][c] + getPadded3(r, c) + getPadded1(r, c);
+      }
+
+      function updateReparamMetrics() {
+        const a = rpState.alpha;
+        const pct = Math.round(a * 100);
+        rpAlphaVal.textContent = pct === 0 ? '0% (训练态)' : (pct === 100 ? '100% (推理态)' : pct + '% (融合中)');
+        rpGain3Val.textContent = rpState.gain3.toFixed(2) + '×';
+        rpGain1Val.textContent = rpState.gain1.toFixed(2) + '×';
+
+        rpBtnTrain.classList.toggle('active', pct === 0);
+        rpBtnInfer.classList.toggle('active', pct === 100);
+
+        const isMerged = a >= 0.99;
+        document.getElementById('rpMetricLaunch').textContent = isMerged ? '1 次 (已融合BN)' : '3 次 + 3×BN';
+        document.getElementById('rpMetricLaunchSub').textContent = isMerged ? '零额外分支调度开销' : '3 分支并行 + 融合 Add';
+        document.getElementById('rpMetricMac').textContent = isMerged ? '49 MACs' : '59 MACs';
+        document.getElementById('rpMetricMacSub').textContent = isMerged ? '免费节省 16.9% 乘加' : '49 + 9 + 1 (训练态)';
+        document.getElementById('rpMetricLat').textContent = isMerged ? '1.00× (基准)' : '1.78×';
+        document.getElementById('rpMetricLatSub').textContent = isMerged ? '1× 读写 HBM 特征图' : '3× 读写 HBM + BN 开销';
+
+        // Update hover inspector
+        if (rpState.hoverCell) {
+          const { r, c } = rpState.hoverCell;
+          const v7 = rpState.w7[r][c];
+          const v3 = getPadded3(r, c);
+          const v1 = getPadded1(r, c);
+          const veq = v7 + v3 + v1;
+          const zone = (r === 3 && c === 3) ? '🎯 中心 1×1 + 3×3 + 7×7 三核叠加区'
+                     : (r >= 2 && r <= 4 && c >= 2 && c <= 4) ? '🟦 中心 3×3 + 7×7 双核叠加区'
+                     : '⬜ 外围 7×7 独占区（小核零填充 = 0）';
+          rpInspector.firstElementChild.textContent =
+            `单元格 [${r},${c}]：W_eq = ${v7.toFixed(2)} (7×7) + ${v3.toFixed(2)} (3×3 pad) + ${v1.toFixed(2)} (1×1 pad) = ${veq.toFixed(2)}`;
+          rpHoverRegion.textContent = zone;
+        }
+      }
+
+      function drawReparamLab() {
+        if (!rpCanvas) return;
+        const pal = getPalette();
+        const { ctx, w, h } = setupRetinaCanvas(rpCanvas, 330);
+        ctx.clearRect(0, 0, w, h);
+
+        // Compute max absolute value for consistent color scale
+        let maxAbs = 0.5;
+        for (let r = 0; r < 7; r++) {
+          for (let c = 0; c < 7; c++) {
+            maxAbs = Math.max(maxAbs, Math.abs(rpState.w7[r][c]), Math.abs(getPadded3(r, c)), Math.abs(getPadded1(r, c)), Math.abs(getMerged(r, c)));
+          }
+        }
+
+        const a = rpState.alpha;
+        // Ease in-out cubic for smooth slide
+        const ease = a < 0.5 ? 4 * a * a * a : 1 - Math.pow(-2 * a + 2, 3) / 2;
+
+        // Cell size scales cleanly with width
+        const cell = Math.max(20, Math.min(28, Math.floor((w - 110) / 24)));
+        const gridPx = cell * 7;
+        const topY = Math.round((h - gridPx) / 2) + 8;
+
+        // Positions at alpha = 0 (3 grids side by side)
+        const gap = Math.max(26, Math.min(48, (w - 3 * gridPx) / 4));
+        const totalStartW = 3 * gridPx + 2 * gap;
+        const startX0 = Math.round((w - totalStartW) / 2);
+        const x7_start = startX0;
+        const x3_start = startX0 + gridPx + gap;
+        const x1_start = startX0 + 2 * (gridPx + gap);
+
+        // Target merged position (centered, slightly left so legend fits cleanly on right)
+        const mergedX = w > 640 ? Math.round(w * 0.36 - gridPx / 2) : Math.round((w - gridPx) / 2);
+
+        const curX7 = x7_start + (mergedX - x7_start) * ease;
+        const curX3 = x3_start + (mergedX - x3_start) * ease;
+        const curX1 = x1_start + (mergedX - x1_start) * ease;
+
+        rpState.gridBoxes = [];
+
+        // Helper to draw a 7x7 heatmap
+        function drawGrid(ox, oy, valFn, opts) {
+          const { title, sub, activeMask, opacity, borderColor, recordHit } = opts;
+          ctx.save();
+          ctx.globalAlpha = opacity;
+
+          // Header text
+          if (title) {
+            ctx.fillStyle = borderColor || pal.text;
+            ctx.font = '700 12.5px "PingFang SC", Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(title, ox + gridPx / 2, oy - 22);
+          }
+          if (sub) {
+            ctx.fillStyle = pal.textMuted;
+            ctx.font = '500 11px "JetBrains Mono", monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText(sub, ox + gridPx / 2, oy - 7);
+          }
+
+          for (let r = 0; r < 7; r++) {
+            for (let c = 0; c < 7; c++) {
+              const x = ox + c * cell;
+              const y = oy + r * cell;
+              const isAct = activeMask(r, c);
+              const val = valFn(r, c);
+
+              if (isAct) {
+                ctx.fillStyle = weightToColor(val, maxAbs, pal.isDark);
+                ctx.fillRect(x + 0.8, y + 0.8, cell - 1.6, cell - 1.6);
+                // Show value text if cell wide enough
+                if (cell >= 23) {
+                  const bright = Math.abs(val) / maxAbs > 0.48;
+                  ctx.fillStyle = bright ? '#FFFFFF' : pal.text;
+                  ctx.font = '600 9.5px "JetBrains Mono", monospace';
+                  ctx.textAlign = 'center';
+                  ctx.textBaseline = 'middle';
+                  ctx.fillText(val.toFixed(1), x + cell / 2, y + cell / 2 + 0.5);
+                }
+              } else {
+                // Zero-padded ghost cell
+                ctx.fillStyle = pal.isDark ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.025)';
+                ctx.fillRect(x + 0.8, y + 0.8, cell - 1.6, cell - 1.6);
+                if (cell >= 23) {
+                  ctx.fillStyle = pal.textMuted;
+                  ctx.globalAlpha = opacity * 0.42;
+                  ctx.font = '500 9px "JetBrains Mono", monospace';
+                  ctx.textAlign = 'center';
+                  ctx.textBaseline = 'middle';
+                  ctx.fillText('0', x + cell / 2, y + cell / 2 + 0.5);
+                  ctx.globalAlpha = opacity;
+                }
+              }
+
+              ctx.strokeStyle = pal.isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.09)';
+              ctx.lineWidth = 0.8;
+              ctx.strokeRect(x + 0.5, y + 0.5, cell - 1, cell - 1);
+
+              // Hover highlight
+              if (rpState.hoverCell && rpState.hoverCell.r === r && rpState.hoverCell.c === c) {
+                ctx.strokeStyle = pal.amber;
+                ctx.lineWidth = 2.2;
+                ctx.strokeRect(x + 1, y + 1, cell - 2, cell - 2);
+              }
+            }
+          }
+
+          // Outer border
+          ctx.strokeStyle = borderColor || pal.border;
+          ctx.lineWidth = 1.6;
+          ctx.strokeRect(ox, oy, gridPx, gridPx);
+
+          if (recordHit) {
+            rpState.gridBoxes.push({ ox, oy, cell, size: gridPx });
+          }
+          ctx.restore();
+        }
+
+        // Draw '+' signs fading out as merge progresses
+        if (ease < 0.85) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, 1 - ease * 1.4);
+          ctx.fillStyle = pal.accent;
+          ctx.font = '700 22px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('+', x7_start + gridPx + gap / 2, topY + gridPx / 2);
+          ctx.fillText('+', x3_start + gridPx + gap / 2, topY + gridPx / 2);
+          ctx.restore();
+        }
+
+        if (ease < 0.96) {
+          // Draw 7x7 base kernel (gradually morphing values toward merged as ease approaches 1)
+          drawGrid(curX7, topY, (r, c) => {
+            return rpState.w7[r][c] + (getPadded3(r, c) + getPadded1(r, c)) * ease;
+          }, {
+            title: ease < 0.45 ? '大核分支 7×7 (+BN)' : '正在融合为等价 7×7...',
+            sub: ease < 0.45 ? '捕捉全局宽感受野' : 'W_eq = W_7 + Pad(W_3) + Pad(W_1)',
+            activeMask: () => true,
+            opacity: 1,
+            borderColor: pal.accent,
+            recordHit: true
+          });
+
+          // Sliding 3x3 overlay
+          drawGrid(curX3, topY, (r, c) => getPadded3(r, c), {
+            title: ease < 0.35 ? '局部核 3×3 (Zero-Pad)' : '',
+            sub: ease < 0.35 ? '稳定早期高频梯度' : '',
+            activeMask: (r, c) => r >= 2 && r <= 4 && c >= 2 && c <= 4,
+            opacity: Math.max(0, 1 - ease * 1.05),
+            borderColor: pal.green,
+            recordHit: ease < 0.35
+          });
+
+          // Sliding 1x1 overlay
+          drawGrid(curX1, topY, (r, c) => getPadded1(r, c), {
+            title: ease < 0.35 ? '点核 1×1 (Zero-Pad)' : '',
+            sub: ease < 0.35 ? '中心逐点缩放分支' : '',
+            activeMask: (r, c) => r === 3 && c === 3,
+            opacity: Math.max(0, 1 - ease * 1.05),
+            borderColor: pal.purple,
+            recordHit: ease < 0.35
+          });
+
+          // Highlight active 3x3 & 1x1 borders on sliding grids
+          if (ease < 0.85) {
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, 1 - ease * 1.15);
+            ctx.strokeStyle = pal.green;
+            ctx.lineWidth = 2;
+            ctx.strokeRect(curX3 + 2 * cell, topY + 2 * cell, 3 * cell, 3 * cell);
+            ctx.strokeStyle = pal.purple;
+            ctx.lineWidth = 2.2;
+            ctx.strokeRect(curX1 + 3 * cell, topY + 3 * cell, cell, cell);
+            ctx.restore();
+          }
+        } else {
+          // Fully merged clean inference view
+          drawGrid(mergedX, topY, (r, c) => getMerged(r, c), {
+            title: '推理态等价单核 W_eq (7×7)',
+            sub: '已无损吸收 3×3 + 1×1 + 全部 BN',
+            activeMask: () => true,
+            opacity: 1,
+            borderColor: pal.accent,
+            recordHit: true
+          });
+
+          // Overlay crisp dashed guides showing where 3x3 and 1x1 fused in
+          ctx.save();
+          ctx.setLineDash([4, 3]);
+          ctx.strokeStyle = pal.green;
+          ctx.lineWidth = 2.2;
+          ctx.strokeRect(mergedX + 2 * cell, topY + 2 * cell, 3 * cell, 3 * cell);
+          ctx.setLineDash([]);
+          ctx.strokeStyle = pal.purple;
+          ctx.lineWidth = 2.2;
+          ctx.strokeRect(mergedX + 3 * cell, topY + 3 * cell, cell, cell);
+          ctx.restore();
+
+          // Right-hand explanatory callout panel when wide enough
+          if (w > 640) {
+            const px = mergedX + gridPx + 34;
+            const pw = w - px - 20;
+            const py = topY + 6;
+            ctx.save();
+            ctx.fillStyle = pal.surface;
+            ctx.strokeStyle = pal.border;
+            ctx.lineWidth = 1.2;
+            roundRectPath(ctx, px, py, pw, gridPx - 12, 10);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'top';
+            ctx.fillStyle = pal.accent;
+            ctx.font = '700 13px "PingFang SC", Inter, sans-serif';
+            ctx.fillText('✅ 重参数化合体完成（推理零开销）', px + 16, py + 16);
+
+            const items = [
+              { color: pal.accent, text: '外圈 40 格：仅来自 7×7 大核 (+BN)' },
+              { color: pal.green,  text: '绿虚线 3×3：7×7 与 3×3 权重逐点累加' },
+              { color: pal.purple, text: '紫实线中心：7×7 + 3×3 + 1×1 三重累加' },
+              { color: pal.amber,  text: '偏置项同步合并：b_eq = b₇ + b₃ + b₁' }
+            ];
+            items.forEach((it, idx) => {
+              const iy = py + 48 + idx * 27;
+              ctx.fillStyle = it.color;
+              ctx.fillRect(px + 16, iy + 3, 10, 10);
+              ctx.fillStyle = pal.text;
+              ctx.font = '500 11.8px "PingFang SC", Inter, sans-serif';
+              ctx.fillText(it.text, px + 34, iy);
+            });
+
+            ctx.fillStyle = pal.textMuted;
+            ctx.font = '600 11px "JetBrains Mono", monospace';
+            ctx.fillText('Forward: Conv7x7(X, W_eq, b_eq)', px + 16, py + gridPx - 36);
+            ctx.restore();
+          }
+        }
+
+        // Bottom color legend bar
+        const legW = 140, legH = 8;
+        const legX = w - legW - 22, legY = h - 18;
+        for (let i = 0; i < legW; i++) {
+          const v = ((i / legW) * 2 - 1) * maxAbs;
+          ctx.fillStyle = weightToColor(v, maxAbs, pal.isDark);
+          ctx.fillRect(legX + i, legY, 1.5, legH);
+        }
+        ctx.strokeStyle = pal.border;
+        ctx.strokeRect(legX, legY, legW, legH);
+        ctx.fillStyle = pal.textMuted;
+        ctx.font = '500 10px "JetBrains Mono", monospace';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('-' + maxAbs.toFixed(1), legX - 6, legY + 4);
+        ctx.textAlign = 'left';
+        ctx.fillText('+' + maxAbs.toFixed(1), legX + legW + 5, legY + 4);
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = pal.textMuted;
+        ctx.font = '500 10.5px "PingFang SC", Inter, sans-serif';
+        ctx.fillText('色阶：珊瑚负权重 ↔ 蔚蓝正权重', 18, legY + 4);
+
+        updateReparamMetrics();
+      }
+
+      function animateAlphaTo(target) {
+        if (rpState.animId) cancelAnimationFrame(rpState.animId);
+        const start = rpState.alpha;
+        const dur = 680;
+        const t0 = performance.now();
+        function step(now) {
+          const p = Math.min(1, (now - t0) / dur);
+          rpState.alpha = start + (target - start) * p;
+          rpAlphaSlider.value = Math.round(rpState.alpha * 100);
+          drawReparamLab();
+          if (p < 1) rpState.animId = requestAnimationFrame(step);
+          else rpState.animId = null;
+        }
+        rpState.animId = requestAnimationFrame(step);
+      }
+
+      rpAlphaSlider.addEventListener('input', () => {
+        if (rpState.animId) cancelAnimationFrame(rpState.animId);
+        rpState.alpha = Number(rpAlphaSlider.value) / 100;
+        drawReparamLab();
+      });
+      rpGain3Slider.addEventListener('input', () => {
+        rpState.gain3 = Number(rpGain3Slider.value) / 100;
+        drawReparamLab();
+      });
+      rpGain1Slider.addEventListener('input', () => {
+        rpState.gain1 = Number(rpGain1Slider.value) / 100;
+        drawReparamLab();
+      });
+      rpBtnTrain.addEventListener('click', () => animateAlphaTo(0));
+      rpBtnInfer.addEventListener('click', () => animateAlphaTo(1));
+      rpBtnAnimate.addEventListener('click', () => animateAlphaTo(rpState.alpha < 0.5 ? 1 : 0));
+      rpBtnPreset.addEventListener('click', () => { loadPreset(rpState.presetIdx + 1); drawReparamLab(); });
+      rpBtnRandom.addEventListener('click', () => { loadRandomWeights(); drawReparamLab(); });
+
+      rpCanvas.addEventListener('mousemove', (e) => {
+        const rect = rpCanvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+        let found = null;
+        for (const box of rpState.gridBoxes) {
+          if (mx >= box.ox && mx < box.ox + box.size && my >= box.oy && my < box.oy + box.size) {
+            const c = Math.floor((mx - box.ox) / box.cell);
+            const r = Math.floor((my - box.oy) / box.cell);
+            if (r >= 0 && r < 7 && c >= 0 && c < 7) found = { r, c };
+          }
+        }
+        if (JSON.stringify(found) !== JSON.stringify(rpState.hoverCell)) {
+          rpState.hoverCell = found;
+          drawReparamLab();
+        }
+      });
+      rpCanvas.addEventListener('mouseleave', () => {
+        if (rpState.hoverCell) {
+          rpState.hoverCell = null;
+          rpInspector.firstElementChild.textContent = '💡 悬停画布中的任意 7×7 单元格，查看 W_eq[r,c] = W₇ + W₃(pad) + W₁(pad) 精确分解';
+          rpHoverRegion.textContent = '等待悬停...';
+          drawReparamLab();
+        }
+      });
+
+      /* ==================================================================
+       * LAB 2: Conv Receptive Field, Params & Winograd Acceleration Lab
+       * ================================================================== */
+      const ccCanvas = document.getElementById('convCalcCanvas');
+      const ccCSlider = document.getElementById('ccCSlider');
+      const ccKSlider = document.getElementById('ccKSlider');
+      const ccLSlider = document.getElementById('ccLSlider');
+      const ccGSlider = document.getElementById('ccGSlider');
+      const ccCVal = document.getElementById('ccCVal');
+      const ccKVal = document.getElementById('ccKVal');
+      const ccLVal = document.getElementById('ccLVal');
+      const ccGVal = document.getElementById('ccGVal');
+      const winoBtns = [
+        document.getElementById('winoBtn2'),
+        document.getElementById('winoBtn4'),
+        document.getElementById('winoBtn6')
+      ];
+
+      let winoM = 2;
+
+      function getDivisors(n) {
+        const divs = [];
+        for (let i = 1; i <= n; i++) {
+          if (n % i === 0) divs.push(i);
+        }
+        return divs;
+      }
+
+      function syncGroupSlider() {
+        const C = Number(ccCSlider.value);
+        const divs = getDivisors(C);
+        const curIdx = Number(ccGSlider.value);
+        ccGSlider.max = divs.length - 1;
+        if (curIdx > divs.length - 1) ccGSlider.value = Math.min(2, divs.length - 1);
+        return divs[Number(ccGSlider.value)] || 1;
+      }
+
+      function formatParams(n) {
+        if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+        if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+        return String(Math.round(n));
+      }
+
+      function drawConvCalcLab() {
+        if (!ccCanvas) return;
+        const pal = getPalette();
+        const C = Number(ccCSlider.value);
+        const K = Number(ccKSlider.value);
+        const L = Number(ccLSlider.value);
+        const G = syncGroupSlider();
+
+        ccCVal.textContent = String(C);
+        ccKVal.textContent = `${K} × ${K}`;
+        ccLVal.textContent = `${L} 层`;
+        ccGVal.textContent = G === 1 ? '1 (标准卷积)' : (G === C ? `${G} (Depthwise)` : `G = ${G}`);
+
+        // Receptive field of L stacked KxK layers (stride=1)
+        const rf = 1 + L * (K - 1);
+
+        // Compare achieving a SINGLE KxK receptive field across 4 designs
+        const eq3Layers = Math.max(1, (K - 1) / 2);
+        const paramsStd = K * K * C * C;
+        const paramsStack3 = eq3Layers * 9 * C * C;
+        const paramsGroup = (K * K * C * C) / G;
+        const paramsDWSep = K * K * C + C * C;
+
+        const stackSavePct = Math.max(0, (1 - paramsStack3 / paramsStd) * 100);
+        const dwRatio = paramsStd / paramsDWSep;
+
+        // Winograd F(m x m, 3 x 3)
+        const directMuls = winoM * winoM * 9;
+        const tileSide = winoM + 2;
+        const winoMuls = tileSide * tileSide;
+        const winoSpeedup = directMuls / winoMuls;
+
+        // Update metrics
+        document.getElementById('ccMetricRF').textContent = `${rf} × ${rf}`;
+        document.getElementById('ccMetricRFSub').textContent = `1 + ${L}×(${K}−1) (s=1)`;
+        document.getElementById('ccMetricStack').textContent = K === 3 ? '0.0% (基准)' : stackSavePct.toFixed(1) + '%';
+        document.getElementById('ccMetricStackSub').textContent = `${eq3Layers} 层 3×3 等价 ${K}×${K}`;
+        document.getElementById('ccMetricGroup').textContent = G.toFixed(G >= 10 ? 0 : 1) + '×';
+        document.getElementById('ccMetricGroupSub').textContent = G === C ? '极端 DW 状态' : `G = ${G} 组并行`;
+        document.getElementById('ccMetricDW').textContent = dwRatio.toFixed(1) + '×';
+        document.getElementById('ccMetricDWSub').textContent = `${formatParams(paramsDWSep)} vs ${formatParams(paramsStd)}`;
+        document.getElementById('ccMetricWino').textContent = winoSpeedup.toFixed(2) + '×';
+        document.getElementById('ccMetricWinoSub').textContent = `${directMuls} → ${winoMuls} 次乘法/Tile`;
+
+        // Render Canvas (Dual panel: side-by-side on desktop, stacked on mobile)
+        const preW = Math.max(320, ccCanvas.getBoundingClientRect().width || ccCanvas.parentElement.clientWidth - 44);
+        const isStackedLayout = preW < 620;
+        const { ctx, w, h } = setupRetinaCanvas(ccCanvas, isStackedLayout ? 580 : 310);
+        ctx.clearRect(0, 0, w, h);
+
+        const splitX = isStackedLayout ? w : Math.round(w * 0.58);
+
+        // --- LEFT / TOP PANEL: Relative Params / FLOPs to reach KxK RF ---
+        ctx.save();
+        ctx.fillStyle = pal.text;
+        ctx.font = '700 13px "PingFang SC", Inter, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(`等价 ${K}×${K} 感受野的相对参数 / FLOPs 对比 (C = ${C})`, 18, 26);
+
+        const bars = [
+          { label: `标准 ${K}×${K} 单层`, val: paramsStd, ratio: 1.0, color: pal.accent, tag: '100% 基准' },
+          { label: `${eq3Layers}×(3×3) 堆叠`, val: paramsStack3, ratio: paramsStack3 / paramsStd, color: pal.purple, tag: `${(paramsStack3 / paramsStd * 100).toFixed(1)}%` },
+          { label: `Group Conv (G=${G})`, val: paramsGroup, ratio: paramsGroup / paramsStd, color: pal.amber, tag: `${(paramsGroup / paramsStd * 100).toFixed(1)}%` },
+          { label: `Depthwise Sep`, val: paramsDWSep, ratio: paramsDWSep / paramsStd, color: pal.green, tag: `${(paramsDWSep / paramsStd * 100).toFixed(1)}%` }
+        ];
+
+        const barLeft = 18;
+        const barMaxW = (isStackedLayout ? w - 36 : splitX - 38);
+        const startY = 50;
+        const rowH = 56;
+
+        bars.forEach((b, i) => {
+          const y = startY + i * rowH;
+          ctx.fillStyle = pal.text;
+          ctx.font = '600 12px "PingFang SC", Inter, sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText(b.label, barLeft, y + 4);
+
+          ctx.fillStyle = pal.textMuted;
+          ctx.font = '500 11px "JetBrains Mono", monospace';
+          ctx.textAlign = 'right';
+          ctx.fillText(`${formatParams(b.val)} (${b.tag})`, barLeft + barMaxW, y + 4);
+
+          // Track
+          const trackY = y + 14;
+          const trackH = 18;
+          ctx.fillStyle = pal.surface;
+          ctx.strokeStyle = pal.border;
+          ctx.lineWidth = 1;
+          roundRectPath(ctx, barLeft, trackY, barMaxW, trackH, 6);
+          ctx.fill();
+          ctx.stroke();
+
+          // Filled bar (ensure tiny bars stay visible >= 8px)
+          const fillW = Math.max(8, Math.min(barMaxW, barMaxW * b.ratio));
+          ctx.fillStyle = b.color;
+          roundRectPath(ctx, barLeft, trackY, fillW, trackH, 6);
+          ctx.fill();
+        });
+
+        ctx.fillStyle = pal.textMuted;
+        ctx.font = '500 11px "PingFang SC", Inter, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(`提示：${L} 层 ${K}×${K} 连续堆叠（stride=1）总感受野达 ${rf}×${rf}`, 18, isStackedLayout ? 286 : h - 16);
+        ctx.restore();
+
+        // --- RIGHT / BOTTOM PANEL: Winograd F(m×m, 3×3) visual ---
+        {
+          ctx.save();
+          const rx = isStackedLayout ? 18 : splitX + 24;
+          const rw = isStackedLayout ? w - 36 : w - rx - 18;
+          const yOff = isStackedLayout ? 298 : 0;
+
+          if (!isStackedLayout) {
+            ctx.strokeStyle = pal.border;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.moveTo(splitX + 6, 20);
+            ctx.lineTo(splitX + 6, h - 20);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          } else {
+            ctx.strokeStyle = pal.border;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.moveTo(18, yOff + 4);
+            ctx.lineTo(w - 18, yOff + 4);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+
+          ctx.fillStyle = pal.text;
+          ctx.font = '700 13px "PingFang SC", Inter, sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText(`Winograd F(${winoM}×${winoM}, 3×3) 乘法红利`, rx, yOff + 26);
+
+          // Two comparison blocks: Direct vs Winograd
+          const colW = Math.floor((rw - 16) / 2);
+          const barAreaBottom = yOff + 186;
+          const maxBarH = 112;
+
+          // Direct bar
+          const hDirect = maxBarH;
+          const hWino = Math.max(18, Math.round(maxBarH * (winoMuls / directMuls)));
+
+          // Direct column
+          ctx.fillStyle = pal.surface;
+          ctx.strokeStyle = pal.border;
+          roundRectPath(ctx, rx, yOff + 46, colW, 152, 8);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = pal.textMuted;
+          ctx.fillRect(rx + 20, barAreaBottom - hDirect, colW - 40, hDirect);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = '700 14px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(String(directMuls), rx + colW / 2, barAreaBottom - hDirect / 2 + 5);
+          ctx.fillStyle = pal.textSec;
+          ctx.font = '600 11px "PingFang SC", Inter, sans-serif';
+          ctx.fillText('直接 3×3 乘法', rx + colW / 2, yOff + 62);
+
+          // Winograd column
+          const rx2 = rx + colW + 16;
+          ctx.fillStyle = pal.surface;
+          ctx.strokeStyle = pal.green;
+          ctx.lineWidth = 1.4;
+          roundRectPath(ctx, rx2, yOff + 46, colW, 152, 8);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = pal.green;
+          ctx.fillRect(rx2 + 20, barAreaBottom - hWino, colW - 40, hWino);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = '700 14px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(String(winoMuls), rx2 + colW / 2, barAreaBottom - hWino / 2 + 5);
+          ctx.fillStyle = pal.green;
+          ctx.font = '700 11px "PingFang SC", Inter, sans-serif';
+          ctx.fillText(`Winograd (${winoSpeedup.toFixed(2)}×)`, rx2 + colW / 2, yOff + 62);
+
+          // FP16 numerical stability indicator card
+          const stabY = yOff + 208;
+          const stabColor = winoM === 2 ? pal.green : (winoM === 4 ? pal.amber : pal.rose);
+          const stabTitle = winoM === 2 ? 'FP16 / INT8 数值稳定性：极佳'
+                          : (winoM === 4 ? 'FP16 数值稳定性：中等（工业上限）'
+                          : 'FP16 数值稳定性：高风险（条件数恶化）');
+          const stabDesc = winoM === 2 ? `输入块 4×4，仅含整数/二分之一系数，端侧标配`
+                         : (winoM === 4 ? `输入块 6×6，4× 乘法缩减，需谨慎缩放防溢出`
+                         : `输入块 8×8，范德蒙德逆矩阵动态范围爆炸，极易精度崩坏`);
+
+          ctx.fillStyle = pal.surface;
+          ctx.strokeStyle = stabColor;
+          ctx.lineWidth = 1.3;
+          roundRectPath(ctx, rx, stabY, rw, 74, 8);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = stabColor;
+          ctx.font = '700 12px "PingFang SC", Inter, sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText('● ' + stabTitle, rx + 12, stabY + 21);
+
+          ctx.fillStyle = pal.textSec;
+          ctx.font = '500 11px "PingFang SC", Inter, sans-serif';
+          ctx.fillText(stabDesc, rx + 12, stabY + 43);
+          ctx.fillStyle = pal.textMuted;
+          ctx.font = '500 10.5px "JetBrains Mono", monospace';
+          ctx.fillText(`Tile: ${tileSide}×${tileSide} → Out: ${winoM}×${winoM}`, rx + 12, stabY + 62);
+          ctx.restore();
+        }
+      }
+
+      [ccCSlider, ccKSlider, ccLSlider, ccGSlider].forEach(el => {
+        el.addEventListener('input', drawConvCalcLab);
+      });
+      winoBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          winoM = Number(btn.getAttribute('data-wino'));
+          winoBtns.forEach(b => b.classList.toggle('active', b === btn));
+          drawConvCalcLab();
+        });
+      });
+
+      // Global redraw hooks (theme change, resize, load)
+      function redrawAll() {
+        drawReparamLab();
+        drawConvCalcLab();
+      }
+      window.addEventListener('themechange', redrawAll);
+      let resizeTimer = null;
+      window.addEventListener('resize', () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(redrawAll, 80);
+      });
+      window.addEventListener('DOMContentLoaded', redrawAll);
+      // Fallback immediate draw if DOM already ready
+      if (document.readyState !== 'loading') redrawAll();
+    })();
+  </script>
+</body>
+</html>

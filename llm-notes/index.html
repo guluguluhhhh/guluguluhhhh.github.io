@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>大模型算法与系统深度讲义（全 8 讲） | 华子的博客</title>
+  <style>
+    :root {
+      --bg: #FAF9F5;
+      --surface: #FFFFFF;
+      --surface-2: #F3F1EA;
+      --text: #1B1F27;
+      --text-secondary: #4B5565;
+      --text-muted: #737D8C;
+      --border: #E5E0D5;
+      --border-strong: #D1CBBF;
+      --accent: #4F46E5;
+      --accent-soft: #EEF2FF;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 10px 28px rgba(15, 23, 42, 0.08);
+      --radius: 14px;
+    }
+    [data-theme="dark"] {
+      --bg: #0D1117;
+      --surface: #161B22;
+      --surface-2: #1E2530;
+      --text: #E6EDF3;
+      --text-secondary: #B1BAC4;
+      --text-muted: #8B949E;
+      --border: #2B3340;
+      --border-strong: #3D4756;
+      --accent: #818CF8;
+      --accent-soft: rgba(129, 140, 248, 0.14);
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 15.5px;
+      line-height: 1.75;
+      -webkit-font-smoothing: antialiased;
+    }
+    .topbar {
+      position: sticky; top: 0; z-index: 50; height: 58px;
+      background: color-mix(in srgb, var(--surface) 88%, transparent);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 24px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 16px; }
+    .back-link {
+      text-decoration: none; font-size: 13.5px; font-weight: 600;
+      color: var(--text-secondary); padding: 5px 10px; border-radius: 7px;
+      border: 1px solid var(--border); background: var(--surface-2); transition: all 0.15s;
+    }
+    .back-link:hover { color: var(--text); border-color: var(--border-strong); }
+    .brand { font-weight: 700; font-size: 15px; color: var(--accent); display: flex; align-items: center; gap: 8px; }
+    .brand-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+    .theme-btn {
+      background: var(--surface-2); color: var(--text-secondary); border: 1px solid var(--border);
+      border-radius: 7px; padding: 6px 12px; font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .theme-btn:hover { color: var(--text); border-color: var(--border-strong); }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 36px 24px 80px; }
+    .hero {
+      background: linear-gradient(135deg, var(--accent-soft) 0%, var(--surface) 70%);
+      border: 1px solid var(--border); border-radius: 18px;
+      padding: 36px 38px; margin-bottom: 32px; box-shadow: var(--shadow-sm);
+    }
+    .hero-badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .badge {
+      font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--border); color: var(--text-secondary);
+    }
+    .badge-accent { background: var(--accent); color: #fff; border-color: transparent; }
+    .hero h1 { font-size: 30px; line-height: 1.3; margin: 0 0 12px; letter-spacing: -0.015em; }
+    .hero p { margin: 0 0 20px; color: var(--text-secondary); max-width: 780px; font-size: 15.5px; }
+    .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-top: 20px; }
+    .stat {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px 14px; text-align: center;
+    }
+    .stat-num { font-size: 20px; font-weight: 750; color: var(--accent); font-family: "JetBrains Mono", ui-monospace, monospace; }
+    .stat-label { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+    .path-box {
+      background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--accent);
+      border-radius: var(--radius); padding: 18px 22px; margin-bottom: 32px; box-shadow: var(--shadow-sm);
+    }
+    .path-title { font-weight: 700; font-size: 15px; margin-bottom: 8px; color: var(--text); }
+    .path-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13.5px; color: var(--text-secondary); }
+    .path-chip {
+      text-decoration: none; color: var(--text); font-weight: 600;
+      background: var(--surface-2); border: 1px solid var(--border);
+      padding: 4px 10px; border-radius: 8px; transition: all 0.15s;
+    }
+    .path-chip:hover { border-color: var(--accent); color: var(--accent); }
+    .path-arrow { color: var(--text-muted); font-weight: 700; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 18px; }
+    .card {
+      text-decoration: none; color: inherit;
+      background: var(--surface); border: 1px solid var(--border);
+      border-top: 4px solid var(--c-accent, var(--accent));
+      border-radius: var(--radius); padding: 22px 22px 18px;
+      display: flex; flex-direction: column; justify-content: space-between;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+      box-shadow: var(--shadow-sm);
+    }
+    .card:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); border-color: var(--c-accent, var(--accent)); }
+    .card-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .chap-num {
+      font-size: 12px; font-weight: 750; letter-spacing: 0.04em;
+      padding: 3px 9px; border-radius: 6px;
+      background: color-mix(in srgb, var(--c-accent, var(--accent)) 14%, transparent);
+      color: var(--c-accent, var(--accent));
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+    }
+    .chap-kind { font-size: 12px; color: var(--text-muted); }
+    .card h2 { font-size: 18px; line-height: 1.4; margin: 0 0 10px; color: var(--text); }
+    .card p { font-size: 14px; color: var(--text-secondary); margin: 0 0 16px; line-height: 1.65; }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+    .tag {
+      font-size: 11.5px; padding: 2px 8px; border-radius: 5px;
+      background: var(--surface-2); color: var(--text-secondary); border: 1px solid var(--border);
+    }
+    .card-foot {
+      display: flex; align-items: center; justify-content: space-between;
+      padding-top: 12px; border-top: 1px solid var(--border);
+      font-size: 12.5px; color: var(--text-muted);
+    }
+    .card-go { font-weight: 650; color: var(--c-accent, var(--accent)); }
+    .card.featured { grid-column: 1 / -1; background: linear-gradient(135deg, color-mix(in srgb, #B45309 8%, var(--surface)) 0%, var(--surface) 65%); }
+    footer {
+      margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--border);
+      text-align: center; font-size: 13px; color: var(--text-muted);
+    }
+    footer a { color: var(--accent); text-decoration: none; }
+    @media (max-width: 680px) {
+      .hero { padding: 24px 20px; }
+      .hero h1 { font-size: 23px; }
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <a class="back-link" href="/">← 华子的博客</a>
+      <span class="brand"><span class="brand-dot"></span>大模型算法深度讲义</span>
+    </div>
+    <button class="theme-btn" id="themeToggle" type="button">🌙 深色</button>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="hero-badges">
+        <span class="badge badge-accent">交互式数字讲义 · 全 8 讲</span>
+        <span class="badge">KaTeX 数学推导</span>
+        <span class="badge">Canvas 交互实验</span>
+        <span class="badge">算法 × AI Infra 融合</span>
+      </div>
+      <h1>大模型算法、底层系统与数学原理深度讲义</h1>
+      <p>围绕稀疏表示与压缩感知、强化学习与最优控制、后训练 SFT 与视觉检测、生成式模型实战排障、CNN 架构工程、模型量化与李群流形优化、GPU 微架构与分布式并行，以及大模型核心数学原理总纲，重构为兼具直觉、严谨推导、业界勘误与实时交互实验的自学手册。</p>
+      <div class="stats-row">
+        <div class="stat"><div class="stat-num">8 讲</div><div class="stat-label">完整专题体系</div></div>
+        <div class="stat"><div class="stat-num">21 个</div><div class="stat-label">交互式实验画布</div></div>
+        <div class="stat"><div class="stat-num">18 张</div><div class="stat-label">矢量架构图解</div></div>
+        <div class="stat"><div class="stat-num">34 处</div><div class="stat-label">可折叠严谨推导</div></div>
+        <div class="stat"><div class="stat-num">33 题</div><div class="stat-label">深度自测思考题</div></div>
+      </div>
+    </section>
+
+    <section class="path-box">
+      <div class="path-title">推荐阅读路径（数学筑基 → 表征与生成 → 决策、压缩与底层系统）</div>
+      <div class="path-steps">
+        <a class="path-chip" href="./08_大模型算法数学原理全景与深度学习路线.html">08 数学总纲</a>
+        <span class="path-arrow">→</span>
+        <a class="path-chip" href="./05_视觉表征演进_CNN架构工程与ScalingLaw边界.html">05 视觉与 CNN</a>
+        <span class="path-arrow">→</span>
+        <a class="path-chip" href="./04_生成式模型全景_GAN_VAE与扩散模型实战排障.html">04 生成与扩散</a>
+        <span class="path-arrow">→</span>
+        <a class="path-chip" href="./03_后训练SFT_目标检测演进与神经网络建模大统一.html">03 SFT 与大统一</a>
+        <span class="path-arrow">→</span>
+        <a class="path-chip" href="./02_强化学习原理_状态估计与最优控制实践.html">02 强化学习与控制</a>
+        <span class="path-arrow">→</span>
+        <a class="path-chip" href="./06_模型量化数学本质_期望松弛与李群流形优化.html">06 量化与李群优化</a>
+        <span class="path-arrow">→</span>
+        <a class="path-chip" href="./01_稀疏表示_压缩感知与模型剪枝稀疏注意力.html">01 压缩感知与稀疏</a>
+        <span class="path-arrow">→</span>
+        <a class="path-chip" href="./07_GPU微架构_GEMM性能工程与分布式并行本质.html">07 GPU 与并行本质</a>
+      </div>
+    </section>
+
+    <section class="grid">
+      <a class="card featured" style="--c-accent: #B45309;" href="./08_大模型算法数学原理全景与深度学习路线.html">
+        <div>
+          <div class="card-top">
+            <span class="chap-num">第 08 讲 · 旗舰数学总纲</span>
+            <span class="chap-kind">4 个交互实验 · 11 处严谨推导</span>
+          </div>
+          <h2>大模型算法数学原理全景与深度学习路线</h2>
+          <p>一脉打通信息论与 NTP 四重等价性、Transformer/RoPE 复数推导、nanochat 286M 预训练动力学与 Chinchilla Scaling Law、Lagrange/KKT/对偶/AdamW/Muon 牛顿-舒尔茨正交化、PCA→VAE→Diffusion→Flow Matching→CLIP 统一主线，并补充高维几何（JL 引理/μP/Eckart-Young 低秩）与 RLHF→DPO→GRPO 全套推导。</p>
+          <div class="tags">
+            <span class="tag">信息熵 &amp; KL</span><span class="tag">RoPE 旋转</span><span class="tag">Chinchilla &amp; nanochat</span><span class="tag">KKT &amp; Muon</span><span class="tag">Flow Matching &amp; CLIP</span><span class="tag">μP &amp; DPO/GRPO</span>
+          </div>
+        </div>
+        <div class="card-foot"><span>内含 1–7 讲数学知识双向索引表</span><span class="card-go">开始阅读 →</span></div>
+      </a>
+
+      <a class="card" style="--c-accent: #4F46E5;" href="./01_稀疏表示_压缩感知与模型剪枝稀疏注意力.html">
+        <div>
+          <div class="card-top">
+            <span class="chap-num">第 01 讲</span>
+            <span class="chap-kind">2 个交互实验 · 3 张图解</span>
+          </div>
+          <h2>稀疏表示、压缩感知与模型剪枝 / 稀疏注意力</h2>
+          <p>从剪枝蝴蝶效应与 Wanda/SparseGPT 出发，归约至 L₀ 稀疏重建母方程；严谨推导 RIP 定理与 ISTA/FISTA，厘清 DeepSeek MLA / NSA / DSA、L₁ 凸非光滑、Weight Decay 与 Gumbel-Softmax 路由防坍缩机制。</p>
+          <div class="tags">
+            <span class="tag">RIP &amp; ISTA</span><span class="tag">MLA / NSA / DSA</span><span class="tag">Gumbel-Softmax</span><span class="tag">MoE 路由</span>
+          </div>
+        </div>
+        <div class="card-foot"><span>实验：ISTA 软阈值 · Gumbel 温度</span><span class="card-go">进入讲义 →</span></div>
+      </a>
+
+      <a class="card" style="--c-accent: #0D9488;" href="./02_强化学习原理_状态估计与最优控制实践.html">
+        <div>
+          <div class="card-top">
+            <span class="chap-num">第 02 讲</span>
+            <span class="chap-kind">2 个交互实验 · 2 张图解</span>
+          </div>
+          <h2>强化学习原理、状态估计与最优控制实践</h2>
+          <p>详解 MDP、V/Q/Advantage 与 GAE、PPO vs SAC（最大熵 + Twin-Critic），复盘飞船着陆六大工程权衡（Symlog/课程学习/Reward Hacking），补齐 KF/EKF 推导、RK4 ODE 纠偏与 4000 盏灯状态追踪架构剖析。</p>
+          <div class="tags">
+            <span class="tag">PPO vs SAC</span><span class="tag">Reward Hacking</span><span class="tag">KF / EKF</span><span class="tag">RK4 &amp; 状态追踪</span>
+          </div>
+        </div>
+        <div class="card-foot"><span>实验：1D 卡尔曼滤波 · Euler vs RK4</span><span class="card-go">进入讲义 →</span></div>
+      </a>
+
+      <a class="card" style="--c-accent: #D97706;" href="./03_后训练SFT_目标检测演进与神经网络建模大统一.html">
+        <div>
+          <div class="card-top">
+            <span class="chap-num">第 03 讲</span>
+            <span class="chap-kind">2 个交互实验 · 2 张图解</span>
+          </div>
+          <h2>后训练 SFT、目标检测演进与神经网络建模大统一</h2>
+          <p>串联 SFT Loss Masking/数据蒸馏/抗遗忘与 RLHF/RLVR，剖析视觉计数三大范式（检测/高斯密度图/DETR）、YOLOv10 Dual-Head 无 NMS 突破，提炼“跨模态表征 × 四大损失目标”算法大统一世界观。</p>
+          <div class="tags">
+            <span class="tag">SFT &amp; RLVR</span><span class="tag">密度图计数</span><span class="tag">Dual-Head 无 NMS</span><span class="tag">建模大统一</span>
+          </div>
+        </div>
+        <div class="card-foot"><span>实验：高斯密度图 · NMS vs O2O</span><span class="card-go">进入讲义 →</span></div>
+      </a>
+
+      <a class="card" style="--c-accent: #7C3AED;" href="./04_生成式模型全景_GAN_VAE与扩散模型实战排障.html">
+        <div>
+          <div class="card-top">
+            <span class="chap-num">第 04 讲</span>
+            <span class="chap-kind">2 个交互实验 · 2 张图解</span>
+          </div>
+          <h2>生成式模型全景：GAN、VAE 与扩散模型实战排障</h2>
+          <p>从高维流形零重叠困境讲透 GAN→WGAN 推土机对偶、FID 与 SLERP、β-VAE 后验坍缩与 Latent Diffusion，并深度复盘 DiT 训练三大经典事故（Min-SNR 彩噪、AdaLN 梯度爆炸与噪声调度）。</p>
+          <div class="tags">
+            <span class="tag">WGAN &amp; FID</span><span class="tag">β-VAE 坍缩</span><span class="tag">DiT AdaLN-Zero</span><span class="tag">Min-SNR 排障</span>
+          </div>
+        </div>
+        <div class="card-foot"><span>实验：β-VAE 潜空间 · Diffusion 调度</span><span class="card-go">进入讲义 →</span></div>
+      </a>
+
+      <a class="card" style="--c-accent: #2563EB;" href="./05_视觉表征演进_CNN架构工程与ScalingLaw边界.html">
+        <div>
+          <div class="card-top">
+            <span class="chap-num">第 05 讲</span>
+            <span class="chap-kind">2 个交互实验 · 2 张图解</span>
+          </div>
+          <h2>视觉表征演进、CNN 架构工程与 Scaling Law 边界</h2>
+          <p>回顾 SIFT/MFCC/TF-IDF 到深度表征跃迁，拆解 ViT Patch 粒度、BatchNorm 平滑地形机理、Group Conv↔GQA、RepLKNet 结构重参数化、四大卷积算子与 GPU/端侧硬件分化及 Scaling Law 边界。</p>
+          <div class="tags">
+            <span class="tag">RepLKNet 重参数</span><span class="tag">im2col vs Winograd</span><span class="tag">BatchNorm</span><span class="tag">Scaling Law 边界</span>
+          </div>
+        </div>
+        <div class="card-foot"><span>实验：重参数合体动画 · Winograd 计算</span><span class="card-go">进入讲义 →</span></div>
+      </a>
+
+      <a class="card" style="--c-accent: #E11D48;" href="./06_模型量化数学本质_期望松弛与李群流形优化.html">
+        <div>
+          <div class="card-top">
+            <span class="chap-num">第 06 讲</span>
+            <span class="chap-kind">2 个交互实验 · 2 张图解</span>
+          </div>
+          <h2>模型量化数学本质、期望松弛与李群流形优化</h2>
+          <p>严谨辨析次梯度与 STE，完整推导高斯期望量化误差与分组极值 √(2ln 2G) 纠偏，打通 DFQ/SmoothQuant 到 QuaRot/SpinQuant 的 SO(n) 李群 Cayley 黎曼优化及 Procrustes 双解法。</p>
+          <div class="tags">
+            <span class="tag">期望松弛 &amp; CLT</span><span class="tag">SmoothQuant</span><span class="tag">SO(n) 李群</span><span class="tag">Cayley / Procrustes</span>
+          </div>
+        </div>
+        <div class="card-foot"><span>实验：最优 Scale 探索 · 2D 旋转消离群</span><span class="card-go">进入讲义 →</span></div>
+      </a>
+
+      <a class="card" style="--c-accent: #0284C7;" href="./07_GPU微架构_GEMM性能工程与分布式并行本质.html">
+        <div>
+          <div class="card-top">
+            <span class="chap-num">第 07 讲</span>
+            <span class="chap-kind">2 个交互实验 · 3 张图解</span>
+          </div>
+          <h2>GPU 微架构、GEMM 性能工程与分布式并行本质</h2>
+          <p>剖析 SM/Scoreboard/Cluster DSM/Blackwell TMEM 与利用率假象，推导 GEMM Tiling/Wave Quantization/双缓冲负优化真相，从矩阵最短维几何推导 MoE 必选 EP、编程范式演进及推理系统三视图规范。</p>
+          <div class="tags">
+            <span class="tag">SM &amp; TMEM</span><span class="tag">GEMM Tiling</span><span class="tag">MoE TP vs EP</span><span class="tag">推理系统架构</span>
+          </div>
+        </div>
+        <div class="card-foot"><span>实验：Wave 仿真器 · TP vs EP 几何</span><span class="card-go">进入讲义 →</span></div>
+      </a>
+    </section>
+
+    <footer>
+      托管于 <a href="https://guluguluhhhh.github.io/">华子的博客</a> · 所有讲义均支持顶部导航互链与深浅色主题联动
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      const saved = localStorage.getItem('llm-notes-theme');
+      if (saved === 'dark' || (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+      const btn = document.getElementById('themeToggle');
+      function sync() {
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        btn.textContent = isDark ? '☀️ 浅色' : '🌙 深色';
+      }
+      sync();
+      btn.addEventListener('click', () => {
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        document.documentElement.setAttribute('data-theme', isDark ? 'light' : 'dark');
+        localStorage.setItem('llm-notes-theme', isDark ? 'light' : 'dark');
+        sync();
+      });
+    })();
+  </script>
+</body>
+</html>

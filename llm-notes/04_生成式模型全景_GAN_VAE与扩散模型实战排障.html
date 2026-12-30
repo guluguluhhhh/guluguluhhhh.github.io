@@ -1,0 +1,2247 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>第 4 讲：生成式模型全景：GAN、VAE 与扩散模型实战排障 | 大模型算法深度讲义</title>
+  <!-- KaTeX CSS with fallback -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"
+        onerror="this.onerror=null;this.href='https://unpkg.com/katex@0.16.11/dist/katex.min.css';" />
+  <style>
+    :root {
+      --bg: #FAF9F5;
+      --surface: #FFFFFF;
+      --surface-2: #F3F1EA;
+      --surface-code: #1E222D;
+      --text: #1B1F27;
+      --text-secondary: #4B5565;
+      --text-muted: #737D8C;
+      --border: #E5E0D5;
+      --border-strong: #D1CBBF;
+      --accent: #7C3AED;
+      --accent-soft: #F5F3FF;
+      --accent-text: #5B21B6;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.07);
+      --radius: 12px;
+      --radius-sm: 8px;
+      --sidebar-w: 276px;
+      --topbar-h: 58px;
+      /* Semantic callouts */
+      --intuition-bg: #EFF6FF; --intuition-bd: #3B82F6; --intuition-fg: #1E40AF;
+      --correction-bg: #FFFBEB; --correction-bd: #D97706; --correction-fg: #92400E;
+      --math-bg: #F5F3FF; --math-bd: #7C3AED; --math-fg: #5B21B6;
+      --warn-bg: #FFF1F2; --warn-bd: #E11D48; --warn-fg: #9F1239;
+      --ok-bg: #ECFDF5; --ok-bd: #059669; --ok-fg: #065F46;
+    }
+    [data-theme="dark"] {
+      --bg: #0D1117;
+      --surface: #161B22;
+      --surface-2: #1E2530;
+      --surface-code: #0B0E14;
+      --text: #E6EDF3;
+      --text-secondary: #B1BAC4;
+      --text-muted: #8B949E;
+      --border: #2B3340;
+      --border-strong: #3D4756;
+      --accent: #A78BFA;
+      --accent-soft: rgba(167, 139, 250, 0.14);
+      --accent-text: #DDD6FE;
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.4);
+      --intuition-bg: rgba(59, 130, 246, 0.12); --intuition-bd: #60A5FA; --intuition-fg: #BFDBFE;
+      --correction-bg: rgba(245, 158, 11, 0.12); --correction-bd: #FBBF24; --correction-fg: #FDE68A;
+      --math-bg: rgba(139, 92, 246, 0.13); --math-bd: #A78BFA; --math-fg: #DDD6FE;
+      --warn-bg: rgba(244, 63, 94, 0.12); --warn-bd: #FB7185; --warn-fg: #FECDD3;
+      --ok-bg: rgba(16, 185, 129, 0.12); --ok-bd: #34D399; --ok-fg: #A7F3D0;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: calc(var(--topbar-h) + 20px); }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 16px;
+      line-height: 1.82;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* Top Navigation Bar */
+    .topbar {
+      position: fixed; top: 0; left: 0; right: 0; height: var(--topbar-h);
+      background: color-mix(in srgb, var(--surface) 88%, transparent);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 20px; z-index: 100; gap: 12px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand {
+      font-weight: 700; font-size: 14px; letter-spacing: 0.02em;
+      color: var(--accent); display: flex; align-items: center; gap: 8px;
+      white-space: nowrap; text-decoration: none;
+    }
+    .brand-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+    .chapter-pills { display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+    .chapter-pills::-webkit-scrollbar { display: none; }
+    .chapter-pill {
+      text-decoration: none; font-size: 12.5px; font-weight: 600;
+      padding: 4px 9px; border-radius: 6px; color: var(--text-secondary);
+      border: 1px solid transparent; transition: all 0.15s; white-space: nowrap;
+    }
+    .chapter-pill:hover { background: var(--surface-2); color: var(--text); }
+    .chapter-pill.active { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+    .topbar-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .icon-btn {
+      background: var(--surface-2); color: var(--text-secondary); border: 1px solid var(--border);
+      border-radius: 7px; padding: 5px 10px; font-size: 12.5px; font-weight: 500;
+      cursor: pointer; transition: all 0.15s; display: inline-flex; align-items: center; gap: 5px;
+    }
+    .icon-btn:hover { color: var(--text); border-color: var(--border-strong); }
+    .progress-track { position: fixed; top: var(--topbar-h); left: 0; right: 0; height: 2.5px; background: transparent; z-index: 101; }
+    .progress-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.1s linear; }
+    /* Main Layout */
+    .layout {
+      display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+      max-width: 1280px; margin: var(--topbar-h) auto 0; min-height: calc(100vh - var(--topbar-h));
+    }
+    .sidebar {
+      position: sticky; top: var(--topbar-h); height: calc(100vh - var(--topbar-h));
+      overflow-y: auto; padding: 24px 16px 32px 20px;
+      border-right: 1px solid var(--border); font-size: 13.5px;
+    }
+    .sidebar-section-title {
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--text-muted); margin: 18px 0 8px 8px;
+    }
+    .sidebar-section-title:first-child { margin-top: 0; }
+    .toc-list { list-style: none; padding: 0; margin: 0; }
+    .toc-list li { margin: 2px 0; }
+    .toc-link {
+      display: block; text-decoration: none; color: var(--text-secondary);
+      padding: 5px 10px; border-radius: 6px; border-left: 2px solid transparent;
+      line-height: 1.45; transition: all 0.15s;
+    }
+    .toc-link.toc-h3 { padding-left: 22px; font-size: 12.5px; color: var(--text-muted); }
+    .toc-link:hover { background: var(--surface-2); color: var(--text); }
+    .toc-link.active { color: var(--accent); background: var(--accent-soft); border-left-color: var(--accent); font-weight: 600; }
+    .series-list { list-style: none; padding: 0; margin: 8px 0 0; }
+    .series-list a {
+      display: flex; gap: 7px; text-decoration: none; color: var(--text-muted);
+      padding: 5px 8px; border-radius: 6px; font-size: 12.5px; line-height: 1.4;
+    }
+    .series-list a:hover { background: var(--surface-2); color: var(--text); }
+    .series-list a.current { color: var(--accent); font-weight: 600; background: var(--accent-soft); }
+    /* Article Content */
+    .content { padding: 36px 48px 80px; max-width: 920px; width: 100%; margin: 0 auto; }
+    .hero {
+      background: linear-gradient(135deg, var(--accent-soft) 0%, var(--surface) 72%);
+      border: 1px solid var(--border); border-radius: 16px;
+      padding: 32px 34px; margin-bottom: 36px; box-shadow: var(--shadow-sm);
+    }
+    .hero-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--border); color: var(--text-secondary);
+    }
+    .badge-accent { background: var(--accent); color: #fff; border-color: transparent; }
+    .hero h1 { font-size: 29px; line-height: 1.3; margin: 0 0 12px; letter-spacing: -0.015em; }
+    .hero-sub { font-size: 15.5px; color: var(--text-secondary); margin: 0 0 20px; line-height: 1.7; }
+    .hero-tags { display: flex; flex-wrap: wrap; gap: 7px; }
+    .hero-tag {
+      font-size: 12px; padding: 3px 9px; border-radius: 6px;
+      background: var(--surface-2); color: var(--text-secondary); border: 1px solid var(--border);
+    }
+    h2 {
+      font-size: 22px; line-height: 1.35; margin: 46px 0 16px; padding-bottom: 10px;
+      border-bottom: 1.5px solid var(--border); letter-spacing: -0.01em;
+      display: flex; align-items: baseline; gap: 10px;
+    }
+    h2 .sec-num { font-size: 14px; font-weight: 700; color: var(--accent); font-family: "JetBrains Mono", monospace; }
+    h3 { font-size: 17.5px; line-height: 1.4; margin: 28px 0 12px; color: var(--text); }
+    h4 { font-size: 15.5px; margin: 20px 0 8px; color: var(--text); }
+    p { margin: 0 0 15px; color: var(--text); }
+    ul, ol { margin: 0 0 16px; padding-left: 22px; }
+    li { margin-bottom: 7px; }
+    strong { color: var(--text); font-weight: 650; }
+    code {
+      font-family: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+      font-size: 0.87em; padding: 2px 6px; border-radius: 5px;
+      background: var(--surface-2); color: var(--accent-text); border: 1px solid var(--border);
+    }
+    pre {
+      background: var(--surface-code); color: #E2E8F0; border-radius: var(--radius-sm);
+      padding: 16px 18px; overflow-x: auto; margin: 18px 0; font-size: 13.5px; line-height: 1.65;
+      border: 1px solid var(--border); position: relative;
+    }
+    pre code { background: none; border: none; padding: 0; color: inherit; font-size: inherit; }
+    /* Callout Boxes */
+    .callout {
+      border-radius: var(--radius); padding: 16px 20px; margin: 20px 0;
+      border: 1px solid var(--border); border-left-width: 4px;
+    }
+    .callout-title { font-weight: 700; font-size: 14.5px; margin-bottom: 8px; display: flex; align-items: center; gap: 7px; }
+    .callout p:last-child, .callout ul:last-child { margin-bottom: 0; }
+    .callout-intuition { background: var(--intuition-bg); border-left-color: var(--intuition-bd); }
+    .callout-intuition .callout-title { color: var(--intuition-fg); }
+    .callout-correction { background: var(--correction-bg); border-left-color: var(--correction-bd); }
+    .callout-correction .callout-title { color: var(--correction-fg); }
+    .callout-math { background: var(--math-bg); border-left-color: var(--math-bd); }
+    .callout-math .callout-title { color: var(--math-fg); }
+    .callout-warn { background: var(--warn-bg); border-left-color: var(--warn-bd); }
+    .callout-warn .callout-title { color: var(--warn-fg); }
+    .callout-ok { background: var(--ok-bg); border-left-color: var(--ok-bd); }
+    .callout-ok .callout-title { color: var(--ok-fg); }
+    /* Collapsible Math Derivations */
+    details.derivation {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); margin: 18px 0; overflow: hidden; box-shadow: var(--shadow-sm);
+    }
+    details.derivation summary {
+      cursor: pointer; padding: 13px 18px; font-weight: 600; font-size: 14.5px;
+      color: var(--accent); background: var(--surface-2); list-style: none;
+      display: flex; align-items: center; justify-content: space-between; user-select: none;
+    }
+    details.derivation summary::-webkit-details-marker { display: none; }
+    details.derivation summary::after { content: "展开推导 ▾"; font-size: 12px; color: var(--text-muted); font-weight: 500; }
+    details.derivation[open] summary::after { content: "收起 ▴"; }
+    details.derivation .deriv-body { padding: 18px 20px; border-top: 1px solid var(--border); }
+    /* Tables */
+    .table-wrap { overflow-x: auto; margin: 20px 0; border-radius: var(--radius); border: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--surface); }
+    th, td { padding: 11px 14px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: var(--surface-2); font-weight: 700; color: var(--text); white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: color-mix(in srgb, var(--accent-soft) 35%, transparent); }
+    /* SVG Diagram & Interactive Widget Cards */
+    .diagram-box, .widget-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 20px 22px; margin: 24px 0; box-shadow: var(--shadow-sm);
+    }
+    .diagram-box svg { width: 100%; height: auto; display: block; }
+    .diagram-caption { font-size: 13px; color: var(--text-muted); text-align: center; margin-top: 12px; }
+    .widget-header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 8px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
+    }
+    .widget-title { font-weight: 700; font-size: 15.5px; display: flex; align-items: center; gap: 8px; }
+    .widget-badge { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+    .controls-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin: 14px 0; }
+    .control-item { background: var(--surface-2); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border); }
+    .control-label { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--text-secondary); }
+    .control-val { font-family: "JetBrains Mono", monospace; color: var(--accent); }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+    .w-btn {
+      padding: 6px 12px; font-size: 13px; font-weight: 600; border-radius: 7px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      cursor: pointer; transition: all 0.15s;
+    }
+    .w-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .w-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .metrics-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px; margin-top: 14px; }
+    .metric-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; text-align: center; }
+    .metric-label { font-size: 11.5px; color: var(--text-muted); margin-bottom: 3px; }
+    .metric-num { font-size: 17px; font-weight: 700; font-family: "JetBrains Mono", monospace; color: var(--accent); }
+    canvas.lab-canvas { width: 100%; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); display: block; }
+    .lab-split { display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(210px, 1fr); gap: 14px; align-items: stretch; }
+    .lab-side-panel { display: flex; flex-direction: column; gap: 8px; }
+    .lab-note { font-size: 12.5px; color: var(--text-muted); line-height: 1.55; margin-top: 10px; }
+    .incident-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    .incident-tag {
+      font-size: 11.5px; font-weight: 700; padding: 2px 9px; border-radius: 999px;
+      background: var(--warn-bg); color: var(--warn-fg); border: 1px solid var(--warn-bd);
+    }
+    /* Two-column Grid Cards */
+    .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin: 18px 0; }
+    .mini-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; }
+    .mini-card h4 { margin: 0 0 8px; font-size: 15px; color: var(--accent); }
+    /* Quiz / Self-Check */
+    .quiz-item { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; margin: 14px 0; }
+    .quiz-q { font-weight: 650; margin-bottom: 10px; }
+    .quiz-item details summary { cursor: pointer; font-size: 13.5px; color: var(--accent); font-weight: 600; }
+    .quiz-item details .quiz-a { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); font-size: 14.5px; color: var(--text-secondary); }
+    /* Footer Chapter Nav */
+    .chapter-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 52px; padding-top: 24px; border-top: 1.5px solid var(--border); }
+    .nav-card {
+      text-decoration: none; background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px 18px; transition: all 0.15s; display: block;
+    }
+    .nav-card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: var(--shadow-md); }
+    .nav-card.next { text-align: right; }
+    .nav-dir { font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
+    .nav-title { font-size: 14.5px; font-weight: 700; color: var(--text); }
+    /* KaTeX overflow protection */
+    .katex-display { overflow-x: auto; overflow-y: hidden; padding: 6px 0; }
+    /* Responsive */
+    .mobile-toc-btn { display: none; }
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar {
+        position: fixed; left: 0; top: var(--topbar-h); bottom: 0; width: 280px;
+        background: var(--surface); z-index: 95; transform: translateX(-105%);
+        transition: transform 0.22s ease; box-shadow: var(--shadow-md);
+      }
+      .sidebar.open { transform: translateX(0); }
+      .mobile-toc-btn { display: inline-flex; }
+      .content { padding: 24px 18px 60px; }
+      .hero { padding: 22px 20px; }
+      .hero h1 { font-size: 23px; }
+      .chapter-nav { grid-template-columns: 1fr; }
+      .lab-split { grid-template-columns: 1fr; }
+    }
+    @media print {
+      .topbar, .sidebar, .progress-track, .chapter-nav, .widget-card .controls-grid, .widget-card .btn-group { display: none !important; }
+      .layout { display: block; margin-top: 0; }
+      .content { max-width: 100%; padding: 0; }
+      details.derivation { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Top Navigation Bar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="mobileTocBtn" class="icon-btn mobile-toc-btn" aria-label="打开目录">☰ 目录</button>
+      <a class="brand" href="04_生成式模型全景_GAN_VAE与扩散模型实战排障.html">
+        <span class="brand-dot"></span>
+        <span>大模型算法深度讲义</span>
+      </a>
+      <nav class="chapter-pills" aria-label="章节切换">
+        <a class="chapter-pill" href="01_稀疏表示_压缩感知与模型剪枝稀疏注意力.html">01 稀疏表示</a>
+        <a class="chapter-pill" href="02_强化学习原理_状态估计与最优控制实践.html">02 强化学习</a>
+        <a class="chapter-pill" href="03_后训练SFT_目标检测演进与神经网络建模大统一.html">03 SFT与检测</a>
+        <a class="chapter-pill active" href="04_生成式模型全景_GAN_VAE与扩散模型实战排障.html">04 生成模型</a>
+        <a class="chapter-pill" href="05_视觉表征演进_CNN架构工程与ScalingLaw边界.html">05 视觉表征</a>
+        <a class="chapter-pill" href="06_模型量化数学本质_期望松弛与李群流形优化.html">06 模型量化</a>
+        <a class="chapter-pill" href="07_GPU微架构_GEMM性能工程与分布式并行本质.html">07 GPU与GEMM</a>
+        <a class="chapter-pill" href="08_大模型算法数学原理全景与深度学习路线.html">08 数学全景</a>
+      </nav>
+    </div>
+    <div class="topbar-actions">
+      <button id="expandAllBtn" class="icon-btn">展开全部推导</button>
+      <button id="themeToggle" class="icon-btn">🌙 深色</button>
+    </div>
+  </header>
+  <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+
+  <div class="layout">
+    <!-- Left Sidebar -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section-title">本讲目录</div>
+      <ul id="tocList" class="toc-list"></ul>
+
+      <div class="sidebar-section-title">系列全部 8 讲</div>
+      <ul class="series-list">
+        <li><a href="01_稀疏表示_压缩感知与模型剪枝稀疏注意力.html"><span>01</span><span>稀疏表示、压缩感知与剪枝/稀疏注意力</span></a></li>
+        <li><a href="02_强化学习原理_状态估计与最优控制实践.html"><span>02</span><span>强化学习原理、状态估计与最优控制</span></a></li>
+        <li><a href="03_后训练SFT_目标检测演进与神经网络建模大统一.html"><span>03</span><span>后训练 SFT、目标检测与建模大统一</span></a></li>
+        <li><a class="current" href="04_生成式模型全景_GAN_VAE与扩散模型实战排障.html"><span>04</span><span>生成式模型全景：GAN、VAE 与扩散排障</span></a></li>
+        <li><a href="05_视觉表征演进_CNN架构工程与ScalingLaw边界.html"><span>05</span><span>视觉表征演进、CNN 工程与 Scaling Law</span></a></li>
+        <li><a href="06_模型量化数学本质_期望松弛与李群流形优化.html"><span>06</span><span>模型量化数学本质、期望松弛与李群优化</span></a></li>
+        <li><a href="07_GPU微架构_GEMM性能工程与分布式并行本质.html"><span>07</span><span>GPU 微架构、GEMM 性能与分布式并行</span></a></li>
+        <li><a href="08_大模型算法数学原理全景与深度学习路线.html"><span>08</span><span>大模型算法数学原理全景与学习路线</span></a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Article -->
+    <main class="content">
+      <section class="hero">
+        <div class="hero-meta">
+          <span class="badge badge-accent">第 4 讲</span>
+          <span class="badge">深度生成模型</span>
+          <span class="badge">数学原理 + 真实排障</span>
+        </div>
+        <h1>生成式模型全景：GAN、VAE 与扩散模型实战排障</h1>
+        <p class="hero-sub">
+          从“高维流形零重叠困境”的几何本质出发，贯通 GAN / WGAN 的博弈与最优传输、VAE / $\beta$-VAE 的变分下界与后验坍缩，再到 DiT 条件人脸生成中 <strong>Min-SNR 彩噪失效</strong>、<strong>Block 2 AdaLN 梯度爆炸</strong> 与 <strong>噪声调度/模型容量错配</strong> 三大一线排障实录，最终统一至 Flow Matching、GMM 与自回归大模型的建模视野。
+        </p>
+        <div class="hero-tags">
+          <span class="hero-tag">高维分布映射</span>
+          <span class="hero-tag">WGAN-GP &amp; FID</span>
+          <span class="hero-tag">ELBO &amp; β-VAE 后验坍缩</span>
+          <span class="hero-tag">DiT &amp; AdaLN-Zero</span>
+          <span class="hero-tag">Min-SNR 权重诊断</span>
+          <span class="hero-tag">Flow Matching &amp; GMM</span>
+        </div>
+      </section>
+
+      <!-- ================= SECTION 1 ================= -->
+      <h2 id="sec-essence"><span class="sec-num">01</span> 生成式建模的数学本质：从“超平面判别”到“高维分布映射”</h2>
+
+      <p>
+        在监督学习（分类、目标检测、回归）中，我们面对的是成对标注数据 $\{(x_i, y_i)\}$，核心目标是学习条件分布 $P(y \mid x)$ —— 几何上等价于在高维特征空间中切出一个<strong>决策超平面（Decision Hyperplane）</strong>。一旦进入<strong>图像/视频/音频生成</strong>领域，问题性质发生了根本跃迁：没有唯一标准答案 $y$，也没有现成的像素级“正确标签”，模型必须直接刻画极高维空间中未知且极度复杂的真实数据流形 $p_{\text{data}}(x)$。
+      </p>
+
+      <div class="card-grid">
+        <div class="mini-card">
+          <h4>判别式建模：$P(y \mid x)$</h4>
+          <p>只需关注不同类别之间的<strong>边界信息</strong>，可以安全丢弃类内大量纹理与姿态冗余；损失函数（交叉熵、IoU、L1）自带明确监督信号，评估指标（Accuracy、mAP）客观唯一。</p>
+        </div>
+        <div class="mini-card">
+          <h4>生成式建模：$p_{\text{data}}(x) \leftrightarrow \mathcal{N}(0, I)$</h4>
+          <p>核心是学习一个<strong>高维概率分布传输映射</strong>：把极易采样的简单先验 $z \sim p(z) = \mathcal{N}(0, I)$ 映射为逼真样本 $x = G_\theta(z) \sim p_\theta(x)$，或构建可逆/随机双向通道使 $p_\theta \approx p_{\text{data}}$。</p>
+        </div>
+      </div>
+
+      <h3 id="sec-measure-zero">1.1 高维流形零重叠困境（Measure-Zero Support Disjointness）</h3>
+
+      <p>
+        既然要让模型分布 $p_g$ 逼近真实数据分布 $p_r = p_{\text{data}}$，最自然的念头是用经典信息论散度（如 KL 散度或 JS 散度）作为损失函数去最小化距离。但在高维像素空间中，这一朴素想法在训练第 0 步就会遭遇灾难性的<strong>几何死局</strong>：
+      </p>
+
+      <div class="callout callout-intuition">
+        <div class="callout-title">💡 课堂核心直觉：为什么随机初始化的生成器会让 KL / JS 散度直接“失效”？</div>
+        <p>
+          以 $64 \times 64 \times 3$ 的 CelebA 人脸为例，环境像素空间维数是 $D = 12{,}288$，但所有“自然人脸”实际只栖息在一条维数极低（如内在维数 $d \approx 50 \sim 200$）的弯曲薄流形 $\mathcal{M}_r \subset \mathbb{R}^{12288}$ 上。随机初始化的生成器 $G_\theta(z)$ 把低维潜变量（如 $z \in \mathbb{R}^{128}$）同样映射到另一张低维曲面 $\mathcal{M}_g \subset \mathbb{R}^{12288}$。
+        </p>
+        <p>
+          在 $12{,}288$ 维空间里随便扔两张 $128$ 维的纸片，它们几乎<strong>完全不相交</strong>（交集测度为零，Measure-Zero Intersection）。当你拿要求“重叠区域比值”的散度去衡量两张零重叠纸片的距离时：
+        </p>
+        <ul>
+          <li><strong>KL 散度瞬间爆炸到 $+\infty$</strong>（只要 $p_r(x) \gt 0$ 处出现 $p_g(x) = 0$，比值 $\log \frac{p_r(x)}{p_g(x)} = +\infty$）；</li>
+          <li><strong>JS 散度直接锁死在常数 $\log 2$</strong> —— 无论两张纸片相距 $100$ 米还是 $0.001$ 毫米，JS 散度永远是 $\log 2$，对生成器参数的梯度<strong>恒等于零</strong>！</li>
+        </ul>
+      </div>
+
+      <p>
+        整个现代深度生成模型发展史（WGAN、VAE、Normalizing Flows、Diffusion、Flow Matching），本质上就是人类用不同数学工具<strong>破解“高维流形零重叠”</strong>的四条路径：
+      </p>
+      <ol>
+        <li><strong>换一把几何尺子（WGAN / Optimal Transport）</strong>：抛弃逐点密度比值（KL/JS），改用对支撑集无重叠仍光滑可微的<strong>推土机距离（Wasserstein-1）</strong>。</li>
+        <li><strong>给样本套上高斯平滑罩（VAE）</strong>：不直接对齐离散样本点，而是用变分推断把样本编码成带方差的高斯团 $q_\phi(z \mid x)$，同时在潜空间对齐满支撑先验 $\mathcal{N}(0, I)$。</li>
+        <li><strong>多步高斯卷积填满全空间（Diffusion / Score Matching）</strong>：对 $p_{\text{data}}$ 施加由小到大的高斯噪声卷积，人为把低维薄流形“膨胀”成覆盖整个 $\mathbb{R}^D$ 的光滑分布 $p_t(x_t)$，确保任意位置分数场 $\nabla_{x_t}\log p_t(x_t)$ 处处良定义！</li>
+        <li><strong>构造确定性连续流传输（Flow Matching / Rectified Flow）</strong>：直接定义从 $x_0 \sim p_{\text{data}}$ 到 $x_1 \sim \mathcal{N}(0, I)$ 的直线插值轨迹，回归常微分方程（ODE）的瞬时速度场。</li>
+      </ol>
+
+      <!-- SVG DIAGRAM 1: GAN vs VAE vs Diffusion/Flow Matching -->
+      <div class="diagram-box">
+        <svg viewBox="0 0 920 340" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="GAN、VAE 与 Diffusion/Flow Matching 分布映射原理三联对比图">
+          <defs>
+            <marker id="arr-acc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)"/>
+            </marker>
+            <marker id="arr-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--text-muted)"/>
+            </marker>
+            <marker id="arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#0D9488"/>
+            </marker>
+            <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#D97706"/>
+            </marker>
+          </defs>
+
+          <!-- Panel 1: GAN / WGAN -->
+          <rect x="10" y="12" width="286" height="316" rx="12" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.2"/>
+          <rect x="24" y="24" width="110" height="24" rx="12" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1"/>
+          <text x="79" y="40" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent)">范式 A：GAN / WGAN</text>
+          <text x="153" y="68" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--text)">单步隐式推前 + 对抗博弈</text>
+
+          <!-- Prior circle -->
+          <circle cx="62" cy="142" r="32" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.6" stroke-dasharray="4 3"/>
+          <circle cx="62" cy="142" r="17" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1"/>
+          <text x="62" y="146" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent)">z ~ N(0,I)</text>
+          <text x="62" y="190" text-anchor="middle" font-size="11" fill="var(--text-muted)">简单先验</text>
+
+          <!-- Generator Box -->
+          <rect x="116" y="122" width="54" height="40" rx="8" fill="var(--accent)" />
+          <text x="143" y="147" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF">G(z)</text>
+          <line x1="94" y1="142" x2="112" y2="142" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#arr-acc)"/>
+          <line x1="170" y1="142" x2="196" y2="142" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#arr-acc)"/>
+
+          <!-- Disjoint manifolds -->
+          <path d="M 204 114 C 224 96, 262 104, 276 130 C 282 148, 256 164, 232 154 C 210 144, 198 128, 204 114 Z" fill="rgba(124,58,237,0.16)" stroke="var(--accent)" stroke-width="1.6"/>
+          <text x="242" y="133" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--accent)">p_g</text>
+          <path d="M 212 174 C 234 162, 274 170, 278 194 C 276 212, 240 218, 214 206 C 202 198, 200 182, 212 174 Z" fill="rgba(13,148,136,0.16)" stroke="#0D9488" stroke-width="1.6"/>
+          <text x="244" y="195" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0D9488">p_data</text>
+
+          <!-- Discriminator / Critic feedback -->
+          <rect x="44" y="232" width="218" height="42" rx="8" fill="var(--surface)" stroke="#D97706" stroke-width="1.4"/>
+          <text x="153" y="250" text-anchor="middle" font-size="12" font-weight="700" fill="#D97706">判别器 D / 1-Lipschitz Critic f</text>
+          <text x="153" y="266" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">度量 JS(p_r||p_g) 或 W_1(p_r, p_g)</text>
+          <path d="M 244 216 L 244 229" stroke="#D97706" stroke-width="1.5" marker-end="url(#arr-amber)"/>
+          <path d="M 143 232 L 143 166" stroke="#D97706" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-amber)"/>
+          <text x="108" y="205" text-anchor="middle" font-size="10.5" fill="#D97706">对抗梯度</text>
+
+          <text x="153" y="298" text-anchor="middle" font-size="11" fill="var(--text-secondary)">优点：单步极速生成、细节锐利</text>
+          <text x="153" y="314" text-anchor="middle" font-size="11" fill="var(--text-muted)">痛点：纳什博弈不稳、Mode Collapse</text>
+
+          <!-- Panel 2: VAE -->
+          <rect x="316" y="12" width="288" height="316" rx="12" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.2"/>
+          <rect x="330" y="24" width="114" height="24" rx="12" fill="rgba(13,148,136,0.14)" stroke="#0D9488" stroke-width="1"/>
+          <text x="387" y="40" text-anchor="middle" font-size="12" font-weight="700" fill="#0D9488">范式 B：VAE / β-VAE</text>
+          <text x="460" y="68" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--text)">概率瓶颈编码 + 变分下界 (ELBO)</text>
+
+          <!-- Input x -->
+          <rect x="330" y="114" width="44" height="44" rx="8" fill="var(--surface)" stroke="#0D9488" stroke-width="1.5"/>
+          <text x="352" y="140" text-anchor="middle" font-size="13" font-weight="700" fill="#0D9488">x</text>
+
+          <!-- Encoder -->
+          <polygon points="384,104 426,118 426,154 384,168" fill="rgba(13,148,136,0.18)" stroke="#0D9488" stroke-width="1.5"/>
+          <text x="404" y="140" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text)">Enc</text>
+
+          <!-- Latent Gaussian z -->
+          <ellipse cx="460" cy="136" rx="22" ry="30" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.6"/>
+          <text x="460" y="131" text-anchor="middle" font-size="11" font-weight="700" fill="var(--accent)">μ, σ</text>
+          <text x="460" y="148" text-anchor="middle" font-size="10" fill="var(--text-muted)">z=μ+σε</text>
+
+          <!-- Decoder -->
+          <polygon points="494,118 536,104 536,168 494,154" fill="rgba(124,58,237,0.18)" stroke="var(--accent)" stroke-width="1.5"/>
+          <text x="516" y="140" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text)">Dec</text>
+
+          <!-- Recon x_hat -->
+          <rect x="546" y="114" width="44" height="44" rx="8" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.5"/>
+          <text x="568" y="140" text-anchor="middle" font-size="13" font-weight="700" fill="var(--accent)">x̂</text>
+
+          <!-- KL pull -->
+          <rect x="356" y="198" width="208" height="36" rx="8" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.3"/>
+          <text x="460" y="214" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--accent)">β · D_KL( q(z|x) || N(0,I) )</text>
+          <text x="460" y="228" text-anchor="middle" font-size="10" fill="var(--text-muted)">拉向标准正态，消除隐空间“空洞”</text>
+          <line x1="460" y1="168" x2="460" y2="195" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#arr-acc)"/>
+
+          <!-- Recon loss arc -->
+          <path d="M 352 162 C 352 260, 568 260, 568 162" fill="none" stroke="#0D9488" stroke-width="1.4" stroke-dasharray="4 3"/>
+          <rect x="412" y="245" width="96" height="22" rx="6" fill="var(--surface)"/>
+          <text x="460" y="260" text-anchor="middle" font-size="11" font-weight="700" fill="#0D9488">重建损失 ||x - x̂||</text>
+
+          <text x="460" y="298" text-anchor="middle" font-size="11" fill="var(--text-secondary)">优点：隐空间光滑、训练极稳、LDM 压缩器</text>
+          <text x="460" y="314" text-anchor="middle" font-size="11" fill="var(--text-muted)">痛点：β 过大→后验坍缩；纯 pixel VAE 偏糊</text>
+
+          <!-- Panel 3: Diffusion / Flow Matching -->
+          <rect x="624" y="12" width="286" height="316" rx="12" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.2"/>
+          <rect x="638" y="24" width="146" height="24" rx="12" fill="rgba(217,119,6,0.14)" stroke="#D97706" stroke-width="1"/>
+          <text x="711" y="40" text-anchor="middle" font-size="12" font-weight="700" fill="#D97706">范式 C：Diffusion / Flow</text>
+          <text x="767" y="68" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--text)">多步平滑退化 + 得分/速度场逆流</text>
+
+          <!-- Trajectory nodes x0 -> xt -> xT -->
+          <circle cx="662" cy="144" r="24" fill="rgba(13,148,136,0.18)" stroke="#0D9488" stroke-width="1.6"/>
+          <text x="662" y="148" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0D9488">x₀</text>
+          <text x="662" y="182" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">真实流形</text>
+
+          <circle cx="766" cy="144" r="28" fill="rgba(217,119,6,0.14)" stroke="#D97706" stroke-width="1.5" stroke-dasharray="3 2"/>
+          <text x="766" y="148" text-anchor="middle" font-size="12.5" font-weight="700" fill="#D97706">x_t</text>
+          <text x="766" y="185" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">高斯平滑膨胀</text>
+
+          <circle cx="868" cy="144" r="24" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.6"/>
+          <text x="868" y="148" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--accent)">x_T</text>
+          <text x="868" y="182" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">N(0, I)</text>
+
+          <!-- Forward arrow top -->
+          <path d="M 684 124 Q 766 86 846 124" fill="none" stroke="var(--text-muted)" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#arr-muted)"/>
+          <text x="766" y="96" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">前向解析加噪 q(x_t|x₀)（无需学习）</text>
+
+          <!-- Reverse arrow bottom -->
+          <path d="M 846 168 Q 766 218 686 168" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#arr-acc)"/>
+          <rect x="676" y="218" width="182" height="46" rx="8" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.4"/>
+          <text x="767" y="237" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--accent)">DiT / UNet 反向去噪网络</text>
+          <text x="767" y="254" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">回归噪声 ε / 速度 v / 直线流 u_t</text>
+
+          <text x="767" y="298" text-anchor="middle" font-size="11" fill="var(--text-secondary)">优点：模式全覆盖、训练稳定、Scaling 极佳</text>
+          <text x="767" y="314" text-anchor="middle" font-size="11" fill="var(--text-muted)">痛点：多步迭代采样（可用蒸馏/Flow 加速）</text>
+        </svg>
+        <div class="diagram-caption">图 1：三大生成范式破解高维分布映射的核心机理对比（隐式对抗传输 vs 概率变分瓶颈 vs 渐进平滑得分/流场）</div>
+      </div>
+
+      <!-- ================= SECTION 2 ================= -->
+      <h2 id="sec-gan"><span class="sec-num">02</span> 对抗生成网络：GAN 博弈论、训练病态与 WGAN 革命</h2>
+
+      <h3 id="sec-vanilla-gan">2.1 原始 GAN 极小极大博弈与均衡点推导</h3>
+
+      <p>
+        Goodfellow 等人（2014）提出的 <strong>GAN（Generative Adversarial Networks）</strong> 不再显式写下难以计算的似然函数 $p_\theta(x)$，而是引入一个二分类神经网络作为<strong>判别器（Discriminator, $D$）</strong>，与<strong>生成器（Generator, $G$）</strong>展开零和极小极大博弈：
+      </p>
+
+      $$\min_{G} \max_{D} V(D, G) = \mathbb{E}_{x \sim p_r}[\log D(x)] + \mathbb{E}_{z \sim p_z}[\log(1 - D(G(z)))]$$
+
+      <p>
+        其中 $D(x) \in (0, 1)$ 输出样本来自真实分布 $p_r$ 的概率。当固定生成器 $G$ 时，判别器努力把真图打高分、假图打低分；随后固定判别器 $D$，生成器努力骗过判别器。
+      </p>
+
+      <details class="derivation">
+        <summary>数学推导：最优判别器 $D^*(x)$、$0.5$ 均衡点与 Jensen-Shannon 散度等价性</summary>
+        <div class="deriv-body">
+          <p><strong>第一步：求固定 $G$ 下的最优判别器 $D^*(x)$。</strong>将期望改写为积分形式（记生成分布为 $p_g$）：</p>
+          $$V(D, G) = \int_{\mathcal{X}} \Big[ p_r(x)\log D(x) + p_g(x)\log\big(1 - D(x)\big) \Big] dx$$
+          <p>对任意固定 $x$，考虑标量函数 $h(y) = a \log y + b \log(1-y)$（其中 $a=p_r(x) \ge 0,\; b=p_g(x) \ge 0$）。令导数 $\frac{dh}{dy} = \frac{a}{y} - \frac{b}{1-y} = 0$，解得唯一极大值点：</p>
+          $$D^*(x) = \frac{p_r(x)}{p_r(x) + p_g(x)}$$
+          <p>由此可见，当生成器达到理想状态 $p_g = p_r$ 时，判别器彻底无法分辨真伪，处处输出纳什均衡值 $D^*(x) = \frac{1}{2} = 0.5$。</p>
+
+          <p><strong>第二步：将 $D^*(x)$ 代回原目标函数。</strong>记混合分布 $p_m = \frac{p_r + p_g}{2}$，则有：</p>
+          $$\begin{aligned}
+          C(G) = V(D^*, G) &= \mathbb{E}_{x\sim p_r}\!\left[\log \frac{p_r(x)}{2 p_m(x)}\right] + \mathbb{E}_{x\sim p_g}\!\left[\log \frac{p_g(x)}{2 p_m(x)}\right] \\
+          &= -\log 4 + \mathbb{E}_{x\sim p_r}\!\left[\log \frac{p_r(x)}{p_m(x)}\right] + \mathbb{E}_{x\sim p_g}\!\left[\log \frac{p_g(x)}{p_m(x)}\right] \\
+          &= 2\, D_{\text{JS}}(p_r \,\|\, p_g) - \log 4
+          \end{aligned}$$
+          <p>由于 $D_{\text{JS}}(p_r \,\|\, p_g) \ge 0$ 且当且仅当 $p_g = p_r$ 时取 $0$，理论全局最优解为 $C(G^*) = -\log 4$。</p>
+        </div>
+      </details>
+
+      <h3 id="sec-gan-pain">2.2 GAN 训练三大病态、工程止血 Trick 与网络架构纪律</h3>
+
+      <p>
+        上述理论极其优雅，但课堂实验中几乎所有同学在训练 DCGAN / ResGAN 时都切身体会了 GAN 的“脆弱”：
+      </p>
+      <ul>
+        <li><strong>病态 1：判别器过强导致梯度消失（“过于严厉的老师”）</strong> —— 一旦 $D$ 很快练到完美区分真假样本（$D(x) \to 1,\; D(G(z)) \to 0$），原目标 $\log(1 - D(G(z)))$ 在 $D \approx 0$ 处的斜率几乎为零，生成器收不到任何有效改错信号。</li>
+        <li><strong>病态 2：模式坍缩（Mode Collapse）</strong> —— 极小极大博弈缺乏全局覆盖惩罚，生成器往往发现只要反复生成几张最能骗过 $D$ 的“安全人脸”，就能拿高分，导致输出千人一面、多样性彻底丧失。</li>
+        <li><strong>病态 3：G/D 架构与容量失衡</strong> —— 课堂代码复盘特别指出：切忌在生成器或判别器中发明“野生”网络模块（如残差块缺少 $1 \times 1$ 通道对齐跳连、不对称的奇异卷积核尺寸）。标准工程实践是采用对称的 <code>3×3 Conv + 1×1 Skip</code> 残差块，下采样用 <code>stride=2</code> 卷积或平均池化，上采样用双线性插值 + <code>3×3 Conv</code>（避免转置卷积棋盘格伪影），并保持 G 与 D 容量及更新频次匹配。</li>
+      </ul>
+
+      <div class="callout callout-ok">
+        <div class="callout-title">🛠️ 经典 GAN 稳定化工程 Trick 速查</div>
+        <ul>
+          <li><strong>非饱和生成器损失（Non-Saturating Loss）</strong>：把生成器目标从最小化 $\mathbb{E}[\log(1 - D(G(z)))]$ 改为最大化 $\mathbb{E}[\log D(G(z))]$，在 $D(G(z)) \to 0$ 初期梯度极大，避免训练起步就卡死。</li>
+          <li><strong>单侧标签平滑（One-Sided Label Smoothing）</strong>：将真实样本标签从 $1.0$ 软化为 $0.9$（防止 $D$ 权重过度自信而梯度饱和）；注意<strong>绝对不要把假样本标签从 $0.0$ 改为 $0.1$</strong>（Salimans et al., 2016 证明双侧平滑会把最优判别器偏移向高密伪样本区域）。</li>
+          <li><strong>TTUR（双时间尺度更新规则）</strong>：给判别器略高于生成器的学习率（例如 $lr_D = 4\times 10^{-4},\; lr_G = 1\times 10^{-4}$）或调节 $n_{\text{critic}}$，配合 Adam 的 $\beta_1 = 0.0$ 或 $0.5$（减小动量振荡）。</li>
+        </ul>
+      </div>
+
+      <h3 id="sec-wgan">2.3 WGAN 革命：推土机距离与三种 1-Lipschitz 实现</h3>
+
+      <p>
+        为从数学根源解决“高维流形零重叠时 JS 散度梯度归零”的问题，Arjovsky 等人（2017）提出 <strong>WGAN</strong>，使用最优传输理论中的 <strong>Wasserstein-1 距离（推土机距离，Earth Mover's Distance）</strong> 替代 JS 散度：
+      </p>
+
+      $$W_1(p_r, p_g) = \inf_{\gamma \in \Pi(p_r, p_g)} \mathbb{E}_{(x, y) \sim \gamma}\big[\|x - y\|\big]$$
+
+      <p>
+        直观理解：把分布 $p_g$ 想象成一堆沙土，把 $p_r$ 想象成目标土坑，$W_1$ 就是把沙堆搬运塑造成目标形状所需的<strong>最小“质量 × 距离”搬运功</strong>。哪怕两堆沙完全不重叠（相距 $|\theta|$），$W_1$ 依然精确等于 $|\theta|$，对参数 $\theta$ 的导数处处是干净的非零常数 $\pm 1$！
+      </p>
+
+      <details class="derivation">
+        <summary>数学推导：Kantorovich-Rubinstein 对偶定理与零重叠分布实例对比</summary>
+        <div class="deriv-body">
+          <p><strong>1. Kantorovich-Rubinstein 对偶转换：</strong>直接求所有联合分布 $\gamma \in \Pi(p_r, p_g)$ 的下确界计算不可行，由 KR 对偶定理可等价转化为受 <strong>1-Lipschitz 约束</strong>的函数上确界：</p>
+          $$W_1(p_r, p_g) = \sup_{\|f\|_L \le 1} \Big( \mathbb{E}_{x \sim p_r}[f(x)] - \mathbb{E}_{x \sim p_g}[f(x)] \Big)$$
+          <p>其中 $\|f\|_L \le 1$ 要求对任意 $x_1, x_2$ 都有 $|f(x_1) - f(x_2)| \le \|x_1 - x_2\|$（即函数最大梯度范数不超过 $1$）。网络 $f_w$ 不再是输出概率的分类器，而是输出实数标量的<strong>评论家（Critic）</strong>。</p>
+
+          <p><strong>2. 零重叠解析算例（平行直线分布）：</strong>设二维空间中 $p_r$ 均匀分布在垂直线段 $(0, y),\; y \in [0, 1]$ 上，$p_g$ 分布在平行线段 $(\theta, y),\; y \in [0, 1]$ 上。当 $\theta \neq 0$ 时两者支撑集完全不交：</p>
+          <ul>
+            <li>$D_{\text{KL}}(p_r \,\|\, p_g) = +\infty$（发散不可微）；</li>
+            <li>$D_{\text{JS}}(p_r \,\|\, p_g) = \log 2$（常数，当 $\theta \neq 0$ 时 $\frac{\partial D_{\text{JS}}}{\partial \theta} \equiv 0$）；</li>
+            <li>$W_1(p_r, p_g) = |\theta|$（在 $\theta \neq 0$ 处处可微，梯度恒为 $\operatorname{sign}(\theta) = \pm 1$，把 $p_g$ 稳稳推向 $p_r$）。</li>
+          </ul>
+        </div>
+      </details>
+
+      <div class="callout callout-correction">
+        <div class="callout-title">⚠️ 概念纠偏：WGAN 的 Critic 收敛值不是 0.5！</div>
+        <p>
+          在课堂口述中容易把原始 GAN 与 WGAN 的收敛现象混在一起。严格来说：<strong>只有带 Sigmoid 输出的原始 GAN / DCGAN 判别器 $D(x)$ 才会收敛到 $0.5$</strong>。而在 WGAN 中，Critic $f_w(x)$ 移除了最后的 Sigmoid 层，直接输出无界实数；其损失的负值 $\mathbb{E}_{p_r}[f_w(x)] - \mathbb{E}_{p_g}[f_w(x)]$ 直接近似 $W_1(p_r, p_g)$，训练收敛时该差值趋近于 <strong>$0$</strong>（而非 $0.5$），并且该数值本身与图像生成质量呈显著正相关！
+        </p>
+      </div>
+
+      <p>
+        WGAN 的成败关键在于如何优雅地把神经网络 $f_w$ 约束在 1-Lipschitz 函数空间内。业界历经三次演进：
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>1-Lipschitz 实现方式</th>
+              <th>核心数学机制</th>
+              <th>工程表现与局限</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Weight Clipping</strong><br/>(原始 WGAN, 2017)</td>
+              <td>每次更新后硬截断权重 $w \leftarrow \operatorname{clip}(w, -c, c)$（如 $c=0.01$）。</td>
+              <td>粗暴但病态：网络被迫把权重推向 $\pm c$ 边界（退化为极简单函数），且 $c$ 稍大就梯度爆炸、稍小就梯度消失。</td>
+            </tr>
+            <tr>
+              <td><strong>WGAN-GP 梯度惩罚</strong><br/>(Gulrajani et al., 2017)</td>
+              <td>在真假样本随机连线 $\hat x = \epsilon x_r + (1-\epsilon) x_g$ 上施加软惩罚：$\lambda \mathbb{E}_{\hat x}[(\|\nabla_{\hat x} f_w(\hat x)\|_2 - 1)^2]$（常用 $\lambda=10$）。</td>
+              <td>极大稳定训练、几乎根除 Mode Collapse；注意 Critic 中<strong>不能用 BatchNorm</strong>（破坏单样本梯度独立性，须改用 LayerNorm 或 InstanceNorm）。</td>
+            </tr>
+            <tr>
+              <td><strong>Spectral Normalization</strong><br/>(Miyato et al., 2018)</td>
+              <td>用幂迭代法估计每层权重矩阵最大奇异值 $\sigma_{\max}(W)$，令 $W_{\text{SN}} = W / \sigma_{\max}(W)$，保证每层算子范数 $\le 1$。</td>
+              <td>计算开销极低、不破坏网络表达能力、无需额外二阶导，成为 BigGAN / StyleGAN / PatchGAN（Stable Diffusion VAE 判别器）的工业标配。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 id="sec-fid">2.4 生成质量评估（FID）与隐空间语义诊断</h3>
+
+      <p>
+        生成模型没有逐样本分类标签，不能靠 L2 像素误差衡量好坏（把清晰人脸向右平移 1 像素，L2 误差暴增，但肉眼看完全一样）。业界最通用的定量指标是 <strong>FID（Fréchet Inception Distance，Heusel et al., 2017）</strong>：将数万张真实图与生成图分别送入预训练 Inception-v3 网络提取 2048 维 <code>pool3</code> 语义特征，假设两者在特征空间分别服从多维高斯 $\mathcal{N}(\mu_r, \Sigma_r)$ 与 $\mathcal{N}(\mu_g, \Sigma_g)$，计算它们之间的 <strong>2-Wasserstein（Fréchet）距离平方</strong>：
+      </p>
+
+      $$\text{FID}(p_r, p_g) = \|\mu_r - \mu_g\|_2^2 + \operatorname{Tr}\!\Big(\Sigma_r + \Sigma_g - 2(\Sigma_r \Sigma_g)^{1/2}\Big)$$
+
+      <div class="callout callout-warn">
+        <div class="callout-title">🔍 FID 的三大现实盲区（不能唯 FID 论）</div>
+        <ul>
+          <li><strong>样本量偏差</strong>：2048 维协方差估计需大量样本（标准评测用 50K 张图）；若只用 1K 张生成图算 FID，协方差估计严重有偏导致分数虚高。</li>
+          <li><strong>“死记硬背”盲区</strong>：若生成器直接背下训练集原图原样吐出，$\text{FID} \approx 0$，但模型毫无泛化创造力。</li>
+          <li><strong>预训练域偏置</strong>：Inception-v3 是在 ImageNet 自然物体上训练的，对二次元、医学影像、纯文本排版或 64×64 人脸微表情的细粒度审美并不敏感（近年业界正逐步引入基于 CLIP / DINOv2 特征的 FD-DINOv2 与人类偏好打分如 ImageReward / HPSv2）。</li>
+        </ul>
+      </div>
+
+      <p>
+        为了确认模型是真的学到了<strong>连续语义流形</strong>而非死记硬背训练集，课堂中演示了两种经典的<strong>隐空间几何诊断实验</strong>：
+      </p>
+      <ul>
+        <li><strong>潜空间插值（Linear vs SLERP 球面插值）</strong>：在高维标准正态 $\mathcal{N}(0, I_d)$ 中，样本概率质量几乎全集中在半径约 $\sqrt{d}$ 的薄球壳上（“肥皂泡效应”）。直接线性插值 $(1-\alpha)z_1 + \alpha z_2$ 的中点会穿入低概率的球心区域，而<strong>球面线性插值（SLERP）</strong>沿着球面大圆平滑过渡：
+          $$z(\alpha) = \frac{\sin((1-\alpha)\Omega)}{\sin\Omega} z_1 + \frac{\sin(\alpha\Omega)}{\sin\Omega} z_2, \qquad \cos\Omega = \frac{z_1^\top z_2}{\|z_1\|\|z_2\|}$$
+          若沿路径解码出的每一帧都是清晰自然、五官渐变的合理人脸，则说明流形连续光滑、没有过拟合死记。</li>
+        <li><strong>属性向量算术（Latent Vector Arithmetic）</strong>：对 CelebA 标注图像分别求潜变量均值，提取语义方向向量 $v_{\text{smile}} = \bar z_{\text{smiling}} - \bar z_{\text{neutral}}$，即可通过简单的向量加减实现解耦编辑：
+          $$z_{\text{目标}} = z_{\text{微笑女性}} - z_{\text{平静女性}} + z_{\text{平静男性}} \;\Longrightarrow\; \text{微笑男性}$$</li>
+      </ul>
+
+      <!-- ================= SECTION 3 ================= -->
+      <h2 id="sec-vae"><span class="sec-num">03</span> 变分自编码器：从 AE 空洞困境到 β-VAE 与 Latent Diffusion 基石</h2>
+
+      <h3 id="sec-ae-hole">3.1 为什么普通自编码器（Autoencoder）无法直接用于生成？</h3>
+
+      <p>
+        普通自编码器（AE）由对称的编码器 $z = E_\phi(x)$ 与解码器 $\hat x = D_\theta(z)$ 构成，直接最小化像素重建误差 $\|x - D_\theta(E_\phi(x))\|^2$。它是一个极佳的<strong>确定性压缩工具</strong>，却是一个<strong>灾难性的生成模型</strong>：
+      </p>
+      <p>
+        原因在于 AE 对隐空间 $z$ 没有任何分布正则约束。编码器为了把每张训练图无损记住，往往像“贴二维码”一样把不同图片散落在隐空间的孤立点位上。正如课堂演示所见：只要对某个真实编码 $z$ <strong>稍微加一点点扰动</strong> $z + \delta$，或者在两张人脸编码中间取一个点，就会一脚踩进编码器从未见过的<strong>隐空间“空洞（Holes）”</strong>——解码器立刻崩坏，输出一堆毫无意义的混乱色块。
+      </p>
+
+      <h3 id="sec-vae-math">3.2 VAE 核心机制：重参数化技巧与 ELBO 严格推导</h3>
+
+      <p>
+        Kingma &amp; Welling（2013）提出的 <strong>变分自编码器（VAE）</strong> 通过两条神来之笔将 AE 改造为严谨的概率生成模型：
+      </p>
+      <ol>
+        <li><strong>点映射升级为分布映射</strong>：编码器不再输出单个确定向量，而是将特征通道拆分为前后两半，分别输出变分后验高斯的均值 $\mu_\phi(x)$ 与对数方差 $\log \sigma_\phi^2(x)$，即 $q_\phi(z \mid x) = \mathcal{N}\big(z;\; \mu_\phi(x),\; \operatorname{diag}(\sigma_\phi^2(x))\big)$，并用 KL 散度把所有编码高斯团拉向共同的标准正态先验 $p(z) = \mathcal{N}(0, I)$。</li>
+        <li><strong>重参数化技巧（Reparameterization Trick）</strong>：若直接从 $\mathcal{N}(\mu_\phi, \sigma_\phi^2)$ 随机采样，随机节点会阻断反向传播梯度流。改写为将随机性剥离至外部无参数噪声 $\epsilon \sim \mathcal{N}(0, I)$：
+          $$z = \mu_\phi(x) + \sigma_\phi(x) \odot \epsilon, \qquad \sigma_\phi(x) = \exp\!\left(\tfrac{1}{2}\log \sigma_\phi^2(x)\right)$$
+          如此 $z$ 对 $\mu_\phi$ 和 $\sigma_\phi$ 处处线性可微，梯度畅通无阻地流回编码器！</li>
+      </ol>
+
+      <details class="derivation">
+        <summary>数学推导：变分下界（ELBO）与高斯先验 KL 散度闭式解</summary>
+        <div class="deriv-body">
+          <p><strong>第一步：推导观测数据的对数边际似然下界（ELBO）。</strong>引入任意变分后验 $q_\phi(z \mid x)$：</p>
+          $$\begin{aligned}
+          \log p_\theta(x) &= \mathbb{E}_{z \sim q_\phi(z \mid x)}\!\left[\log \frac{p_\theta(x, z)}{p_\theta(z \mid x)}\right] \\
+          &= \mathbb{E}_{q_\phi(z \mid x)}\!\left[\log \frac{p_\theta(x, z)}{q_\phi(z \mid x)} + \log \frac{q_\phi(z \mid x)}{p_\theta(z \mid x)}\right] \\
+          &= \underbrace{\mathbb{E}_{q_\phi(z \mid x)}[\log p_\theta(x \mid z)] - D_{\text{KL}}\big(q_\phi(z \mid x) \,\|\, p(z)\big)}_{\text{ELBO}(\theta, \phi; x)} + \underbrace{D_{\text{KL}}\big(q_\phi(z \mid x) \,\|\, p_\theta(z \mid x)\big)}_{\ge 0}
+          \end{aligned}$$
+          <p>由于第二项后验 KL 散度非负，最大化 $\text{ELBO}$ 既在抬高真实数据似然 $\log p_\theta(x)$，又在迫使变分后验 $q_\phi(z \mid x)$ 逼近真实后验 $p_\theta(z \mid x)$。</p>
+
+          <p><strong>第二步：推导对角高斯 $q(z \mid x) = \mathcal{N}(\mu, \operatorname{diag}(\sigma^2))$ 与标准先验 $p(z) = \mathcal{N}(0, I_d)$ 的 KL 闭式解。</strong>因各维度独立，先对单维计算：</p>
+          $$\begin{aligned}
+          D_{\text{KL}}\big(\mathcal{N}(\mu_j, \sigma_j^2) \,\|\, \mathcal{N}(0, 1)\big)
+          &= \int q(z_j) \left[ -\frac{1}{2}\log(2\pi\sigma_j^2) - \frac{(z_j - \mu_j)^2}{2\sigma_j^2} + \frac{1}{2}\log(2\pi) + \frac{z_j^2}{2} \right] dz_j \\
+          &= -\frac{1}{2}\log\sigma_j^2 - \frac{\mathbb{E}[(z_j - \mu_j)^2]}{2\sigma_j^2} + \frac{\mathbb{E}[z_j^2]}{2}
+          \end{aligned}$$
+          <p>代入 $\mathbb{E}[(z_j - \mu_j)^2] = \sigma_j^2$ 与 $\mathbb{E}[z_j^2] = \mu_j^2 + \sigma_j^2$，并对 $j = 1, \dots, d$ 求和，即得经典闭式公式：</p>
+          $$D_{\text{KL}}\big(q_\phi(z \mid x) \,\|\, \mathcal{N}(0, I)\big) = -\frac{1}{2} \sum_{j=1}^{d} \Big(1 + \log \sigma_j^2 - \mu_j^2 - \sigma_j^2\Big)$$
+        </div>
+      </details>
+
+      <pre><code>import torch
+import torch.nn.functional as F
+
+def vae_loss(x_recon, x, mu, logvar, beta=1.0):
+    """
+    beta-VAE 标准损失函数（数值稳定写法）
+    注意：通常对 logvar 截断 [-30, 20] 防止 exp 溢出变成 NaN
+    """
+    logvar = torch.clamp(logvar, min=-30.0, max=20.0)
+    # 1. 重建项（对应高斯似然假设下的 MSE，按样本求和或均值需与 KL 尺度匹配！）
+    recon_loss = F.mse_loss(x_recon, x, reduction='sum') / x.size(0)
+    # 2. 解析 KL 散度闭式解
+    kl_loss = -0.5 * torch.sum(1.0 + logvar - mu.pow(2) - logvar.exp()) / x.size(0)
+    return recon_loss + beta * kl_loss, recon_loss, kl_loss
+
+def reparameterize(mu, logvar):
+    std = torch.exp(0.5 * logvar)
+    eps = torch.randn_like(std)
+    return mu + std * eps</code></pre>
+
+      <h3 id="sec-beta-vae">3.3 课堂重点深挖：β-VAE 权衡、后验坍缩与现代 LDM 破局之道</h3>
+
+      <p>
+        在工程落地中，VAE 的总损失常写作 $\mathcal{L}_{\beta\text{-VAE}} = \mathcal{L}_{\text{recon}} + \beta \cdot D_{\text{KL}}(q_\phi(z \mid x) \,\|\, p(z))$。这个看似不起眼的标量系数 $\beta$，是整个 VAE 能否训练成功最敏感的生死开关（课堂中老师反复强调其极端重要性）：
+      </p>
+
+      <div class="card-grid">
+        <div class="mini-card">
+          <h4>情形 1：$\beta$ 设得过大 $\longrightarrow$ 后验坍缩（Posterior Collapse）</h4>
+          <p>KL 惩罚压倒重建项，编码器找到一条致命“捷径”：<strong>无论输入什么图片 $x$，统统输出 $\mu = 0,\; \sigma = 1$</strong>，使 $D_{\text{KL}} \equiv 0$！此时潜变量 $z$ 与输入 $x$ 的互信息 $I(X; Z) = 0$，解码器彻底丢失条件信息，只能输出整个数据集的“平均鬼影人脸”。</p>
+        </div>
+        <div class="mini-card">
+          <h4>情形 2：$\beta$ 设得过小 $\longrightarrow$ 退化为普通 AE</h4>
+          <p>当 $\beta \to 0$，编码器把 $\sigma \to 0$、把 $\mu(x)$ 散落到广袤的孤立角落以追求零重建误差。重建指标极其漂亮，但隐空间重新布满无法采样的死区空洞，随机采样 $\mathcal{N}(0, I)$ 解码完全失效。</p>
+        </div>
+      </div>
+
+      <div class="callout callout-math">
+        <div class="callout-title">🚀 业界解决后验坍缩与模糊难题的三大终极方案</div>
+        <ol>
+          <li><strong>KL Annealing（KL 预热退火）</strong>：训练前若干 Epoch 将 $\beta$ 设为 $0$ 或极小值，先让编码器把有意义的语义特征编码进 $z$，再按线性或周期（Cyclical Annealing）曲线缓慢将 $\beta$ 升至目标值，防止初期解码器尚未收敛时编码器直接“躺平”。</li>
+          <li><strong>Free Bits（自由比特下限）</strong>：将每维 KL 改为 $\sum_{j=1}^d \max\!\big(\lambda_{\text{free}},\; D_{\text{KL}}(q(z_j \mid x) \,\|\, p(z_j))\big)$，为每个潜维度保留至少 $\lambda_{\text{free}}$ nats 的信息配额，禁止编码器把有用维度压死。</li>
+          <li><strong>现代 Latent Diffusion（Stable Diffusion / SDXL / Flux / Sora）的架构分工革命</strong>：既然同一个 VAE 难以同时兼顾“极致高清重建”和“潜空间完美贴合 $\mathcal{N}(0, I)$”，现代大模型索性<strong>拆解职责</strong>！训练 AutoencoderKL 时将 KL 权重降到极低（例如 $\beta = 10^{-6}$），同时叠加 <strong>LPIPS 感知损失 + PatchGAN 局部对抗损失</strong>，让 VAE 专心做 $8\times$ 高保真空间压缩器；而真正复杂的潜空间分布 $p(z)$ 建模重担，完全交给后续在潜空间运行的 <strong>Diffusion / DiT</strong> 模型！</li>
+        </ol>
+      </div>
+
+      <!-- INTERACTIVE LAB 2 (placed right inside Section 3 for maximum flow!) -->
+      <div class="widget-card" id="vaeLabCard">
+        <div class="widget-header">
+          <div class="widget-title">🧪 交互实验 1：$\beta$-VAE 隐空间权衡与后验坍缩模拟器</div>
+          <span class="widget-badge">2D 潜空间实时可视化</span>
+        </div>
+        <p style="font-size:14px; color:var(--text-secondary); margin-bottom:10px;">
+          拖动正则权重 $\beta$，观察 4 类人脸属性簇（微笑男、微笑女、眼镜男、眼镜女）在 2D 潜空间的编码分布 $q_\phi(z \mid x)$、标准先验 $\mathcal{N}(0,I)$ 覆盖度，以及<strong>紫色虚线插值路径</strong>中点是否落入“空洞死区”。
+        </p>
+        <div class="btn-group" id="vaePresets">
+          <button class="w-btn" data-beta="0.02">β = 0.02（退化为 AE / 空洞）</button>
+          <button class="w-btn active" data-beta="1.00">β = 1.00（标准 VAE 黄金流形）</button>
+          <button class="w-btn" data-beta="5.50">β = 5.50（后验坍缩 Collapse）</button>
+          <button class="w-btn" id="vaeToggleInterp">隐藏插值路径</button>
+        </div>
+        <div class="controls-grid">
+          <div class="control-item">
+            <div class="control-label"><span>KL 正则系数 $\beta$</span><span class="control-val" id="vaeBetaVal">1.00</span></div>
+            <input type="range" id="vaeBetaSlider" min="0" max="8" step="0.02" value="1.00" />
+          </div>
+          <div class="control-item">
+            <div class="control-label"><span>插值位置 $\alpha$（类 A $\to$ 类 C）</span><span class="control-val" id="vaeAlphaVal">0.50</span></div>
+            <input type="range" id="vaeAlphaSlider" min="0" max="1" step="0.02" value="0.50" />
+          </div>
+        </div>
+        <canvas id="vaeCanvas" class="lab-canvas" height="330"></canvas>
+        <div class="metrics-row">
+          <div class="metric-box">
+            <div class="metric-label">重建误差 (Recon MSE)</div>
+            <div class="metric-num" id="vaeMetricRecon">--</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">平均 KL 散度</div>
+            <div class="metric-num" id="vaeMetricKL">--</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">有效互信息 $I(X;Z)$</div>
+            <div class="metric-num" id="vaeMetricMI">--</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">插值中点密度状态</div>
+            <div class="metric-num" id="vaeMetricState" style="font-size:14.5px;">--</div>
+          </div>
+        </div>
+        <div class="lab-note">
+          观察要点：当 $\beta \to 0$ 时，4 个类别退缩为远离原点的致密孤岛（重建误差最低，但中点 $\alpha=0.5$ 落入无人区空洞，先验 $\mathcal{N}(0,I)$ 采样彻底失效）；当 $\beta \approx 1$ 时，四个后验椭圆紧贴单位圆连续铺满；当 $\beta \gt 3.5$ 时，四个类别的均值全部塌回原点且方差扩张为 $1$，互相完全重叠——发生<strong>后验坍缩</strong>！
+        </div>
+      </div>
+
+      <!-- ================= SECTION 4 ================= -->
+      <h2 id="sec-diffusion"><span class="sec-num">04</span> 扩散模型（DDPM / DiT）原理与三大实战排障手册</h2>
+
+      <h3 id="sec-ddpm-theory">4.1 前向加噪闭式解、四大预测参数化与 Flow Matching 统一</h3>
+
+      <p>
+        扩散模型（Ho et al., 2020, DDPM）用极简的物理思想避开了 GAN 的对抗博弈：定义一个固定的、无需学习的前向马尔可夫链，在 $T$ 步（如 $T=1000$）内按噪声表 $\{\beta_t\}_{t=1}^T$ 逐步向真实图像 $x_0$ 注入高斯噪声：
+      </p>
+
+      $$q(x_t \mid x_{t-1}) = \mathcal{N}\!\Big(x_t;\; \sqrt{1 - \beta_t}\, x_{t-1},\; \beta_t I\Big)$$
+
+      <p>
+        令 $\alpha_t = 1 - \beta_t$，累积信号保留系数 $\bar\alpha_t = \prod_{s=1}^t \alpha_s$，由高斯分布的可加性，无需逐步递推即可一步直达任意时间步 $t$ 的带噪样本：
+      </p>
+
+      $$x_t = \sqrt{\bar\alpha_t}\, x_0 + \sqrt{1 - \bar\alpha_t}\, \epsilon, \qquad \epsilon \sim \mathcal{N}(0, I)$$
+
+      <p>
+        其中当前时刻的<strong>信噪比（Signal-to-Noise Ratio）</strong>定义为 $\text{SNR}(t) = \frac{\bar\alpha_t}{1 - \bar\alpha_t}$。反向生成时，神经网络 $f_\theta(x_t, t, c)$ 根据带噪图、时间步和条件向量预测去噪方向。围绕“网络直接输出什么量最容易学”，业界演化出四种数学等价但梯度特性迥异的参数化目标：
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>参数化目标</th>
+              <th>回归目标定义</th>
+              <th>与得分函数 / $x_0$ 换算</th>
+              <th>核心优缺点与典型应用</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>$\epsilon$-prediction</strong><br/>(DDPM / SD 1.5)</td>
+              <td>预测所加高斯噪声 $\epsilon$</td>
+              <td>$\nabla_{x_t}\log p_t(x_t) \approx -\frac{\hat\epsilon_\theta}{\sqrt{1-\bar\alpha_t}}$</td>
+              <td>经典稳健；但在 $t \to T$（极低 SNR）时还原 $\hat x_0 = \frac{x_t - \sqrt{1-\bar\alpha_t}\hat\epsilon}{\sqrt{\bar\alpha_t}}$ 存在除零放大误差。</td>
+            </tr>
+            <tr>
+              <td><strong>$x_0$-prediction</strong></td>
+              <td>直接预测干净图像 $x_0$</td>
+              <td>$\hat\epsilon = \frac{x_t - \sqrt{\bar\alpha_t}\hat x_0}{\sqrt{1-\bar\alpha_t}}$</td>
+              <td>直观且便于施加像素/感知约束；但在高噪阶段预测清晰图难度大，容易产出均值模糊结果。</td>
+            </tr>
+            <tr>
+              <td><strong>$v$-prediction</strong><br/>(Salimans &amp; Ho, 2022)</td>
+              <td>预测角速度 $v_t = \sqrt{\bar\alpha_t}\epsilon - \sqrt{1-\bar\alpha_t}x_0$</td>
+              <td>$\hat x_0 = \sqrt{\bar\alpha_t} x_t - \sqrt{1-\bar\alpha_t}\hat v_\theta$</td>
+              <td>在 $t \to 0$ 与 $t \to T$ 两端均无数值奇点，隐式平衡全时间步损失，SD 2.1 / 视频扩散广泛采用。</td>
+            </tr>
+            <tr>
+              <td><strong>Flow Matching</strong><br/>(Lipman / Rectified Flow)</td>
+              <td>直线插值 $x_t = (1-t)x_0 + t\epsilon$，回归速度 $u_t = \epsilon - x_0$</td>
+              <td>ODE: $\frac{dx_t}{dt} = v_\theta(x_t, t, c)$</td>
+              <td>传输路径笔直、少步采样（10~28 步）极快极稳，成为 <strong>SD3 / Flux / Wan / Sora</strong> 的现代统一范式。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <details class="derivation">
+        <summary>数学推导：前向闭式公式 $q(x_t \mid x_0)$、三类预测损失的 SNR 权重换算与 Score Matching 等价性</summary>
+        <div class="deriv-body">
+          <p><strong>1. 递推证明前向闭式解：</strong>由独立高斯相加方差相加（若 $\epsilon_1, \epsilon_2 \sim \mathcal{N}(0, I)$，则 $a\epsilon_1 + b\epsilon_2 \sim \mathcal{N}(0, (a^2+b^2)I)$）：</p>
+          $$\begin{aligned}
+          x_t &= \sqrt{\alpha_t} x_{t-1} + \sqrt{1-\alpha_t} \epsilon_t \\
+              &= \sqrt{\alpha_t \alpha_{t-1}} x_{t-2} + \sqrt{\alpha_t(1-\alpha_{t-1})}\epsilon_{t-1} + \sqrt{1-\alpha_t}\epsilon_t \\
+              &= \sqrt{\alpha_t \alpha_{t-1}} x_{t-2} + \sqrt{1 - \alpha_t \alpha_{t-1}}\,\bar\epsilon_{t-1} = \cdots = \sqrt{\bar\alpha_t} x_0 + \sqrt{1-\bar\alpha_t}\epsilon
+          \end{aligned}$$
+
+          <p><strong>2. $x_0$-pred、$\epsilon$-pred、$v$-pred 损失的精确 SNR 换算：</strong>因为 $x_t = \sqrt{\bar\alpha_t} x_0 + \sqrt{1-\bar\alpha_t}\epsilon$ 固定，预测误差满足恒等关系 $\sqrt{\bar\alpha_t}(\hat x_0 - x_0) = -\sqrt{1-\bar\alpha_t}(\hat\epsilon - \epsilon)$，于是：</p>
+          $$\|\hat x_0 - x_0\|_2^2 = \frac{1 - \bar\alpha_t}{\bar\alpha_t} \|\hat\epsilon - \epsilon\|_2^2 = \frac{1}{\text{SNR}(t)} \|\hat\epsilon - \epsilon\|_2^2$$
+          $$\|\hat v - v\|_2^2 = \big(\text{SNR}(t) + 1\big) \|\hat x_0 - x_0\|_2^2 = \left(1 + \frac{1}{\text{SNR}(t)}\right) \|\hat\epsilon - \epsilon\|_2^2$$
+          <p>这一换算极为关键：它直接决定了不同预测目标下 <strong>Min-SNR-$\gamma$</strong> 应当乘以哪个确切权重！</p>
+
+          <p><strong>3. Tweedie 公式与去噪得分匹配：</strong>对 $q(x_t \mid x_0) = \mathcal{N}(\sqrt{\bar\alpha_t}x_0, (1-\bar\alpha_t)I)$ 取对数梯度得 $\nabla_{x_t}\log q(x_t \mid x_0) = -\frac{x_t - \sqrt{\bar\alpha_t}x_0}{1-\bar\alpha_t} = -\frac{\epsilon}{\sqrt{1-\bar\alpha_t}}$。因此最小化 $\|\epsilon_\theta(x_t, t) - \epsilon\|_2^2$ 本质上就是在做多噪声尺度的<strong>去噪得分匹配（Denoising Score Matching）</strong>。</p>
+        </div>
+      </details>
+
+      <h3 id="sec-dit-adaln">4.2 条件人脸生成架构：DiT 与 AdaLN-Zero 调制机制</h3>
+
+      <p>
+        课堂实战项目面向 <strong>$64 \times 64$ CelebA 条件人脸生成</strong>，网络接收三路输入：① 带噪图像 $x_t$（经 Patchify 切块为视觉 Token 序列）、② 随机采样的时间步 $t$（正弦位置编码 + MLP）、③ 40 维 CelebA 人脸属性条件向量 $c \in \{0,1\}^{40}$（如微笑、性别、眼镜、发色等）。
+      </p>
+      <p>
+        与传统 UNet 使用 Cross-Attention 或简单特征相加不同，现代 <strong>DiT（Diffusion Transformer，Peebles &amp; Xie, 2023）</strong> 采用高效的 <strong>AdaLN-Zero（Adaptive Layer Normalization with Zero Initialization）</strong>：将时间步嵌入与属性嵌入融合为条件向量 $y = \text{MLP}(t_{\text{sin}}) + \text{Linear}(c_{40})$，在每个 Transformer Block 内通过一个小型 MLP 一次性回归出 <strong>6 组逐通道调制参数</strong> $(\gamma_1, \beta_1, \alpha_1, \gamma_2, \beta_2, \alpha_2)$：
+      </p>
+
+      $$\begin{aligned}
+      h' &= h + \alpha_1 \odot \operatorname{MHSA}\!\Big(\,(1 + \gamma_1) \odot \operatorname{LN}(h) + \beta_1\,\Big) \\
+      h_{\text{out}} &= h' + \alpha_2 \odot \operatorname{FFN}\!\Big(\,(1 + \gamma_2) \odot \operatorname{LN}(h') + \beta_2\,\Big)
+      \end{aligned}$$
+
+      <!-- SVG DIAGRAM 2: DiT + AdaLN-Zero & Gradient Explosion Hotspot -->
+      <div class="diagram-box">
+        <svg viewBox="0 0 920 380" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="DiT + AdaLN-Zero 条件扩散块架构与 Block 2 梯度爆炸热点标注图">
+          <defs>
+            <marker id="arr-v" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)"/>
+            </marker>
+            <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#E11D48"/>
+            </marker>
+            <marker id="arr-ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+            </marker>
+          </defs>
+
+          <!-- Left Condition Input Column -->
+          <rect x="14" y="20" width="234" height="340" rx="12" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.2"/>
+          <text x="131" y="45" text-anchor="middle" font-size="13" font-weight="700" fill="var(--text)">条件注入分支（Conditioning）</text>
+
+          <rect x="30" y="64" width="96" height="44" rx="8" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.4"/>
+          <text x="78" y="83" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent)">时间步 t</text>
+          <text x="78" y="99" text-anchor="middle" font-size="10" fill="var(--text-muted)">SinEmb + MLP</text>
+
+          <rect x="136" y="64" width="96" height="44" rx="8" fill="var(--surface)" stroke="#0D9488" stroke-width="1.4"/>
+          <text x="184" y="83" text-anchor="middle" font-size="12" font-weight="700" fill="#0D9488">40维属性 c</text>
+          <text x="184" y="99" text-anchor="middle" font-size="10" fill="var(--text-muted)">CelebA Linear</text>
+
+          <!-- Add circle -->
+          <circle cx="131" cy="138" r="14" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5"/>
+          <text x="131" y="143" text-anchor="middle" font-size="15" font-weight="700" fill="var(--text)">+</text>
+          <line x1="78" y1="108" x2="119" y2="128" stroke="var(--accent)" stroke-width="1.5"/>
+          <line x1="184" y1="108" x2="143" y2="128" stroke="#0D9488" stroke-width="1.5"/>
+
+          <!-- AdaLN Modulation MLP (HOTSPOT!) -->
+          <rect x="32" y="174" width="198" height="68" rx="10" fill="var(--warn-bg)" stroke="#E11D48" stroke-width="2"/>
+          <text x="131" y="196" text-anchor="middle" font-size="12.5" font-weight="700" fill="#E11D48">AdaLN Modulation MLP</text>
+          <text x="131" y="213" text-anchor="middle" font-size="11" fill="var(--text)">SiLU → Linear(d → 6d)</text>
+          <text x="131" y="231" text-anchor="middle" font-size="10.5" font-weight="700" fill="#059669">★ 必须 Zero-Init (W=0, b=0)</text>
+          <line x1="131" y1="152" x2="131" y2="170" stroke="var(--accent)" stroke-width="1.7" marker-end="url(#arr-v)"/>
+
+          <!-- Warning annotation box -->
+          <rect x="28" y="264" width="206" height="82" rx="8" fill="var(--surface)" stroke="#E11D48" stroke-width="1.2" stroke-dasharray="4 3"/>
+          <text x="131" y="283" text-anchor="middle" font-size="11.5" font-weight="700" fill="#E11D48">🔥 事故热点：Block 2 梯度爆炸</text>
+          <text x="131" y="301" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">未零初始化时 γ, α 随残差深度</text>
+          <text x="131" y="317" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">指数级放大激活方差；硬套 tanh</text>
+          <text x="131" y="333" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">又会截断高频调制 → 马赛克人脸</text>
+
+          <!-- Main DiT Block Trunk -->
+          <rect x="272" y="20" width="634" height="340" rx="12" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.2"/>
+          <text x="589" y="45" text-anchor="middle" font-size="13.5" font-weight="700" fill="var(--text)">DiT Block 主干（含 AdaLN-Zero 与 QK-Norm 稳态保护）</text>
+
+          <!-- Input token h -->
+          <rect x="292" y="138" width="64" height="46" rx="8" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.5"/>
+          <text x="324" y="159" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent)">Tokens h</text>
+          <text x="324" y="174" text-anchor="middle" font-size="10" fill="var(--text-muted)">(B, N, d)</text>
+
+          <!-- Sub-block 1: Attention -->
+          <rect x="380" y="128" width="76" height="66" rx="8" fill="var(--surface)" stroke="#E11D48" stroke-width="1.5"/>
+          <text x="418" y="150" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--text)">AdaLN</text>
+          <text x="418" y="167" text-anchor="middle" font-size="10" fill="#E11D48">(1+γ₁)LN+β₁</text>
+          <text x="418" y="183" text-anchor="middle" font-size="9.5" fill="var(--text-muted)">FP32 计算</text>
+
+          <rect x="476" y="128" width="96" height="66" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.6"/>
+          <text x="524" y="151" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent)">Self-Attn</text>
+          <text x="524" y="168" text-anchor="middle" font-size="10.5" font-weight="700" fill="#059669">+ QK-Norm</text>
+          <text x="524" y="184" text-anchor="middle" font-size="9.5" fill="var(--text-muted)">防 Logit 溢出</text>
+
+          <!-- Gate alpha 1 -->
+          <circle cx="602" cy="161" r="16" fill="var(--surface)" stroke="#059669" stroke-width="1.6"/>
+          <text x="602" y="165" text-anchor="middle" font-size="11.5" font-weight="700" fill="#059669">×α₁</text>
+
+          <!-- Residual Add 1 -->
+          <circle cx="644" cy="161" r="14" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.6"/>
+          <text x="644" y="166" text-anchor="middle" font-size="15" font-weight="700" fill="var(--accent)">+</text>
+
+          <!-- Residual bypass 1 -->
+          <path d="M 366 161 L 366 86 L 644 86 L 644 143" fill="none" stroke="var(--accent)" stroke-width="1.6" marker-end="url(#arr-v)"/>
+          <text x="505" y="79" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--accent)">恒等残差捷径（初始 α₁=0 ⇒ 完美恒等映射）</text>
+
+          <!-- Sub-block 2: FFN -->
+          <rect x="678" y="128" width="66" height="66" rx="8" fill="var(--surface)" stroke="#E11D48" stroke-width="1.5"/>
+          <text x="711" y="150" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text)">AdaLN</text>
+          <text x="711" y="167" text-anchor="middle" font-size="9.5" fill="#E11D48">(1+γ₂)LN</text>
+          <text x="711" y="182" text-anchor="middle" font-size="9.5" fill="#E11D48">+ β₂</text>
+
+          <rect x="760" y="128" width="60" height="66" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.6"/>
+          <text x="790" y="157" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent)">FFN</text>
+          <text x="790" y="174" text-anchor="middle" font-size="9.5" fill="var(--text-muted)">GELU/SwiGLU</text>
+
+          <circle cx="848" cy="161" r="15" fill="var(--surface)" stroke="#059669" stroke-width="1.6"/>
+          <text x="848" y="165" text-anchor="middle" font-size="11" font-weight="700" fill="#059669">×α₂</text>
+
+          <circle cx="886" cy="161" r="13" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.6"/>
+          <text x="886" y="166" text-anchor="middle" font-size="14" font-weight="700" fill="var(--accent)">+</text>
+
+          <!-- Residual bypass 2 -->
+          <path d="M 664 161 L 664 86 L 886 86 L 886 144" fill="none" stroke="var(--accent)" stroke-width="1.6" marker-end="url(#arr-v)"/>
+
+          <!-- Horizontal arrows in main trunk -->
+          <line x1="356" y1="161" x2="376" y2="161" stroke="var(--accent)" stroke-width="1.6" marker-end="url(#arr-v)"/>
+          <line x1="456" y1="161" x2="472" y2="161" stroke="var(--accent)" stroke-width="1.6" marker-end="url(#arr-v)"/>
+          <line x1="572" y1="161" x2="583" y2="161" stroke="var(--accent)" stroke-width="1.6" marker-end="url(#arr-v)"/>
+          <line x1="618" y1="161" x2="627" y2="161" stroke="var(--accent)" stroke-width="1.6" marker-end="url(#arr-v)"/>
+          <line x1="658" y1="161" x2="674" y2="161" stroke="var(--accent)" stroke-width="1.6" marker-end="url(#arr-v)"/>
+          <line x1="744" y1="161" x2="756" y2="161" stroke="var(--accent)" stroke-width="1.6" marker-end="url(#arr-v)"/>
+          <line x1="820" y1="161" x2="830" y2="161" stroke="var(--accent)" stroke-width="1.6" marker-end="url(#arr-v)"/>
+          <line x1="863" y1="161" x2="870" y2="161" stroke="var(--accent)" stroke-width="1.6" marker-end="url(#arr-v)"/>
+
+          <!-- Routing 6 params from AdaLN MLP into blocks -->
+          <path d="M 230 208 L 256 208 L 256 238 L 418 238 L 418 198" fill="none" stroke="#E11D48" stroke-width="1.6" marker-end="url(#arr-red)"/>
+          <path d="M 418 238 L 602 238 L 602 181" fill="none" stroke="#059669" stroke-width="1.5" stroke-dasharray="4 2" marker-end="url(#arr-ok)"/>
+          <path d="M 602 238 L 711 238 L 711 198" fill="none" stroke="#E11D48" stroke-width="1.6" marker-end="url(#arr-red)"/>
+          <path d="M 711 238 L 848 238 L 848 180" fill="none" stroke="#059669" stroke-width="1.5" stroke-dasharray="4 2" marker-end="url(#arr-ok)"/>
+          <text x="515" y="255" text-anchor="middle" font-size="11" font-weight="600" fill="var(--text-secondary)">6 组条件调制参数：(γ₁, β₁, α₁, γ₂, β₂, α₂)</text>
+
+          <!-- Bottom defense stack banner -->
+          <rect x="292" y="276" width="596" height="68" rx="10" fill="var(--ok-bg)" stroke="#059669" stroke-width="1.3"/>
+          <text x="590" y="298" text-anchor="middle" font-size="12.5" font-weight="700" fill="#059669">🛡️ 业界五件套治本组合拳（告别梯度爆炸与马赛克退化）</text>
+          <text x="590" y="318" text-anchor="middle" font-size="11.5" fill="var(--text)">① AdaLN-Zero 零初始化　② QK-Norm 防注意力爆炸　③ Grad Clip (max_norm=1.0)</text>
+          <text x="590" y="335" text-anchor="middle" font-size="11.5" fill="var(--text)">④ BF16 + Norm/AdaLN 保 FP32 精度　⑤ EMA (decay=0.9999) 平滑推理权重</text>
+        </svg>
+        <div class="diagram-caption">图 2：DiT + AdaLN-Zero 条件扩散块结构、Block 2 梯度爆炸热点与五件套稳态防线</div>
+      </div>
+
+      <!-- INTERACTIVE LAB 1: Diffusion Schedule & Min-SNR Interactive Instrument -->
+      <div class="widget-card" id="diffLabCard">
+        <div class="widget-header">
+          <div class="widget-title">🎛️ 交互实验 2：Diffusion 噪声调度（Linear vs Cosine）与 Min-SNR 权重交互仪</div>
+          <span class="widget-badge">实时 SNR 曲线 + 64×64 加噪视觉仿真</span>
+        </div>
+        <p style="font-size:14px; color:var(--text-secondary); margin-bottom:10px;">
+          拖动时间步 $t \in [0, 1000]$ 与 Min-SNR 截断值 $\gamma$，同步观察 $\bar\alpha_t$、$\log_{10}\text{SNR}(t)$、$\epsilon$-预测权重 $w_\epsilon(t) = \min\!\big(1, \frac{\gamma}{\text{SNR}(t)}\big)$ 以及右侧 <strong>$64\times 64$ 像素人脸图案</strong>在公式 $x_t = \sqrt{\bar\alpha_t}x_0 + \sqrt{1-\bar\alpha_t}\epsilon$ 下的真实加噪状态！
+        </p>
+        <div class="btn-group" id="diffSchedBtns">
+          <button class="w-btn active" data-sched="linear">Linear 调度 (1e-4 → 0.02)</button>
+          <button class="w-btn" data-sched="cosine">Cosine 调度 (Nichol &amp; Dhariwal)</button>
+          <button class="w-btn" data-sched="both">双调度曲线叠加对比</button>
+          <button class="w-btn" id="diffReseedBtn">🎲 重采样噪声 ε</button>
+        </div>
+        <div class="controls-grid">
+          <div class="control-item">
+            <div class="control-label"><span>扩散时间步 $t$（共 $T=1000$ 步）</span><span class="control-val" id="diffTVal">250</span></div>
+            <input type="range" id="diffTSlider" min="0" max="1000" step="5" value="250" />
+          </div>
+          <div class="control-item">
+            <div class="control-label"><span>Min-SNR 截断阈值 $\gamma$</span><span class="control-val" id="diffGammaVal">5.0</span></div>
+            <input type="range" id="diffGammaSlider" min="1" max="20" step="0.5" value="5" />
+          </div>
+        </div>
+        <div class="lab-split">
+          <div>
+            <canvas id="diffChartCanvas" class="lab-canvas" height="290"></canvas>
+          </div>
+          <div class="lab-side-panel">
+            <canvas id="diffImgCanvas" class="lab-canvas" height="245"></canvas>
+            <div style="text-align:center; font-size:12px; color:var(--text-muted);" id="diffImgCaption">64×64 仿真人脸 $x_t$ 实时加噪预览</div>
+          </div>
+        </div>
+        <div class="metrics-row">
+          <div class="metric-box">
+            <div class="metric-label">信号保留系数 $\bar\alpha_t$</div>
+            <div class="metric-num" id="diffAlphaBar">--</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">$\log_{10}\text{SNR}(t)$</div>
+            <div class="metric-num" id="diffLogSNR">--</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Min-SNR 权重 $w_\epsilon(t)$</div>
+            <div class="metric-num" id="diffMinSnrW">--</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">当前去噪语义阶段</div>
+            <div class="metric-num" id="diffStage" style="font-size:14px;">--</div>
+          </div>
+        </div>
+        <div class="lab-note">
+          动手验证课堂事故：① 把 $t$ 拉到 <code>50~150</code>（纹理细节阶段），观察紫红色 <strong>Min-SNR 权重曲线 $w_\epsilon(t)$ 断崖式暴跌至 0.01~0.08</strong>——这就是不恰当开启 Min-SNR 后“低时间步纹理梯度被掐死、表观 Loss 虚假跌至 0.0x”的直观真相！② 把 $t$ 拉到 <code>960~1000</code> 并在 Linear 与 Cosine 间切换，观察低分辨率人脸轮廓何时彻底被噪声吞没。
+        </div>
+      </div>
+
+      <h3 id="sec-incidents">4.3 三大真实训练事故复盘与根因修复手册</h3>
+
+      <p>
+        以下完整复盘课堂上 64×64 CelebA 条件 DiT 扩散模型从零训练遭遇的三起典型真实故障——这也是所有视觉生成算法工程师在生产环境中最常踩中的核心暗礁。
+      </p>
+
+      <!-- Incident 1 -->
+      <div class="callout callout-warn">
+        <div class="incident-head">
+          <span class="incident-tag">事故 1</span>
+          <strong style="font-size:15.5px; color:var(--warn-fg);">开启 Min-SNR 后 Loss 骤降到 0.0x，训满 100 Epoch 却只输出纯彩噪！</strong>
+        </div>
+        <p><strong>现象复现：</strong>第一版实验开启了论文常见的 <code>Min-SNR-γ</code> 损失加权。训练仅 1~2 个 Epoch，日志中的总 Loss 就漂亮地跌至 <code>0.0x</code>，但无论续训到 100 个 Epoch，采样结果全是毫无结构的彩色噪点。</p>
+        <p><strong>数学根因剖析：</strong>Hang 等人（2023）提出 Min-SNR-$\gamma$ 的初衷是将多时间步去噪视为多任务学习，限制高信噪比任务的权重避免帕累托冲突。按 $\epsilon$-prediction 换算后的损失权重为：</p>
+        $$w_\epsilon(t) = \frac{\min\big(\text{SNR}(t),\, \gamma\big)}{\text{SNR}(t)} = \min\!\left(1,\; \frac{\gamma}{\text{SNR}(t)}\right)$$
+        <p>观察该公式在低时间步 $t \in [1, 200]$ 的剧烈收缩效应（可在上方交互仪中亲眼验证）：此时 $\text{SNR}(t)$ 高达 $10^2 \sim 10^4$，若取 $\gamma = 5$，则 $w_\epsilon(t) = 0.0005 \sim 0.05$！这在中小规模模型与小数据集上造成三重致命副作用：</p>
+        <ol>
+          <li><strong>Loss 指标产生严重“数字幻觉”</strong>：未对权重做期望归一化时，大批时间步的 MSE 直接被乘以 $0.01$，拉低整体表观 Loss 到 <code>0.0x</code>，掩盖了模型根本没学会去噪的事实。</li>
+          <li><strong>低时间步精细纹理彻底“断粮”</strong>：高噪段（大 $t$）本身只包含粗糙的全局平均色块，模型很快靠输出均值噪声压低大 $t$ 误差；而小 $t$（决定五官边界与清晰纹理）的有效梯度被缩小上百倍，模型在有限算力下完全学不到细节，反向采样的最后 200 步彻底失灵，留下满屏彩噪。</li>
+          <li><strong>工程常见写反陷阱</strong>：若代码中误将 $x_0$-prediction 的权重 $\min(\text{SNR}, \gamma)$ 与 $\epsilon$-prediction 的权重 $\frac{\min(\text{SNR}, \gamma)}{\text{SNR}}$ 或 $v$-prediction 的 $\frac{\min(\text{SNR}, \gamma)}{\text{SNR}+1}$ 混用，更会瞬间打崩整个时间步梯度配比。</li>
+        </ol>
+      </div>
+
+      <div class="callout callout-correction">
+        <div class="callout-title">✅ 排障结论与正确用法纠偏</div>
+        <p>
+          对于 64×64 CelebA 这类小数据集与中小模型，<strong>直接关闭 Min-SNR、使用朴素均匀权重 $\mathcal{L}_{\text{simple}} = \mathbb{E}_{t, \epsilon}[\|\epsilon - \hat\epsilon_\theta\|^2]$ 反而收敛最快、纹理最清晰</strong>（关闭后立刻出图）。只有在百万级以上大规模图文预训练（如 ImageNet-256 / LAION）且配合 <strong>$v$-prediction</strong>（其 Min-SNR 权重为 $\frac{\min(\text{SNR}, \gamma)}{\text{SNR}+1}$，对权重按均值归一化）或改用 <strong>Flow Matching + Logit-Normal 时间步采样</strong>时，信噪比加权才能稳定发挥加速优势。
+        </p>
+      </div>
+
+      <!-- Incident 2 -->
+      <div class="callout callout-warn">
+        <div class="incident-head">
+          <span class="incident-tag">事故 2</span>
+          <strong style="font-size:15.5px; color:var(--warn-fg);">训练约 20 Epoch 后 Block 2 的 AdaLN 层率先梯度爆炸；硬加 <code>tanh</code> 变成“马赛克人脸”</strong>
+        </div>
+        <p><strong>现象复现：</strong>关闭 Min-SNR 后模型开始学出人脸，但训练至第 20 个 Epoch 左右梯度范数突然垂直暴涨至 NaN。通过逐层日志监控每层梯度范数，精准定位每次都是 <strong>Block 2 的 <code>adaLN</code> 调制层</strong>率先引爆。</p>
+        <p><strong>为什么“降 1/3 学习率 + 输出加 <code>tanh</code>”是治标不治本的陷阱？</strong></p>
+        <ul>
+          <li><strong>爆炸根源</strong>：若 AdaLN 线性层沿用默认随机初始化，缩放因子 $(1 + \gamma)$ 与门控 $\alpha$ 在前向与反向传播中沿残差层连乘，早期特征方差迅速放大；进入浅中层（如 Block 2）时条件嵌入的大梯度与多头注意力未归一化 Logit 叠加共振，瞬间引爆数值溢出。</li>
+          <li><strong><code>tanh</code> 截断为何导致“马赛克人脸”</strong>：虽然给 AdaLN 输出套上 <code>tanh</code> 把 $(\gamma, \beta)$ 强行锁在 $(-1, 1)$ 内确实能撑过 100+ Epoch 不炸，但 <code>tanh</code> 在饱和区导数趋近于 $0$，<strong>掐死了不同时间步 $t$ 与 40 维属性 $c$ 所需的大动态范围调制能力</strong>，导致 Transformer 无法在低 $t$ 精细区分高频局部 Patch，最终生成一片片块状模糊的“马赛克人脸”。</li>
+        </ul>
+      </div>
+
+      <p><strong>业界治本五件套（DiT / SD3 / Flux 生产级实现模板）：</strong>核心是<strong>零初始化（AdaLN-Zero）+ QK-Norm + 全局梯度裁剪 + 混合精度关键层保精 + EMA</strong>，既彻底根除爆炸，又完整保留全动态高频调制表达力：</p>
+
+      <pre><code>import torch
+import torch.nn as nn
+
+class DiTBlockStable(nn.Module):
+    """工业级稳定 DiT Block：AdaLN-Zero + QK-Norm + FP32 Modulation"""
+    def __init__(self, hidden_size: int, num_heads: int, mlp_ratio: float = 4.0):
+        super().__init__()
+        self.num_heads = num_heads
+        self.head_dim = hidden_size // num_heads
+        self.norm1 = nn.LayerNorm(hidden_size, elementwise_affine=False, eps=1e-6)
+        self.norm2 = nn.LayerNorm(hidden_size, elementwise_affine=False, eps=1e-6)
+
+        # QK-Norm：防止深层 Attention 点积 Logit 随训练步数爆炸（ViT-22B / SD3 / Flux 标配）
+        self.qkv = nn.Linear(hidden_size, hidden_size * 3, bias=True)
+        self.q_norm = nn.LayerNorm(self.head_dim, eps=1e-6)
+        self.k_norm = nn.LayerNorm(self.head_dim, eps=1e-6)
+        self.proj = nn.Linear(hidden_size, hidden_size, bias=True)
+
+        mlp_dim = int(hidden_size * mlp_ratio)
+        self.mlp = nn.Sequential(
+            nn.Linear(hidden_size, mlp_dim), nn.GELU(approximate="tanh"), nn.Linear(mlp_dim, hidden_size)
+        )
+        # AdaLN-Zero 调制头：输出 (shift_msa, scale_msa, gate_msa, shift_mlp, scale_mlp, gate_mlp)
+        self.adaLN_modulation = nn.Sequential(
+            nn.SiLU(),
+            nn.Linear(hidden_size, 6 * hidden_size, bias=True)
+        )
+        # ★ 关键治本一步：零初始化最后一层线性投影，确保第 0 步整个 Block 退化为完美恒等映射！
+        nn.init.constant_(self.adaLN_modulation[-1].weight, 0)
+        nn.init.constant_(self.adaLN_modulation[-1].bias, 0)
+
+    def forward(self, x: torch.Tensor, c: torch.Tensor) -> torch.Tensor:
+        # 强制在 FP32 中计算调制与归一化，避免 BF16/FP16 舍入累积误差
+        with torch.amp.autocast(device_type=x.device.type, enabled=False):
+            shift_msa, scale_msa, gate_msa, shift_mlp, scale_mlp, gate_mlp = (
+                self.adaLN_modulation(c.float()).chunk(6, dim=-1)
+            )
+            h = self.norm1(x.float()) * (1.0 + scale_msa.unsqueeze(1)) + shift_msa.unsqueeze(1)
+
+        B, N, C = h.shape
+        q, k, v = self.qkv(h.to(x.dtype)).reshape(B, N, 3, self.num_heads, self.head_dim).unbind(2)
+        q, k = self.q_norm(q).transpose(1, 2), self.k_norm(k).transpose(1, 2)
+        v = v.transpose(1, 2)
+        attn = torch.nn.functional.scaled_dot_product_attention(q, k, v)
+        attn = self.proj(attn.transpose(1, 2).reshape(B, N, C))
+
+        x = x + gate_msa.unsqueeze(1).to(x.dtype) * attn
+        h2 = self.norm2(x.float()) * (1.0 + scale_mlp.unsqueeze(1)) + shift_mlp.unsqueeze(1)
+        x = x + gate_mlp.unsqueeze(1).to(x.dtype) * self.mlp(h2.to(x.dtype))
+        return x
+
+# 训练循环配套三件套：
+# 1) torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+# 2) 使用 torch.bfloat16（动态范围与 FP32 一致，远比 FP16 抗爆炸）
+# 3) 维护 EMA 权重：ema_param.mul_(0.9999).add_(param, alpha=1 - 0.9999)</code></pre>
+
+      <!-- Incident 3 -->
+      <div class="callout callout-warn">
+        <div class="incident-head">
+          <span class="incident-tag">事故 3</span>
+          <strong style="font-size:15.5px; color:var(--warn-fg);">Noise Schedule（Cosine vs Linear）选择失当与模型参数量错配（30M / 100M / 600M）</strong>
+        </div>
+        <p><strong>现象复现：</strong>将噪声调度切换为<strong>线性加噪（Linear Schedule）</strong>后，模型终于摆脱马赛克、稳定生成逼真人脸；进一步对比 <code>30M</code>、<code>100M</code>、<code>600M</code> 三档参数规模，实测并非“越大越好”，而是 <strong>100M 效果最佳</strong>！</p>
+      </div>
+
+      <p><strong>原因 A：分辨率决定最优 Noise Schedule（Chen, 2023 信噪比尺度律）</strong></p>
+      <ul>
+        <li>图像分辨率越高，相邻像素冗余越强，同样强度的独立白噪声更难掩盖低频轮廓；因此高分辨率（$256\times 256$ / $512\times 512$）下经典 Linear 调度在中段已把信号毁灭殆尽，促使 Nichol &amp; Dhariwal（2021）提出 Cosine 调度。</li>
+        <li>但在<strong>低分辨率 $64\times 64$ 像素空间</strong>下，信息本就高度致密。标准 Cosine 调度在 $t \to T$ 末端 $\bar\alpha_t$ 陡峭跌零（若未做好 $\beta_t \le 0.999$ 截断与端点保护，极易在 $\epsilon$-pred 引发极大梯度尖峰），且过多算力滞留在高信噪比区；反而是温和均匀的 <strong>Linear 调度（$\beta_t \in [10^{-4}, 0.02]$）</strong> 与 $64\times 64$ 的固有信噪比完美契合，训练极其平滑！（现代 SD3 / Flux 更进一步，在 Flow Matching 中直接按图像 Token 数动态平移时间步偏移量 $\text{shift}$）。</li>
+      </ul>
+
+      <p><strong>原因 B：建立视觉模型参数量直觉标尺（为什么 64×64 人脸不需要 600M 巨兽？）</strong></p>
+      <p>
+        课堂上老师特意用经典视觉里程碑帮大家建立<strong>模型容量与数据集规模匹配</strong>的工程标尺：
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>参考模型 / 课堂实测配置</th>
+              <th>参数量（Params）</th>
+              <th>FP32 / FP16 权重体积</th>
+              <th>适配数据规模与课堂实测结论</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>ResNet-50</strong>（经典基准标尺）</td>
+              <td>$\approx 25.6\text{M}$</td>
+              <td>~102 MB / ~51 MB</td>
+              <td>足以在 128 万张、1000 类的 ImageNet 上取得强大视觉表征——远比新手想象的紧凑！</td>
+            </tr>
+            <tr>
+              <td><strong>ResNet-152</strong>（深层基准）</td>
+              <td>$\approx 60.2\text{M}$</td>
+              <td>~241 MB / ~120 MB</td>
+              <td>ImageNet 时代的重型骨干网络。</td>
+            </tr>
+            <tr>
+              <td><strong>课堂 DiT 小号（30M）</strong></td>
+              <td>$30\text{M}$</td>
+              <td>~120 MB / ~60 MB</td>
+              <td>在 64×64 CelebA 上收敛快，能出基本人脸轮廓，但五官微细节与多属性组合略显欠拟合。</td>
+            </tr>
+            <tr>
+              <td><strong>课堂 DiT 中号（100M）★ 最优</strong></td>
+              <td>$100\text{M}$</td>
+              <td>~400 MB / ~200 MB</td>
+              <td><strong>容量与 20 万张 64×64 人脸数据量高度匹配</strong>：收敛稳、泛化佳、面部细节与属性控制最自然。</td>
+            </tr>
+            <tr>
+              <td><strong>课堂 DiT 巨号（600M）</strong></td>
+              <td>$600\text{M}$</td>
+              <td>~2.4 GB / ~1.2 GB</td>
+              <td>接近 DiT-XL/2（675M，面向 ImageNet-512）体量；在 64×64 小图上严重过参数化，同算力下迭代步数少、更易过拟合与振荡。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ================= SECTION 5 ================= -->
+      <h2 id="sec-unification"><span class="sec-num">05</span> 生成式模型大统一全景：从 GMM 到流匹配与自回归大模型</h2>
+
+      <p>
+        跳出具体网络代码，用更高维的概率论视角回望整堂课：无论是经典的 <strong>GMM（高斯混合模型）</strong>、VAE、扩散模型，还是当下的大语言模型（LLM），它们都在用不同分解方式逼近高维联合分布 $p_{\text{data}}(x)$：
+      </p>
+
+      <ul>
+        <li><strong>与 GMM（Gaussian Mixture Model）的血缘统一</strong>：任何光滑复杂分布都可逼近为大量高斯分量的叠加 $p(x) = \sum_{k=1}^K \pi_k \mathcal{N}(x; \mu_k, \Sigma_k)$。仔细看 VAE 的聚合后验 $q(z) = \frac{1}{N}\sum_{i=1}^N q_\phi(z \mid x_i)$ 以及扩散模型第 $t$ 步的带噪边际分布 $p_t(x_t) = \int \mathcal{N}\big(x_t;\; \sqrt{\bar\alpha_t}x_0,\; (1-\bar\alpha_t)I\big) p_{\text{data}}(x_0)\,dx_0$——它们在数学上正是<strong>无限连续的高斯混合模型（Gaussian Convolution / Parzen 核密度估计）</strong>！神经网络学的不是硬记每个高斯中心，而是这个巨型混合分布的对数梯度场（Score）或概率流速度场。</li>
+        <li><strong>与大语言模型自回归生成（Autoregressive）的分野与融合</strong>：文本 LLM 利用概率链式法则把联合分布精确拆解为离散序列的下一步预测 $P(x) = \prod_{t=1}^L P(x_t \mid x_{\lt t})$；而连续视觉信号（像素/视频）天然适合扩散/流匹配并行去噪。当前前沿（如 VAR 视觉自回归、MAR、Transfusion、原生多模态大模型）正将<strong>自回归离散推理</strong>与<strong>连续扩散/流匹配头</strong>统一在同一 Transformer 骨干中。</li>
+      </ul>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>生成范式</th>
+              <th>核心数学机制</th>
+              <th>似然可算性</th>
+              <th>采样速度</th>
+              <th>训练稳定性</th>
+              <th>模式覆盖度</th>
+              <th>业界现状与代表作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Vanilla GAN</strong></td>
+              <td>极小极大博弈（隐式最小化 JS 散度）</td>
+              <td>不可算</td>
+              <td>极快（1 步）</td>
+              <td>极差（易崩）</td>
+              <td>差（易坍缩）</td>
+              <td>历史基石（DCGAN、StyleGAN 系列）</td>
+            </tr>
+            <tr>
+              <td><strong>WGAN-GP / SN-GAN</strong></td>
+              <td>KR 对偶最优传输（最小化 $W_1$ 距离）</td>
+              <td>不可算</td>
+              <td>极快（1 步）</td>
+              <td>中等偏上</td>
+              <td>中等</td>
+              <td>常作 <strong>PatchGAN 辅助判别器</strong>用于 VAE 与一步扩散蒸馏</td>
+            </tr>
+            <tr>
+              <td><strong>VAE / $\beta$-VAE</strong></td>
+              <td>变分推断最大化 ELBO（重建 + KL）</td>
+              <td>可算下界</td>
+              <td>极快（1 步）</td>
+              <td>极稳</td>
+              <td>极佳</td>
+              <td>现代视觉大模型标配<strong>潜空间压缩器</strong>（SD / Flux / 视频 3D-VAE）</td>
+            </tr>
+            <tr>
+              <td><strong>DDPM / Score SDE</strong></td>
+              <td>多尺度高斯退化 + 去噪得分匹配</td>
+              <td>可算下界 / ODE 精确似然</td>
+              <td>慢（20~1000 步）</td>
+              <td>极稳</td>
+              <td>极佳</td>
+              <td>文生图/视频爆发引擎（DDPM、SD 1.5/XL、DiT）</td>
+            </tr>
+            <tr>
+              <td><strong>Flow Matching</strong></td>
+              <td>条件直线概率流 ODE 速度场回归</td>
+              <td>ODE 瞬时变量替换精确可算</td>
+              <td>较快（8~28 步，蒸馏可 1~4 步）</td>
+              <td>极稳</td>
+              <td>极佳</td>
+              <td><strong>当前视觉生成绝对主流</strong>（SD3、Flux、Wan、HunyuanVideo）</td>
+            </tr>
+            <tr>
+              <td><strong>Autoregressive</strong></td>
+              <td>链式法则 $P(x_t \mid x_{\lt t})$ 交叉熵</td>
+              <td>精确可算</td>
+              <td>随 Token 数线性增长</td>
+              <td>极稳</td>
+              <td>极佳</td>
+              <td>文本 LLM 绝对统治者；视觉领域正向原生多模态/VAR 扩展</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout callout-intuition">
+        <div class="callout-title">🧭 课程终极工程洞见：数据分布结构与采集成本决定建模上限</div>
+        <p>
+          课堂结尾老师点破了一个极易被算法初学者忽略的行业真相：<strong>模型架构只是工具，问题定义与高质量数据的获取成本才真正决定项目的生死天花板。</strong>
+          在监督学习中，如果你要预测的标签 $y$ 根本难以采集或标注噪声极大，换再炫的网络也是徒劳；在生成式建模中，高维分布 $p_{\text{data}}(x)$ 的干净度、覆盖广度与属性对齐质量（Caption / Label 精度）同样直接决定了生成上限。学会用数学工具诊断训练故障（如 SNR、梯度范数、KL 坍缩）固然重要，更要始终盯着<strong>“数据本身长什么样、能否稳定低成本获取高质量数据”</strong>这一第一性问题。
+        </p>
+      </div>
+
+      <!-- ================= SECTION 6: SELF-CHECK QUIZ ================= -->
+      <h2 id="sec-quiz"><span class="sec-num">06</span> 深度自测思考题</h2>
+
+      <div class="quiz-item">
+        <div class="quiz-q">1. 为什么在高维图像空间中，随机初始化的生成器分布 $p_g$ 与真实分布 $p_r$ 会让 KL 散度无穷大、JS 散度梯度归零？WGAN 和 Diffusion 分别用什么截然不同的数学手段绕开了这个死局？</div>
+        <details>
+          <summary>查看参考解析</summary>
+          <div class="quiz-a">
+            <p><strong>几何原因：</strong>真实自然图像流形 $\mathcal{M}_r$ 与随机生成器映射曲面 $\mathcal{M}_g$ 的内在维数（数十至数百维）远低于环境像素维数（如 $64\times 64\times 3 = 12{,}288$ 维），两张低维流形在高维空间中几乎必然支撑集不交（交集测度为零）。凡是依赖逐点概率密度比值 $p_r(x)/p_g(x)$ 的散度，在不重叠处必然出现 $D_{\text{KL}} = +\infty$ 且 $D_{\text{JS}} \equiv \log 2$（常数，梯度恒零）。</p>
+            <p><strong>两条破局路径：</strong>① <strong>WGAN</strong> 保留低维支撑集不变，但把度量换成了基于几何搬运功的最优传输距离 $W_1(p_r, p_g)$，即使零重叠也处处给出光滑非零梯度；② <strong>Diffusion</strong> 保留近似 KL/Fisher 散度框架，但通过前向多尺度高斯卷积 $q(x_t \mid x_0)$ 主动将低维流形膨胀至覆盖整个 $\mathbb{R}^D$，消除了支撑集零重叠的前提。</p>
+          </div>
+        </details>
+      </div>
+
+      <div class="quiz-item">
+        <div class="quiz-q">2. 写出 $\beta$-VAE 中发生“后验坍缩（Posterior Collapse）”时的数学状态。为什么 Stable Diffusion 等现代 Latent Diffusion 模型训练 VAE 时要把 KL 权重设得极小（如 $10^{-6}$），却不怕隐空间变成无法采样的 AE 空洞？</div>
+        <details>
+          <summary>查看参考解析</summary>
+          <div class="quiz-a">
+            <p><strong>后验坍缩状态：</strong>对任意输入图像 $x$，编码器均输出 $q_\phi(z \mid x) \approx p(z) = \mathcal{N}(0, I)$（即 $\mu_\phi(x) \to 0,\; \sigma_\phi(x) \to 1$），导致 $D_{\text{KL}} \to 0$ 且潜变量与输入之间的互信息 $I(X; Z) \to 0$；解码器被迫忽略 $z$，只输出数据集的平均模糊图像。</p>
+            <p><strong>LDM 设 $\beta = 10^{-6}$ 的架构智慧：</strong>纯 VAE 推理时需要直接从固定标准正态 $\mathcal{N}(0, I)$ 采样，因此必须强约束 $q(z) \approx \mathcal{N}(0, I)$；但 Latent Diffusion 推理时<strong>并不直接从 $\mathcal{N}(0, I)$ 喂给 VAE 解码器</strong>，而是由强大的潜空间扩散模型（UNet / DiT）专门去学习编码后真实的非高斯潜分布 $p_{\text{latent}}(z)$！VAE 只需极弱的 KL 正则防止潜变量方差发散，即可把全部容量投入 LPIPS + PatchGAN 的极致高清重建。</p>
+          </div>
+        </details>
+      </div>
+
+      <div class="quiz-item">
+        <div class="quiz-q">3. 某工程师训练 64×64 人脸 $\epsilon$-prediction 扩散模型时，开启 Min-SNR-$\gamma$（$\gamma=5$）后发现训练 Loss 在 2 个 Epoch 就降到 <code>0.02</code>，但采样 100 Epoch 后仍是纯彩色噪声。请从 $\text{SNR}(t)$ 公式出发解释 Loss 为何虚假变小以及为什么无法学出图像细节。</div>
+        <details>
+          <summary>查看参考解析</summary>
+          <div class="quiz-a">
+            <p>在 $\epsilon$-prediction 下，Min-SNR-$\gamma$ 的损失权重为 $w_\epsilon(t) = \frac{\min(\text{SNR}(t), \gamma)}{\text{SNR}(t)} = \min\!\big(1, \frac{\gamma}{\text{SNR}(t)}\big)$，其中 $\text{SNR}(t) = \frac{\bar\alpha_t}{1-\bar\alpha_t}$。</p>
+            <p>当 $t$ 较小时（图像仍较清晰，负责学习精细五官纹理），$\bar\alpha_t \to 1$ 使得 $\text{SNR}(t)$ 极大（可达 $10^2 \sim 10^4$），于是 $w_\epsilon(t)$ 骤降至 $5\times 10^{-4} \sim 0.05$。第一，若直接记录未归一化的加权平均 Loss，大量低 $t$ 样本的误差被缩小了上百倍，造成 Loss 虚假跌至 <code>0.02</code>；第二，低 $t$ 阶段的有效梯度被极度压制，模型在中小型数据与算力下只拟合了高噪段的平均噪声，彻底丢失低噪段纹理去噪能力，反向去噪走到终点仍是一团彩噪。</p>
+          </div>
+        </details>
+      </div>
+
+      <div class="quiz-item">
+        <div class="quiz-q">4. 在条件 DiT 训练中，为什么给频繁梯度爆炸的 AdaLN 层强行套上 <code>tanh</code> 约束虽然能止住 NaN，却会让生成结果退化为“马赛克人脸”？业界标准的治本组合拳是什么？</div>
+        <details>
+          <summary>查看参考解析</summary>
+          <div class="quiz-a">
+            <p><strong>马赛克成因：</strong>AdaLN 通过 $(1 + \gamma)\odot\text{LN}(h) + \beta$ 动态调节每个 Patch 特征在不同时间步 $t$ 和 40 维属性下的激活幅度与偏移。强加 <code>tanh</code> 会把调制幅值硬截断在 $(-1, 1)$ 内，且一旦进入饱和区（$|u| \gt 2$）导数趋近于 $0$，切断了条件嵌入向特征层的梯度回传，导致精细高频特征在 Patch 边界处无法对齐，退化为粗糙块状马赛克。</p>
+            <p><strong>治本组合拳：</strong>① <strong>AdaLN-Zero</strong>：将调制 MLP 最后一层权重与偏置全部零初始化，使第 0 步整个残差块严格等价于恒等映射，消除深层方差连乘爆炸；② <strong>QK-Norm</strong>：在 Attention 点积前对 $Q, K$ 做归一化抑制注意力 Logit 尖峰；③ <strong>Global Gradient Clipping</strong>（<code>max_norm=1.0</code>）；④ <strong>BF16 + Norm/AdaLN 保 FP32 精度</strong>；⑤ <strong>EMA（0.9999）</strong>平滑推理权重。</p>
+          </div>
+        </details>
+      </div>
+
+      <!-- Footer Chapter Navigation -->
+      <nav class="chapter-nav" aria-label="上下讲导航">
+        <a class="nav-card prev" href="03_后训练SFT_目标检测演进与神经网络建模大统一.html">
+          <div class="nav-dir">← 上一讲</div>
+          <div class="nav-title">第 3 讲：后训练 SFT、目标检测演进与神经网络建模大统一</div>
+        </a>
+        <a class="nav-card next" href="05_视觉表征演进_CNN架构工程与ScalingLaw边界.html">
+          <div class="nav-dir">下一讲 →</div>
+          <div class="nav-title">第 5 讲：视觉表征演进、CNN 架构工程与 Scaling Law 边界</div>
+        </a>
+      </nav>
+    </main>
+  </div>
+
+<!-- Shared Bottom Script (KaTeX + Theme + Auto-TOC + ScrollSpy + Expand All) -->
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"
+        onerror="var s=document.createElement('script');s.src='https://unpkg.com/katex@0.16.11/dist/katex.min.js';document.head.appendChild(s);"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+        onerror="var s=document.createElement('script');s.src='https://unpkg.com/katex@0.16.11/dist/contrib/auto-render.min.js';document.head.appendChild(s);"></script>
+<script>
+  (function () {
+    // 1. Theme persistence
+    const saved = localStorage.getItem('llm-notes-theme');
+    if (saved === 'dark' || (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    }
+    const themeBtn = document.getElementById('themeToggle');
+    function syncThemeBtn() {
+      if (!themeBtn) return;
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      themeBtn.textContent = isDark ? '☀️ 浅色' : '🌙 深色';
+    }
+    syncThemeBtn();
+    if (themeBtn) {
+      themeBtn.addEventListener('click', () => {
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        document.documentElement.setAttribute('data-theme', isDark ? 'light' : 'dark');
+        localStorage.setItem('llm-notes-theme', isDark ? 'light' : 'dark');
+        syncThemeBtn();
+        window.dispatchEvent(new Event('themechange'));
+      });
+    }
+    // 2. Mobile sidebar toggle
+    const sidebar = document.getElementById('sidebar');
+    const tocBtn = document.getElementById('mobileTocBtn');
+    if (tocBtn && sidebar) {
+      tocBtn.addEventListener('click', () => sidebar.classList.toggle('open'));
+      sidebar.addEventListener('click', (e) => {
+        if (e.target.tagName === 'A') sidebar.classList.remove('open');
+      });
+    }
+    // 3. Expand / Collapse all derivations
+    const expandBtn = document.getElementById('expandAllBtn');
+    let allExpanded = false;
+    if (expandBtn) {
+      expandBtn.addEventListener('click', () => {
+        allExpanded = !allExpanded;
+        document.querySelectorAll('details.derivation').forEach(d => { d.open = allExpanded; });
+        expandBtn.textContent = allExpanded ? '收起推导' : '展开全部推导';
+      });
+    }
+    // 4. Auto-generate TOC & ScrollSpy
+    const tocList = document.getElementById('tocList');
+    const headings = Array.from(document.querySelectorAll('main.content h2, main.content h3'));
+    if (tocList && headings.length) {
+      headings.forEach((h, idx) => {
+        if (!h.id) h.id = 'sec-' + idx;
+        const li = document.createElement('li');
+        const a = document.createElement('a');
+        a.href = '#' + h.id;
+        a.textContent = h.textContent.replace(/^\d+\.\s*/, '');
+        a.className = 'toc-link ' + (h.tagName === 'H3' ? 'toc-h3' : 'toc-h2');
+        li.appendChild(a);
+        tocList.appendChild(li);
+      });
+      const links = Array.from(tocList.querySelectorAll('a'));
+      const onScroll = () => {
+        const scrollTop = window.scrollY;
+        const docH = document.documentElement.scrollHeight - window.innerHeight;
+        const prog = document.getElementById('progressFill');
+        if (prog && docH > 0) prog.style.width = Math.min(100, (scrollTop / docH) * 100) + '%';
+        let activeIdx = 0;
+        for (let i = 0; i < headings.length; i++) {
+          if (headings[i].getBoundingClientRect().top <= 110) activeIdx = i;
+        }
+        links.forEach((l, i) => l.classList.toggle('active', i === activeIdx));
+      };
+      window.addEventListener('scroll', onScroll, { passive: true });
+      onScroll();
+    }
+    // 5. KaTeX auto-render with safe retry
+    function tryRenderMath(tries) {
+      if (typeof renderMathInElement === 'function') {
+        renderMathInElement(document.body, {
+          delimiters: [
+            { left: '$$', right: '$$', display: true },
+            { left: '$', right: '$', display: false },
+            { left: '\\(', right: '\\)', display: false },
+            { left: '\\[', right: '\\]', display: true }
+          ],
+          throwOnError: false,
+          strict: false
+        });
+      } else if (tries > 0) {
+        setTimeout(() => tryRenderMath(tries - 1), 150);
+      }
+    }
+    window.addEventListener('DOMContentLoaded', () => tryRenderMath(25));
+  })();
+</script>
+
+<!-- Interactive Labs Script: Retina + Theme-Aware Canvas Engines -->
+<script>
+  (function () {
+    function getThemeColors() {
+      const s = getComputedStyle(document.documentElement);
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      return {
+        isDark,
+        bg: s.getPropertyValue('--surface-2').trim() || (isDark ? '#1E2530' : '#F3F1EA'),
+        surface: s.getPropertyValue('--surface').trim() || (isDark ? '#161B22' : '#FFFFFF'),
+        text: s.getPropertyValue('--text').trim() || (isDark ? '#E6EDF3' : '#1B1F27'),
+        textSec: s.getPropertyValue('--text-secondary').trim() || (isDark ? '#B1BAC4' : '#4B5565'),
+        textMuted: s.getPropertyValue('--text-muted').trim() || (isDark ? '#8B949E' : '#737D8C'),
+        border: s.getPropertyValue('--border-strong').trim() || (isDark ? '#3D4756' : '#D1CBBF'),
+        accent: s.getPropertyValue('--accent').trim() || (isDark ? '#A78BFA' : '#7C3AED'),
+        grid: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)'
+      };
+    }
+
+    function setupHiDPI(canvas, cssHeight) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      const rect = canvas.getBoundingClientRect();
+      const cssW = Math.max(200, Math.round(rect.width || canvas.parentElement.clientWidth || 600));
+      const cssH = cssHeight || Math.round(rect.height || 300);
+      canvas.width = Math.round(cssW * dpr);
+      canvas.height = Math.round(cssH * dpr);
+      canvas.style.height = cssH + 'px';
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w: cssW, h: cssH };
+    }
+
+    // Seeded PRNG (Mulberry32) + Box-Muller Gaussian
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0; a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    function randn(rng) {
+      let u = 0, v = 0;
+      while (u === 0) u = rng();
+      while (v === 0) v = rng();
+      return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+    }
+
+    /* =========================================================================
+       LAB 1: β-VAE Latent Space Trade-off & Posterior Collapse Simulator
+       ========================================================================= */
+    const vaeCanvas = document.getElementById('vaeCanvas');
+    const vaeBetaSlider = document.getElementById('vaeBetaSlider');
+    const vaeAlphaSlider = document.getElementById('vaeAlphaSlider');
+    const vaeBetaVal = document.getElementById('vaeBetaVal');
+    const vaeAlphaVal = document.getElementById('vaeAlphaVal');
+    const vaePresets = document.getElementById('vaePresets');
+    const vaeToggleInterp = document.getElementById('vaeToggleInterp');
+    const vaeMetricRecon = document.getElementById('vaeMetricRecon');
+    const vaeMetricKL = document.getElementById('vaeMetricKL');
+    const vaeMetricMI = document.getElementById('vaeMetricMI');
+    const vaeMetricState = document.getElementById('vaeMetricState');
+
+    let showInterp = true;
+    const vaeClustersBase = [
+      { name: '类 A：微笑男', bx: -2.45, by:  2.05, colorLight: '#7C3AED', colorDark: '#A78BFA' },
+      { name: '类 B：微笑女', bx:  2.35, by:  2.15, colorLight: '#0D9488', colorDark: '#2DD4BF' },
+      { name: '类 C：眼镜男', bx:  2.40, by: -2.05, colorLight: '#D97706', colorDark: '#FBBF24' },
+      { name: '类 D：眼镜女', bx: -2.35, by: -2.15, colorLight: '#E11D48', colorDark: '#FB7185' }
+    ];
+    // Pre-generate 34 fixed standard normal offsets per cluster for smooth slider scrubbing
+    const vaeRng = mulberry32(42026);
+    const vaeSamples = vaeClustersBase.map(() => {
+      const pts = [];
+      for (let i = 0; i < 34; i++) {
+        pts.push({ ex: randn(vaeRng), ey: randn(vaeRng), jx: randn(vaeRng) * 0.16, jy: randn(vaeRng) * 0.16 });
+      }
+      return pts;
+    });
+
+    function drawVaeLab() {
+      if (!vaeCanvas) return;
+      const C = getThemeColors();
+      const { ctx, w, h } = setupHiDPI(vaeCanvas, 330);
+      const beta = parseFloat(vaeBetaSlider.value);
+      const alpha = parseFloat(vaeAlphaSlider.value);
+      vaeBetaVal.textContent = beta.toFixed(2);
+      vaeAlphaVal.textContent = alpha.toFixed(2);
+
+      // Physics model of β-VAE:
+      // mean scale shrinks monotonically toward 0 as β rises; std expands from ~0.16 toward 1.0
+      const meanScale = 1.0 / (1.0 + Math.pow(beta / 1.15, 1.55));
+      const sigma = 0.14 + 0.86 * (1.0 - Math.exp(-beta * 0.88));
+      // Aggregate posterior stats
+      let sumKL = 0;
+      const activeClusters = vaeClustersBase.map((cl, idx) => {
+        const mx = cl.bx * meanScale;
+        const my = cl.by * meanScale;
+        // Exact closed-form KL for 2D isotropic Gaussian N((mx,my), sigma^2 I) || N(0, I)
+        const kl = -0.5 * ((1 + Math.log(sigma * sigma) - mx * mx - sigma * sigma) +
+                           (1 + Math.log(sigma * sigma) - my * my - sigma * sigma));
+        sumKL += kl;
+        return {
+          ...cl,
+          mx, my,
+          col: C.isDark ? cl.colorDark : cl.colorLight,
+          pts: vaeSamples[idx]
+        };
+      });
+      const avgKL = sumKL / activeClusters.length;
+      // Approximate mutual information I(X;Z) via cluster separation SNR (0 to ln(4) ≈ 1.386 nats)
+      const sepDist = Math.hypot(activeClusters[0].mx - activeClusters[1].mx, activeClusters[0].my - activeClusters[1].my);
+      const sepRatio = sepDist / (2.0 * sigma);
+      const mi = Math.log(4) * (1.0 - Math.exp(-0.55 * sepRatio * sepRatio));
+      // Reconstruction MSE rises dramatically once clusters overlap (posterior collapse)
+      const reconMse = 0.018 + 0.42 * Math.pow(1.0 - mi / Math.log(4), 1.35) + 0.045 * sigma * sigma;
+
+      // Clear background
+      ctx.fillStyle = C.bg;
+      ctx.fillRect(0, 0, w, h);
+
+      // Coordinate mapping: [-3.8, 3.8] in y, aspect-preserving in x
+      const pad = 28;
+      const rangeY = 3.6;
+      const scale = (h - pad * 2) / (rangeY * 2);
+      const cx = w * 0.5;
+      const cy = h * 0.5;
+      const toX = x => cx + x * scale;
+      const toY = y => cy - y * scale;
+
+      // Subtle coordinate grid
+      ctx.strokeStyle = C.grid;
+      ctx.lineWidth = 1;
+      for (let g = -6; g <= 6; g++) {
+        const gx = toX(g), gy = toY(g);
+        if (gx > 10 && gx < w - 10) {
+          ctx.beginPath(); ctx.moveTo(gx, 10); ctx.lineTo(gx, h - 10); ctx.stroke();
+        }
+        if (gy > 10 && gy < h - 10) {
+          ctx.beginPath(); ctx.moveTo(10, gy); ctx.lineTo(w - 10, gy); ctx.stroke();
+        }
+      }
+      // Axes
+      ctx.strokeStyle = C.border;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(12, cy); ctx.lineTo(w - 12, cy); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx, 12); ctx.lineTo(cx, h - 12); ctx.stroke();
+
+      // Standard normal prior N(0, I) 1σ and 2σ dashed reference circles
+      [1, 2].forEach(r => {
+        ctx.save();
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = C.isDark ? 'rgba(226,232,240,0.32)' : 'rgba(51,65,85,0.30)';
+        ctx.lineWidth = r === 1 ? 1.5 : 1.1;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * scale, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = C.textMuted;
+        ctx.font = '600 11px "JetBrains Mono", monospace';
+        ctx.fillText(`N(0,I) ${r}σ`, cx + r * scale * 0.72 + 4, cy - r * scale * 0.72 - 3);
+      });
+
+      // Draw each class's Gaussian density blob + samples
+      activeClusters.forEach(cl => {
+        const px = toX(cl.mx);
+        const py = toY(cl.my);
+        const rad1 = sigma * scale;
+        const rad2 = sigma * 1.9 * scale;
+
+        // Soft radial gradient fill
+        const grad = ctx.createRadialGradient(px, py, 2, px, py, Math.max(8, rad2));
+        grad.addColorStop(0, cl.col + '52');
+        grad.addColorStop(0.6, cl.col + '22');
+        grad.addColorStop(1, cl.col + '00');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(px, py, rad2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 1σ ellipse outline
+        ctx.strokeStyle = cl.col;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(px, py, rad1, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Sample points z = mu + sigma * eps
+        ctx.fillStyle = cl.col;
+        cl.pts.forEach(p => {
+          const sx = toX(cl.mx + p.ex * sigma * 0.85 + p.jx * meanScale);
+          const sy = toY(cl.my + p.ey * sigma * 0.85 + p.jy * meanScale);
+          ctx.beginPath();
+          ctx.arc(sx, sy, 2.7, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Cluster center cross
+        ctx.strokeStyle = C.surface;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.moveTo(px - 5, py); ctx.lineTo(px + 5, py); ctx.moveTo(px, py - 5); ctx.lineTo(px, py + 5); ctx.stroke();
+        ctx.strokeStyle = cl.col;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(px - 5, py); ctx.lineTo(px + 5, py); ctx.moveTo(px, py - 5); ctx.lineTo(px, py + 5); ctx.stroke();
+      });
+
+      // Interpolation line between Cluster A (idx 0) and Cluster C (idx 2)
+      const cA = activeClusters[0], cC = activeClusters[2];
+      const ix = (1 - alpha) * cA.mx + alpha * cC.mx;
+      const iy = (1 - alpha) * cA.my + alpha * cC.my;
+      // Evaluate aggregate posterior density at interpolation point (ix, iy)
+      let aggDensity = 0;
+      activeClusters.forEach(cl => {
+        const d2 = (ix - cl.mx) ** 2 + (iy - cl.my) ** 2;
+        aggDensity += (1 / (4 * 2 * Math.PI * sigma * sigma)) * Math.exp(-d2 / (2 * sigma * sigma));
+      });
+      const inHole = aggDensity < 0.014;
+
+      if (showInterp) {
+        ctx.save();
+        ctx.setLineDash([6, 4]);
+        ctx.strokeStyle = C.accent;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(toX(cA.mx), toY(cA.my));
+        ctx.lineTo(toX(cC.mx), toY(cC.my));
+        ctx.stroke();
+        ctx.restore();
+
+        const ipx = toX(ix), ipy = toY(iy);
+        ctx.fillStyle = inHole ? '#E11D48' : '#059669';
+        ctx.strokeStyle = C.surface;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(ipx, ipy, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Floating tag near interpolation dot
+        const tagText = inHole ? '落入空洞死区！解码崩坏' : (beta > 3.2 ? '坍缩重叠：模糊平均脸' : '光滑流形：自然渐变');
+        ctx.font = '700 11.5px "PingFang SC", sans-serif';
+        const tw = ctx.measureText(tagText).width + 16;
+        const tx = Math.min(w - tw - 10, Math.max(10, ipx + 12));
+        const ty = Math.max(24, ipy - 14);
+        ctx.fillStyle = C.surface;
+        ctx.strokeStyle = inHole ? '#E11D48' : (beta > 3.2 ? '#D97706' : '#059669');
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        if (typeof ctx.roundRect === 'function') {
+          ctx.roundRect(tx, ty - 16, tw, 24, 6);
+        } else {
+          ctx.rect(tx, ty - 16, tw, 24);
+        }
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = inHole ? '#E11D48' : (beta > 3.2 ? '#D97706' : '#059669');
+        ctx.fillText(tagText, tx + 8, ty);
+      }
+
+      // Legend in top-left corner
+      ctx.font = '600 11.5px "PingFang SC", sans-serif';
+      activeClusters.forEach((cl, i) => {
+        const lx = 14, ly = 20 + i * 19;
+        ctx.fillStyle = cl.col;
+        ctx.beginPath(); ctx.arc(lx + 5, ly - 4, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = C.textSec;
+        ctx.fillText(cl.name, lx + 15, ly);
+      });
+
+      // Update live metrics
+      vaeMetricRecon.textContent = reconMse.toFixed(3);
+      vaeMetricKL.textContent = avgKL.toFixed(2);
+      vaeMetricMI.textContent = mi.toFixed(2) + ' nats';
+      if (beta < 0.25 || inHole) {
+        vaeMetricState.textContent = '⚠️ 空洞退化 (AE)';
+        vaeMetricState.style.color = '#E11D48';
+      } else if (beta > 3.2 || mi < 0.35) {
+        vaeMetricState.textContent = '💀 后验坍缩';
+        vaeMetricState.style.color = '#D97706';
+      } else {
+        vaeMetricState.textContent = '✅ 光滑可采样流形';
+        vaeMetricState.style.color = '#059669';
+      }
+    }
+
+    if (vaeBetaSlider) {
+      vaeBetaSlider.addEventListener('input', () => {
+        vaePresets.querySelectorAll('button[data-beta]').forEach(b => b.classList.remove('active'));
+        drawVaeLab();
+      });
+      vaeAlphaSlider.addEventListener('input', drawVaeLab);
+      vaePresets.querySelectorAll('button[data-beta]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          vaePresets.querySelectorAll('button[data-beta]').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          vaeBetaSlider.value = btn.getAttribute('data-beta');
+          drawVaeLab();
+        });
+      });
+      vaeToggleInterp.addEventListener('click', () => {
+        showInterp = !showInterp;
+        vaeToggleInterp.textContent = showInterp ? '隐藏插值路径' : '显示插值路径';
+        drawVaeLab();
+      });
+    }
+
+    /* =========================================================================
+       LAB 2: Diffusion Noise Schedule (Linear vs Cosine) & Min-SNR Instrument
+       ========================================================================= */
+    const diffChartCanvas = document.getElementById('diffChartCanvas');
+    const diffImgCanvas = document.getElementById('diffImgCanvas');
+    const diffTSlider = document.getElementById('diffTSlider');
+    const diffGammaSlider = document.getElementById('diffGammaSlider');
+    const diffTVal = document.getElementById('diffTVal');
+    const diffGammaVal = document.getElementById('diffGammaVal');
+    const diffSchedBtns = document.getElementById('diffSchedBtns');
+    const diffReseedBtn = document.getElementById('diffReseedBtn');
+    const diffAlphaBar = document.getElementById('diffAlphaBar');
+    const diffLogSNR = document.getElementById('diffLogSNR');
+    const diffMinSnrW = document.getElementById('diffMinSnrW');
+    const diffStage = document.getElementById('diffStage');
+    const diffImgCaption = document.getElementById('diffImgCaption');
+
+    const T_STEPS = 1000;
+    let currentSched = 'linear'; // 'linear' | 'cosine' | 'both'
+
+    // Precompute exact DDPM Linear and Nichol & Dhariwal Cosine alpha_bar tables
+    const alphaBarLinear = new Float64Array(T_STEPS + 1);
+    const alphaBarCosine = new Float64Array(T_STEPS + 1);
+    (function buildSchedules() {
+      alphaBarLinear[0] = 1.0;
+      let prod = 1.0;
+      for (let t = 1; t <= T_STEPS; t++) {
+        const beta = 1e-4 + (0.02 - 1e-4) * ((t - 1) / (T_STEPS - 1));
+        prod *= (1.0 - beta);
+        alphaBarLinear[t] = Math.max(1e-7, prod);
+      }
+      const s = 0.008;
+      const f0 = Math.pow(Math.cos((s / (1 + s)) * Math.PI * 0.5), 2);
+      alphaBarCosine[0] = 1.0;
+      for (let t = 1; t <= T_STEPS; t++) {
+        const frac = t / T_STEPS;
+        const ft = Math.pow(Math.cos(((frac + s) / (1 + s)) * Math.PI * 0.5), 2);
+        alphaBarCosine[t] = Math.max(1e-6, Math.min(0.99999, ft / f0));
+      }
+    })();
+
+    // Generate clean 64x64 stylized portrait in [-1, 1] RGB for crisp diffusion visualization
+    const IMG_SZ = 64;
+    const baseFaceRGB = new Float32Array(IMG_SZ * IMG_SZ * 3);
+    (function buildSyntheticFace64() {
+      for (let y = 0; y < IMG_SZ; y++) {
+        for (let x = 0; x < IMG_SZ; x++) {
+          const nx = (x - 31.5) / 28.0; // approx [-1.1, 1.1]
+          const ny = (y - 31.5) / 28.0;
+          // Soft studio backdrop gradient (lavender-blue)
+          let r = 0.25 + 0.12 * (1 - ny * 0.5);
+          let g = 0.28 + 0.10 * (1 - ny * 0.4);
+          let b = 0.48 + 0.15 * (1 - ny * 0.5);
+
+          // Shoulders / violet sweater
+          if (ny > 0.62 && Math.abs(nx) < 0.72 + (ny - 0.62) * 0.7) {
+            r = 0.44; g = 0.24; b = 0.78;
+          }
+          // Neck
+          if (ny > 0.44 && ny < 0.72 && Math.abs(nx) < 0.22) {
+            r = 0.87; g = 0.69; b = 0.56;
+          }
+          // Hair silhouette (behind & top)
+          const hairDist = (nx * nx) / (0.64 * 0.64) + ((ny + 0.08) * (ny + 0.08)) / (0.70 * 0.70);
+          if (hairDist < 1.0 && ny < 0.42) {
+            r = 0.16; g = 0.13; b = 0.20;
+          }
+          // Face oval with soft 3D shading
+          const faceDist = (nx * nx) / (0.48 * 0.48) + ((ny - 0.04) * (ny - 0.04)) / (0.58 * 0.58);
+          if (faceDist < 1.0) {
+            const shade = 1.0 - 0.20 * faceDist + 0.08 * (-nx - ny);
+            r = Math.min(1, 0.96 * shade);
+            g = Math.min(1, 0.77 * shade);
+            b = Math.min(1, 0.64 * shade);
+            // Rosy cheeks
+            const cL = Math.hypot(nx + 0.23, ny - 0.12);
+            const cR = Math.hypot(nx - 0.23, ny - 0.12);
+            const blush = Math.exp(-cL * cL * 28) + Math.exp(-cR * cR * 28);
+            r = Math.min(1, r + 0.12 * blush);
+            g = Math.max(0, g - 0.06 * blush);
+            b = Math.max(0, b - 0.05 * blush);
+          }
+          // Hair bangs on forehead
+          if (ny < -0.22 + 0.12 * Math.sin(nx * 5.2) && hairDist < 1.0) {
+            r = 0.18; g = 0.14; b = 0.24;
+          }
+          // Eyebrows
+          if (Math.abs(ny + 0.13 + 0.03 * Math.cos((Math.abs(nx) - 0.19) * 14)) < 0.028 &&
+              Math.abs(Math.abs(nx) - 0.19) < 0.11) {
+            r = 0.15; g = 0.12; b = 0.18;
+          }
+          // Eyes (sclera + iris + pupil highlight)
+          [-0.19, 0.19].forEach(ex => {
+            const ed = Math.hypot((nx - ex) / 0.095, (ny + 0.01) / 0.065);
+            if (ed < 1.0) { r = 0.98; g = 0.98; b = 1.0; }
+            const iris = Math.hypot(nx - ex, ny + 0.01);
+            if (iris < 0.052) { r = 0.14; g = 0.16; b = 0.26; }
+            if (Math.hypot(nx - ex + 0.018, ny + 0.025) < 0.018) { r = 1.0; g = 1.0; b = 1.0; }
+          });
+          // Subtle nose bridge
+          if (Math.abs(nx) < 0.032 && ny > 0.02 && ny < 0.18) {
+            r *= 0.92; g *= 0.89; b *= 0.87;
+          }
+          // Warm smiling mouth
+          const mouthY = 0.28 - 0.42 * nx * nx;
+          if (Math.abs(nx) < 0.19 && Math.abs(ny - mouthY) < 0.036) {
+            r = 0.85; g = 0.28; b = 0.36;
+          }
+          // Stylish glasses frame (representing CelebA attributes!)
+          [-0.19, 0.19].forEach(ex => {
+            const gd = Math.hypot((nx - ex) / 0.14, (ny + 0.01) / 0.10);
+            if (gd > 0.82 && gd < 1.06) { r = 0.12; g = 0.12; b = 0.16; }
+          });
+          if (Math.abs(nx) < 0.05 && Math.abs(ny + 0.01) < 0.022) { r = 0.12; g = 0.12; b = 0.16; }
+
+          const idx = (y * IMG_SZ + x) * 3;
+          // Store in [-1, 1] space like real Diffusion models!
+          baseFaceRGB[idx]     = r * 2.0 - 1.0;
+          baseFaceRGB[idx + 1] = g * 2.0 - 1.0;
+          baseFaceRGB[idx + 2] = b * 2.0 - 1.0;
+        }
+      }
+    })();
+
+    // Seeded Gaussian noise buffer eps ~ N(0, I)
+    let noiseSeed = 1024;
+    const epsBuffer = new Float32Array(IMG_SZ * IMG_SZ * 3);
+    function fillNoise(seed) {
+      const rng = mulberry32(seed);
+      for (let i = 0; i < epsBuffer.length; i++) {
+        epsBuffer[i] = randn(rng);
+      }
+    }
+    fillNoise(noiseSeed);
+
+    // Offscreen 64x64 canvas for pixel-crisp scaling
+    const offFace = document.createElement('canvas');
+    offFace.width = IMG_SZ;
+    offFace.height = IMG_SZ;
+    const offCtx = offFace.getContext('2d');
+    const offImgData = offCtx.createImageData(IMG_SZ, IMG_SZ);
+
+    function getSnr(ab) {
+      return ab / Math.max(1e-7, 1.0 - ab);
+    }
+    function getMinSnrWeight(ab, gamma) {
+      const snr = getSnr(ab);
+      return Math.min(1.0, gamma / snr);
+    }
+
+    function drawDiffLab() {
+      if (!diffChartCanvas || !diffImgCanvas) return;
+      const C = getThemeColors();
+      const tVal = parseInt(diffTSlider.value, 10);
+      const gamma = parseFloat(diffGammaSlider.value);
+      diffTVal.textContent = tVal;
+      diffGammaVal.textContent = gamma.toFixed(1);
+
+      // 1. Draw Left Multi-Curve Chart
+      const { ctx, w, h } = setupHiDPI(diffChartCanvas, 290);
+      ctx.fillStyle = C.bg;
+      ctx.fillRect(0, 0, w, h);
+
+      const padL = 44, padR = 16, padT = 36, padB = 34;
+      const pw = w - padL - padR;
+      const ph = h - padT - padB;
+      const tx = t => padL + (t / T_STEPS) * pw;
+      const ty = v => padT + (1.0 - Math.max(0, Math.min(1, v))) * ph;
+
+      // Grid lines
+      ctx.strokeStyle = C.grid;
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const yy = padT + (i / 4) * ph;
+        ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(w - padR, yy); ctx.stroke();
+        ctx.fillStyle = C.textMuted;
+        ctx.font = '600 10.5px "JetBrains Mono", monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText((1.0 - i * 0.25).toFixed(2), padL - 6, yy + 3.5);
+      }
+      for (let t = 0; t <= 1000; t += 200) {
+        const xx = tx(t);
+        ctx.beginPath(); ctx.moveTo(xx, padT); ctx.lineTo(xx, padT + ph); ctx.stroke();
+        ctx.fillStyle = C.textMuted;
+        ctx.textAlign = 'center';
+        ctx.fillText('t=' + t, xx, h - 12);
+      }
+      ctx.textAlign = 'left';
+
+      // Highlight low-t Min-SNR suppression zone (where w_eps < 0.25)
+      const activeArr = (currentSched === 'cosine') ? alphaBarCosine : alphaBarLinear;
+      let supEnd = 0;
+      for (let t = 1; t <= T_STEPS; t++) {
+        if (getMinSnrWeight(activeArr[t], gamma) < 0.25) supEnd = t;
+      }
+      if (supEnd > 0) {
+        ctx.fillStyle = C.isDark ? 'rgba(244,63,94,0.12)' : 'rgba(225,29,72,0.08)';
+        ctx.fillRect(padL, padT, tx(supEnd) - padL, ph);
+        if (tx(supEnd) - padL > 46) {
+          ctx.fillStyle = C.isDark ? '#FB7185' : '#BE123C';
+          ctx.font = '600 10px "PingFang SC", sans-serif';
+          ctx.fillText('纹理权重被压制区', padL + 5, padT + 14);
+        }
+      }
+
+      // Helper to plot curve
+      function plotCurve(fn, color, width, dash) {
+        ctx.save();
+        if (dash) ctx.setLineDash(dash);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        for (let t = 1; t <= T_STEPS; t += 4) {
+          const xx = tx(t);
+          const yy = ty(fn(t));
+          if (t === 1) ctx.moveTo(xx, yy);
+          else ctx.lineTo(xx, yy);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      const normLogSnr = ab => {
+        // Map log10(SNR) in [-4, 4] smoothly to [0, 1] for joint display
+        const ls = Math.log10(Math.max(1e-5, getSnr(ab)));
+        return (ls + 4.0) / 8.0;
+      };
+
+      const colAlpha = C.accent;
+      const colSnr   = C.isDark ? '#2DD4BF' : '#0D9488';
+      const colWeight = C.isDark ? '#FB7185' : '#E11D48';
+      const colCosGhost = C.isDark ? '#FBBF24' : '#D97706';
+
+      if (currentSched === 'both') {
+        // Compare Linear (solid) vs Cosine (dashed)
+        plotCurve(t => alphaBarLinear[t], colAlpha, 2.4);
+        plotCurve(t => alphaBarCosine[t], colCosGhost, 2.4, [6, 4]);
+        plotCurve(t => getMinSnrWeight(alphaBarLinear[t], gamma), colWeight, 2.0);
+        plotCurve(t => getMinSnrWeight(alphaBarCosine[t], gamma), colSnr, 2.0, [5, 3]);
+      } else {
+        plotCurve(t => activeArr[t], colAlpha, 2.5);
+        plotCurve(t => normLogSnr(activeArr[t]), colSnr, 2.0, [5, 3]);
+        plotCurve(t => getMinSnrWeight(activeArr[t], gamma), colWeight, 2.5);
+      }
+
+      // Vertical cursor line at current tVal
+      const cxT = tx(tVal);
+      ctx.save();
+      ctx.strokeStyle = C.text;
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.moveTo(cxT, padT); ctx.lineTo(cxT, padT + ph); ctx.stroke();
+      ctx.restore();
+
+      const abNow = activeArr[tVal];
+      const wNow = tVal === 0 ? 0.0 : getMinSnrWeight(abNow, gamma);
+      const snrNow = tVal === 0 ? 1e5 : getSnr(abNow);
+      const logSnrNow = Math.log10(Math.max(1e-6, snrNow));
+
+      // Dots on cursor
+      function drawDot(yVal, col) {
+        ctx.fillStyle = col;
+        ctx.strokeStyle = C.surface;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cxT, ty(yVal), 5.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      drawDot(abNow, colAlpha);
+      drawDot(wNow, colWeight);
+      if (currentSched === 'both') {
+        drawDot(alphaBarCosine[tVal], colCosGhost);
+      } else {
+        drawDot(normLogSnr(abNow), colSnr);
+      }
+
+      // Top Legend
+      ctx.font = '600 11px "PingFang SC", sans-serif';
+      const legends = currentSched === 'both'
+        ? [
+            { txt: 'Linear ᾱ_t', col: colAlpha },
+            { txt: 'Cosine ᾱ_t (虚线)', col: colCosGhost },
+            { txt: 'Linear w_ε(t)', col: colWeight },
+            { txt: 'Cosine w_ε(t)', col: colSnr }
+          ]
+        : [
+            { txt: '信号保留 ᾱ_t', col: colAlpha },
+            { txt: '归一化 logSNR', col: colSnr },
+            { txt: 'Min-SNR 权重 w_ε(t)', col: colWeight }
+          ];
+      let lx = padL;
+      legends.forEach(item => {
+        ctx.fillStyle = item.col;
+        ctx.fillRect(lx, 12, 12, 3.5);
+        ctx.fillStyle = C.textSec;
+        ctx.fillText(item.txt, lx + 16, 17);
+        lx += ctx.measureText(item.txt).width + 30;
+      });
+
+      // 2. Render Right 64x64 Noisy Face Canvas
+      const { ctx: ictx, w: iw, h: ih } = setupHiDPI(diffImgCanvas, 245);
+      ictx.fillStyle = C.bg;
+      ictx.fillRect(0, 0, iw, ih);
+
+      const sq = Math.min(iw - 20, ih - 20);
+      const ox = Math.floor((iw - sq) / 2);
+      const oy = Math.floor((ih - sq) / 2);
+
+      // Compute exact x_t = sqrt(ab) * x_0 + sqrt(1 - ab) * eps
+      // In 'both' mode: left half = Linear, right half = Cosine for direct visual comparison!
+      const sSigL = Math.sqrt(alphaBarLinear[tVal]);
+      const sNoiL = Math.sqrt(Math.max(0, 1.0 - alphaBarLinear[tVal]));
+      const sSigC = Math.sqrt(alphaBarCosine[tVal]);
+      const sNoiC = Math.sqrt(Math.max(0, 1.0 - alphaBarCosine[tVal]));
+      const sSig = Math.sqrt(abNow);
+      const sNoi = Math.sqrt(Math.max(0, 1.0 - abNow));
+      const pxArr = offImgData.data;
+      for (let y = 0; y < IMG_SZ; y++) {
+        for (let x = 0; x < IMG_SZ; x++) {
+          const i = (y * IMG_SZ + x) * 3;
+          const p = (y * IMG_SZ + x) * 4;
+          const useSig = currentSched === 'both' ? (x < IMG_SZ / 2 ? sSigL : sSigC) : sSig;
+          const useNoi = currentSched === 'both' ? (x < IMG_SZ / 2 ? sNoiL : sNoiC) : sNoi;
+          const r = (useSig * baseFaceRGB[i]     + useNoi * epsBuffer[i]    ) * 0.5 + 0.5;
+          const g = (useSig * baseFaceRGB[i + 1] + useNoi * epsBuffer[i + 1]) * 0.5 + 0.5;
+          const b = (useSig * baseFaceRGB[i + 2] + useNoi * epsBuffer[i + 2]) * 0.5 + 0.5;
+          pxArr[p]     = Math.max(0, Math.min(255, Math.round(r * 255)));
+          pxArr[p + 1] = Math.max(0, Math.min(255, Math.round(g * 255)));
+          pxArr[p + 2] = Math.max(0, Math.min(255, Math.round(b * 255)));
+          pxArr[p + 3] = 255;
+        }
+      }
+      offCtx.putImageData(offImgData, 0, 0);
+
+      ictx.imageSmoothingEnabled = false;
+      ictx.drawImage(offFace, ox, oy, sq, sq);
+      ictx.strokeStyle = C.border;
+      ictx.lineWidth = 1.5;
+      ictx.strokeRect(ox, oy, sq, sq);
+
+      if (currentSched === 'both') {
+        const midX = ox + sq / 2;
+        ictx.strokeStyle = '#FFFFFF';
+        ictx.lineWidth = 1.6;
+        ictx.beginPath(); ictx.moveTo(midX, oy); ictx.lineTo(midX, oy + sq); ictx.stroke();
+        ictx.font = '700 10.5px "JetBrains Mono", monospace';
+        ictx.fillStyle = 'rgba(0,0,0,0.62)';
+        ictx.fillRect(ox + 4, oy + 4, 48, 17);
+        ictx.fillRect(ox + sq - 52, oy + 4, 48, 17);
+        ictx.fillStyle = '#FFFFFF';
+        ictx.fillText('Linear', ox + 8, oy + 16);
+        ictx.fillText('Cosine', ox + sq - 48, oy + 16);
+        diffImgCaption.textContent = `左 Linear vs 右 Cosine @ t=${tVal}（同噪声 ε 对比）`;
+      } else {
+        const schedLabel = currentSched === 'cosine' ? 'Cosine' : 'Linear';
+        diffImgCaption.textContent = `${schedLabel} 调度 @ t=${tVal}：64×64 人脸加噪状态`;
+      }
+
+      // Update live metrics
+      diffAlphaBar.textContent = abNow.toFixed(4);
+      diffLogSNR.textContent = tVal === 0 ? '+∞' : logSnrNow.toFixed(2);
+      diffMinSnrW.textContent = tVal === 0 ? '0.000' : wNow.toFixed(3);
+      if (abNow > 0.80) {
+        diffStage.textContent = '高频纹理精修';
+        diffStage.style.color = '#E11D48';
+      } else if (abNow > 0.25) {
+        diffStage.textContent = '中频五官结构';
+        diffStage.style.color = C.accent;
+      } else if (abNow > 0.03) {
+        diffStage.textContent = '低频轮廓布局';
+        diffStage.style.color = '#D97706';
+      } else {
+        diffStage.textContent = '近似纯高斯噪';
+        diffStage.style.color = C.textMuted;
+      }
+    }
+
+    if (diffTSlider) {
+      diffTSlider.addEventListener('input', drawDiffLab);
+      diffGammaSlider.addEventListener('input', drawDiffLab);
+      diffSchedBtns.querySelectorAll('button[data-sched]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          diffSchedBtns.querySelectorAll('button[data-sched]').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          currentSched = btn.getAttribute('data-sched');
+          drawDiffLab();
+        });
+      });
+      diffReseedBtn.addEventListener('click', () => {
+        noiseSeed = (noiseSeed + 7919) >>> 0;
+        fillNoise(noiseSeed);
+        drawDiffLab();
+      });
+    }
+
+    function renderAllLabs() {
+      drawVaeLab();
+      drawDiffLab();
+    }
+
+    window.addEventListener('DOMContentLoaded', renderAllLabs);
+    window.addEventListener('themechange', renderAllLabs);
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(renderAllLabs, 80);
+    });
+  })();
+</script>
+</body>
+</html>

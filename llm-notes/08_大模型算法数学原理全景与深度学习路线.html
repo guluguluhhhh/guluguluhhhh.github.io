@@ -1,0 +1,2518 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>第 8 讲：大模型算法数学原理全景与深度学习路线 | 大模型算法深度讲义</title>
+  <!-- KaTeX CSS with fallback -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"
+        onerror="this.onerror=null;this.href='https://unpkg.com/katex@0.16.11/dist/katex.min.css';" />
+  <style>
+    :root {
+      --bg: #FAF9F5;
+      --surface: #FFFFFF;
+      --surface-2: #F3F1EA;
+      --surface-code: #1E222D;
+      --text: #1B1F27;
+      --text-secondary: #4B5565;
+      --text-muted: #737D8C;
+      --border: #E5E0D5;
+      --border-strong: #D1CBBF;
+      --accent: #B45309;
+      --accent-soft: #FEF3C7;
+      --accent-text: #78350F;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.07);
+      --radius: 12px;
+      --radius-sm: 8px;
+      --sidebar-w: 276px;
+      --topbar-h: 58px;
+      /* Semantic callouts */
+      --intuition-bg: #EFF6FF; --intuition-bd: #3B82F6; --intuition-fg: #1E40AF;
+      --correction-bg: #FFFBEB; --correction-bd: #D97706; --correction-fg: #92400E;
+      --math-bg: #F5F3FF; --math-bd: #7C3AED; --math-fg: #5B21B6;
+      --warn-bg: #FFF1F2; --warn-bd: #E11D48; --warn-fg: #9F1239;
+      --ok-bg: #ECFDF5; --ok-bd: #059669; --ok-fg: #065F46;
+      /* Chart secondary accents */
+      --chart-a: #B45309;
+      --chart-b: #0284C7;
+      --chart-c: #059669;
+      --chart-d: #7C3AED;
+      --chart-e: #E11D48;
+    }
+    [data-theme="dark"] {
+      --bg: #0D1117;
+      --surface: #161B22;
+      --surface-2: #1E2530;
+      --surface-code: #0B0E14;
+      --text: #E6EDF3;
+      --text-secondary: #B1BAC4;
+      --text-muted: #8B949E;
+      --border: #2B3340;
+      --border-strong: #3D4756;
+      --accent: #F59E0B;
+      --accent-soft: rgba(245, 158, 11, 0.14);
+      --accent-text: #FDE68A;
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.4);
+      --intuition-bg: rgba(59, 130, 246, 0.12); --intuition-bd: #60A5FA; --intuition-fg: #BFDBFE;
+      --correction-bg: rgba(245, 158, 11, 0.12); --correction-bd: #FBBF24; --correction-fg: #FDE68A;
+      --math-bg: rgba(139, 92, 246, 0.13); --math-bd: #A78BFA; --math-fg: #DDD6FE;
+      --warn-bg: rgba(244, 63, 94, 0.12); --warn-bd: #FB7185; --warn-fg: #FECDD3;
+      --ok-bg: rgba(16, 185, 129, 0.12); --ok-bd: #34D399; --ok-fg: #A7F3D0;
+      --chart-a: #F59E0B;
+      --chart-b: #38BDF8;
+      --chart-c: #34D399;
+      --chart-d: #A78BFA;
+      --chart-e: #FB7185;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: calc(var(--topbar-h) + 20px); }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 16px;
+      line-height: 1.82;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* Top Navigation Bar */
+    .topbar {
+      position: fixed; top: 0; left: 0; right: 0; height: var(--topbar-h);
+      background: color-mix(in srgb, var(--surface) 88%, transparent);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 20px; z-index: 100; gap: 12px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand {
+      font-weight: 700; font-size: 14px; letter-spacing: 0.02em;
+      color: var(--accent); display: flex; align-items: center; gap: 8px;
+      white-space: nowrap; text-decoration: none;
+    }
+    .brand-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+    .chapter-pills { display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+    .chapter-pills::-webkit-scrollbar { display: none; }
+    .chapter-pill {
+      text-decoration: none; font-size: 12.5px; font-weight: 600;
+      padding: 4px 9px; border-radius: 6px; color: var(--text-secondary);
+      border: 1px solid transparent; transition: all 0.15s; white-space: nowrap;
+    }
+    .chapter-pill:hover { background: var(--surface-2); color: var(--text); }
+    .chapter-pill.active { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+    .topbar-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .icon-btn {
+      background: var(--surface-2); color: var(--text-secondary); border: 1px solid var(--border);
+      border-radius: 7px; padding: 5px 10px; font-size: 12.5px; font-weight: 500;
+      cursor: pointer; transition: all 0.15s; display: inline-flex; align-items: center; gap: 5px;
+    }
+    .icon-btn:hover { color: var(--text); border-color: var(--border-strong); }
+    .progress-track { position: fixed; top: var(--topbar-h); left: 0; right: 0; height: 2.5px; background: transparent; z-index: 101; }
+    .progress-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.1s linear; }
+    /* Main Layout */
+    .layout {
+      display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+      max-width: 1280px; margin: var(--topbar-h) auto 0; min-height: calc(100vh - var(--topbar-h));
+    }
+    .sidebar {
+      position: sticky; top: var(--topbar-h); height: calc(100vh - var(--topbar-h));
+      overflow-y: auto; padding: 24px 16px 32px 20px;
+      border-right: 1px solid var(--border); font-size: 13.5px;
+    }
+    .sidebar-section-title {
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--text-muted); margin: 18px 0 8px 8px;
+    }
+    .sidebar-section-title:first-child { margin-top: 0; }
+    .toc-list { list-style: none; padding: 0; margin: 0; }
+    .toc-list li { margin: 2px 0; }
+    .toc-link {
+      display: block; text-decoration: none; color: var(--text-secondary);
+      padding: 5px 10px; border-radius: 6px; border-left: 2px solid transparent;
+      line-height: 1.45; transition: all 0.15s;
+    }
+    .toc-link.toc-h3 { padding-left: 22px; font-size: 12.5px; color: var(--text-muted); }
+    .toc-link:hover { background: var(--surface-2); color: var(--text); }
+    .toc-link.active { color: var(--accent); background: var(--accent-soft); border-left-color: var(--accent); font-weight: 600; }
+    .series-list { list-style: none; padding: 0; margin: 8px 0 0; }
+    .series-list a {
+      display: flex; gap: 7px; text-decoration: none; color: var(--text-muted);
+      padding: 5px 8px; border-radius: 6px; font-size: 12.5px; line-height: 1.4;
+    }
+    .series-list a:hover { background: var(--surface-2); color: var(--text); }
+    .series-list a.current { color: var(--accent); font-weight: 600; background: var(--accent-soft); }
+    /* Article Content */
+    .content { padding: 36px 48px 80px; max-width: 920px; width: 100%; margin: 0 auto; }
+    .hero {
+      background: linear-gradient(135deg, var(--accent-soft) 0%, var(--surface) 72%);
+      border: 1px solid var(--border); border-radius: 16px;
+      padding: 32px 34px; margin-bottom: 36px; box-shadow: var(--shadow-sm);
+    }
+    .hero-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--border); color: var(--text-secondary);
+    }
+    .badge-accent { background: var(--accent); color: #fff; border-color: transparent; }
+    [data-theme="dark"] .badge-accent { color: #0D1117; }
+    .hero h1 { font-size: 29px; line-height: 1.3; margin: 0 0 12px; letter-spacing: -0.015em; }
+    .hero-sub { font-size: 15.5px; color: var(--text-secondary); margin: 0 0 20px; line-height: 1.7; }
+    .hero-tags { display: flex; flex-wrap: wrap; gap: 7px; }
+    .hero-tag {
+      font-size: 12px; padding: 3px 9px; border-radius: 6px;
+      background: var(--surface-2); color: var(--text-secondary); border: 1px solid var(--border);
+    }
+    h2 {
+      font-size: 22px; line-height: 1.35; margin: 46px 0 16px; padding-bottom: 10px;
+      border-bottom: 1.5px solid var(--border); letter-spacing: -0.01em;
+      display: flex; align-items: baseline; gap: 10px;
+    }
+    h2 .sec-num { font-size: 14px; font-weight: 700; color: var(--accent); font-family: "JetBrains Mono", monospace; }
+    h3 { font-size: 17.5px; line-height: 1.4; margin: 28px 0 12px; color: var(--text); }
+    h4 { font-size: 15.5px; margin: 20px 0 8px; color: var(--text); }
+    p { margin: 0 0 15px; color: var(--text); }
+    ul, ol { margin: 0 0 16px; padding-left: 22px; }
+    li { margin-bottom: 7px; }
+    strong { color: var(--text); font-weight: 650; }
+    a.inline-link { color: var(--accent); text-decoration: none; border-bottom: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent); }
+    a.inline-link:hover { border-bottom-style: solid; }
+    code {
+      font-family: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+      font-size: 0.87em; padding: 2px 6px; border-radius: 5px;
+      background: var(--surface-2); color: var(--accent-text); border: 1px solid var(--border);
+    }
+    pre {
+      background: var(--surface-code); color: #E2E8F0; border-radius: var(--radius-sm);
+      padding: 16px 18px; overflow-x: auto; margin: 18px 0; font-size: 13.5px; line-height: 1.65;
+      border: 1px solid var(--border); position: relative;
+    }
+    pre code { background: none; border: none; padding: 0; color: inherit; font-size: inherit; }
+    /* Callout Boxes */
+    .callout {
+      border-radius: var(--radius); padding: 16px 20px; margin: 20px 0;
+      border: 1px solid var(--border); border-left-width: 4px;
+    }
+    .callout-title { font-weight: 700; font-size: 14.5px; margin-bottom: 8px; display: flex; align-items: center; gap: 7px; }
+    .callout p:last-child, .callout ul:last-child { margin-bottom: 0; }
+    .callout-intuition { background: var(--intuition-bg); border-left-color: var(--intuition-bd); }
+    .callout-intuition .callout-title { color: var(--intuition-fg); }
+    .callout-correction { background: var(--correction-bg); border-left-color: var(--correction-bd); }
+    .callout-correction .callout-title { color: var(--correction-fg); }
+    .callout-math { background: var(--math-bg); border-left-color: var(--math-bd); }
+    .callout-math .callout-title { color: var(--math-fg); }
+    .callout-warn { background: var(--warn-bg); border-left-color: var(--warn-bd); }
+    .callout-warn .callout-title { color: var(--warn-fg); }
+    .callout-ok { background: var(--ok-bg); border-left-color: var(--ok-bd); }
+    .callout-ok .callout-title { color: var(--ok-fg); }
+    /* Collapsible Math Derivations */
+    details.derivation {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); margin: 18px 0; overflow: hidden; box-shadow: var(--shadow-sm);
+    }
+    details.derivation summary {
+      cursor: pointer; padding: 13px 18px; font-weight: 600; font-size: 14.5px;
+      color: var(--accent); background: var(--surface-2); list-style: none;
+      display: flex; align-items: center; justify-content: space-between; user-select: none;
+    }
+    details.derivation summary::-webkit-details-marker { display: none; }
+    details.derivation summary::after { content: "展开推导 ▾"; font-size: 12px; color: var(--text-muted); font-weight: 500; }
+    details.derivation[open] summary::after { content: "收起 ▴"; }
+    details.derivation .deriv-body { padding: 18px 20px; border-top: 1px solid var(--border); }
+    /* Tables */
+    .table-wrap { overflow-x: auto; margin: 20px 0; border-radius: var(--radius); border: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--surface); }
+    th, td { padding: 11px 14px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: var(--surface-2); font-weight: 700; color: var(--text); white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: color-mix(in srgb, var(--accent-soft) 35%, transparent); }
+    /* SVG Diagram & Interactive Widget Cards */
+    .diagram-box, .widget-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 20px 22px; margin: 24px 0; box-shadow: var(--shadow-sm);
+    }
+    .diagram-box svg { width: 100%; height: auto; display: block; }
+    .diagram-caption { font-size: 13px; color: var(--text-muted); text-align: center; margin-top: 12px; }
+    .widget-header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 8px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
+    }
+    .widget-title { font-weight: 700; font-size: 15.5px; display: flex; align-items: center; gap: 8px; }
+    .widget-badge { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+    .controls-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin: 14px 0; }
+    .control-item { background: var(--surface-2); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border); }
+    .control-label { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--text-secondary); }
+    .control-val { font-family: "JetBrains Mono", monospace; color: var(--accent); }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+    .w-btn {
+      padding: 6px 12px; font-size: 13px; font-weight: 600; border-radius: 7px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      cursor: pointer; transition: all 0.15s;
+    }
+    .w-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .w-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    [data-theme="dark"] .w-btn.active { color: #0D1117; }
+    .metrics-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px; margin-top: 14px; }
+    .metric-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; text-align: center; }
+    .metric-label { font-size: 11.5px; color: var(--text-muted); margin-bottom: 3px; }
+    .metric-num { font-size: 17px; font-weight: 700; font-family: "JetBrains Mono", monospace; color: var(--accent); }
+    canvas.lab-canvas { width: 100%; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); display: block; }
+    /* Two-column Grid Cards */
+    .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin: 18px 0; }
+    .mini-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; }
+    .mini-card h4 { margin: 0 0 8px; font-size: 15px; color: var(--accent); }
+    /* Roadmap Steps */
+    .roadmap-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; margin: 20px 0; }
+    .stage-card {
+      background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--accent);
+      border-radius: var(--radius); padding: 18px 20px; box-shadow: var(--shadow-sm);
+    }
+    .stage-tag {
+      display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 8px;
+      border-radius: 999px; background: var(--accent-soft); color: var(--accent); margin-bottom: 8px;
+    }
+    .stage-card h4 { margin: 0 0 10px; font-size: 15.5px; }
+    .stage-card ul { margin: 0; padding-left: 18px; font-size: 14px; color: var(--text-secondary); }
+    /* Quiz / Self-Check */
+    .quiz-item { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; margin: 14px 0; }
+    .quiz-q { font-weight: 650; margin-bottom: 10px; }
+    .quiz-item details summary { cursor: pointer; font-size: 13.5px; color: var(--accent); font-weight: 600; }
+    .quiz-item details .quiz-a { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); font-size: 14.5px; color: var(--text-secondary); }
+    /* Footer Chapter Nav */
+    .chapter-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 52px; padding-top: 24px; border-top: 1.5px solid var(--border); }
+    .nav-card {
+      text-decoration: none; background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px 18px; transition: all 0.15s; display: block;
+    }
+    .nav-card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: var(--shadow-md); }
+    .nav-card.next { text-align: right; }
+    .nav-dir { font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
+    .nav-title { font-size: 14.5px; font-weight: 700; color: var(--text); }
+    /* KaTeX overflow protection */
+    .katex-display { overflow-x: auto; overflow-y: hidden; padding: 6px 0; }
+    /* Responsive */
+    .mobile-toc-btn { display: none; }
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar {
+        position: fixed; left: 0; top: var(--topbar-h); bottom: 0; width: 280px;
+        background: var(--surface); z-index: 95; transform: translateX(-105%);
+        transition: transform 0.22s ease; box-shadow: var(--shadow-md);
+      }
+      .sidebar.open { transform: translateX(0); }
+      .mobile-toc-btn { display: inline-flex; }
+      .content { padding: 24px 18px 60px; }
+      .hero { padding: 22px 20px; }
+      .hero h1 { font-size: 23px; }
+      .chapter-nav { grid-template-columns: 1fr; }
+    }
+    @media print {
+      .topbar, .sidebar, .progress-track, .chapter-nav, .widget-card .controls-grid, .widget-card .btn-group { display: none !important; }
+      .layout { display: block; margin-top: 0; }
+      .content { max-width: 100%; padding: 0; }
+      details.derivation { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Top Navigation Bar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="icon-btn mobile-toc-btn" id="mobileTocBtn" aria-label="目录">☰ 目录</button>
+      <a class="brand" href="08_大模型算法数学原理全景与深度学习路线.html">
+        <span class="brand-dot"></span>
+        <span>大模型算法深度讲义</span>
+      </a>
+      <nav class="chapter-pills" aria-label="全系列导航">
+        <a class="chapter-pill" href="01_稀疏表示_压缩感知与模型剪枝稀疏注意力.html">01 稀疏剪枝</a>
+        <a class="chapter-pill" href="02_强化学习原理_状态估计与最优控制实践.html">02 强化学习</a>
+        <a class="chapter-pill" href="03_后训练SFT_目标检测演进与神经网络建模大统一.html">03 SFT与统一</a>
+        <a class="chapter-pill" href="04_生成式模型全景_GAN_VAE与扩散模型实战排障.html">04 生成模型</a>
+        <a class="chapter-pill" href="05_视觉表征演进_CNN架构工程与ScalingLaw边界.html">05 视觉与Scale</a>
+        <a class="chapter-pill" href="06_模型量化数学本质_期望松弛与李群流形优化.html">06 量化与流形</a>
+        <a class="chapter-pill" href="07_GPU微架构_GEMM性能工程与分布式并行本质.html">07 GPU与并行</a>
+        <a class="chapter-pill active" href="08_大模型算法数学原理全景与深度学习路线.html">08 数学总纲</a>
+      </nav>
+    </div>
+    <div class="topbar-actions">
+      <button class="icon-btn" id="expandAllBtn">展开全部推导</button>
+      <button class="icon-btn" id="themeToggle">🌙 深色</button>
+    </div>
+  </header>
+  <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+
+  <div class="layout">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-section-title">本讲目录</div>
+      <ul class="toc-list" id="tocList"></ul>
+
+      <div class="sidebar-section-title">全系列 8 讲</div>
+      <ul class="series-list">
+        <li><a href="01_稀疏表示_压缩感知与模型剪枝稀疏注意力.html"><span>01</span><span>稀疏表示、压缩感知与模型剪枝</span></a></li>
+        <li><a href="02_强化学习原理_状态估计与最优控制实践.html"><span>02</span><span>强化学习原理、状态估计与控制</span></a></li>
+        <li><a href="03_后训练SFT_目标检测演进与神经网络建模大统一.html"><span>03</span><span>后训练 SFT、检测与建模大统一</span></a></li>
+        <li><a href="04_生成式模型全景_GAN_VAE与扩散模型实战排障.html"><span>04</span><span>生成式模型全景与扩散排障</span></a></li>
+        <li><a href="05_视觉表征演进_CNN架构工程与ScalingLaw边界.html"><span>05</span><span>视觉表征、CNN 与 Scaling 边界</span></a></li>
+        <li><a href="06_模型量化数学本质_期望松弛与李群流形优化.html"><span>06</span><span>模型量化、期望松弛与李群优化</span></a></li>
+        <li><a href="07_GPU微架构_GEMM性能工程与分布式并行本质.html"><span>07</span><span>GPU 微架构、GEMM 与并行本质</span></a></li>
+        <li><a class="current" href="08_大模型算法数学原理全景与深度学习路线.html"><span>08</span><span>大模型数学原理全景与学习路线</span></a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Article -->
+    <main class="content">
+      <section class="hero">
+        <div class="hero-meta">
+          <span class="badge badge-accent">第 8 讲 · 旗舰数学总纲</span>
+          <span class="badge">6 大数学板块 + 4 个交互实验室</span>
+          <span class="badge">全系列 1–7 讲理论收官</span>
+        </div>
+        <h1>大模型算法数学原理全景与深度学习路线</h1>
+        <p class="hero-sub">
+          如果把大模型工程比作一座摩天大楼，前 7 讲的剪枝、强化学习、SFT、扩散、CNN、量化与 GPU 并行是钢筋与幕墙，而本讲则是藏在地基深处的<strong>力学公理与第一性原理</strong>。我们将用 6 大核心数学板块贯通信息论、Transformer/RoPE、预训练 Scaling Laws、约束与流形优化（AdamW/Muon）、生成与多模态大统一、高维几何/$\mu$P 与 RLHF/DPO/GRPO 对齐，并给出清晰的系统进阶路线图。
+        </p>
+        <div class="hero-tags">
+          <span class="hero-tag">信息论 &amp; NTP 等价性</span>
+          <span class="hero-tag">RoPE 复数旋转</span>
+          <span class="hero-tag">Chinchilla &amp; nanochat 286M</span>
+          <span class="hero-tag">KKT &amp; Muon 优化器</span>
+          <span class="hero-tag">Flow Matching &amp; CLIP</span>
+          <span class="hero-tag">高维几何 &amp; μP</span>
+          <span class="hero-tag">DPO / GRPO / BoN</span>
+        </div>
+      </section>
+
+      <!-- Panorama SVG Diagram 1 -->
+      <div class="diagram-box">
+        <svg viewBox="0 0 840 410" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="大模型数学知识大厦全景图">
+          <defs>
+            <marker id="arrAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)" />
+            </marker>
+          </defs>
+          <!-- Title -->
+          <text x="420" y="26" text-anchor="middle" font-size="15" font-weight="700" fill="var(--text)">大模型算法数学知识大厦全景图（公理底座 → 核心机制 → 工程落点）</text>
+
+          <!-- Top Roof: Chapters 1-7 Engineering Applications -->
+          <rect x="24" y="44" width="792" height="72" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.4" />
+          <text x="42" y="66" font-size="11.5" font-weight="700" fill="var(--accent)">顶层：全系列第 1–7 讲工程落点与前沿系统</text>
+          <g font-size="11.5" font-weight="600" fill="var(--text)" text-anchor="middle">
+            <rect x="38" y="76" width="102" height="28" rx="6" fill="var(--surface)" stroke="var(--border-strong)" />
+            <text x="89" y="94">01 稀疏与剪枝</text>
+            <rect x="148" y="76" width="102" height="28" rx="6" fill="var(--surface)" stroke="var(--border-strong)" />
+            <text x="199" y="94">02 强化与控制</text>
+            <rect x="258" y="76" width="102" height="28" rx="6" fill="var(--surface)" stroke="var(--border-strong)" />
+            <text x="309" y="94">03 SFT与统一</text>
+            <rect x="368" y="76" width="102" height="28" rx="6" fill="var(--surface)" stroke="var(--border-strong)" />
+            <text x="419" y="94">04 生成与排障</text>
+            <rect x="478" y="76" width="102" height="28" rx="6" fill="var(--surface)" stroke="var(--border-strong)" />
+            <text x="529" y="94">05 视觉与Scale</text>
+            <rect x="588" y="76" width="102" height="28" rx="6" fill="var(--surface)" stroke="var(--border-strong)" />
+            <text x="639" y="94">06 量化与流形</text>
+            <rect x="698" y="76" width="104" height="28" rx="6" fill="var(--surface)" stroke="var(--border-strong)" />
+            <text x="750" y="94">07 GPU与并行</text>
+          </g>
+
+          <!-- Upward Connectors Middle -> Top -->
+          <g stroke="var(--accent)" stroke-width="1.5" opacity="0.7" marker-end="url(#arrAmber)">
+            <line x1="122" y1="146" x2="122" y2="121" />
+            <line x1="320" y1="146" x2="320" y2="121" />
+            <line x1="518" y1="146" x2="518" y2="121" />
+            <line x1="716" y1="146" x2="716" y2="121" />
+          </g>
+
+          <!-- Middle Pillars: 4 Core Algorithmic Engines (Modules 1-6) -->
+          <g>
+            <!-- Pillar 1 -->
+            <rect x="24" y="148" width="190" height="120" rx="10" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.3" />
+            <rect x="24" y="148" width="190" height="28" rx="10" fill="var(--accent)" />
+            <rect x="24" y="164" width="190" height="12" fill="var(--accent)" />
+            <text x="119" y="167" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">架构与高维表征 (模块 1&amp;5)</text>
+            <g font-size="11.5" fill="var(--text-secondary)">
+              <text x="36" y="196">• NTP 交叉熵 / 压缩即智能</text>
+              <text x="36" y="214">• Attention 1/√dₖ &amp; Pre-Norm</text>
+              <text x="36" y="232">• RoPE 复数旋转 / YaRN 外推</text>
+              <text x="36" y="250">• 高维肥皂泡 / μP / MLA 低秩</text>
+            </g>
+
+            <!-- Pillar 2 -->
+            <rect x="224" y="148" width="190" height="120" rx="10" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.3" />
+            <rect x="224" y="148" width="190" height="28" rx="10" fill="var(--chart-b)" />
+            <rect x="224" y="164" width="190" height="12" fill="var(--chart-b)" />
+            <text x="319" y="167" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">预训练与优化器 (模块 2&amp;3)</text>
+            <g font-size="11.5" fill="var(--text-secondary)">
+              <text x="236" y="196">• nanochat 286M 算力显存账本</text>
+              <text x="236" y="214">• Chinchilla 拉格朗日 &amp; 过训练</text>
+              <text x="236" y="232">• KKT / 对偶 / AdamW 曲率</text>
+              <text x="236" y="250">• Muon 谱范数正交化 (NS5)</text>
+            </g>
+
+            <!-- Pillar 3 -->
+            <rect x="424" y="148" width="190" height="120" rx="10" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.3" />
+            <rect x="424" y="148" width="190" height="28" rx="10" fill="var(--chart-d)" />
+            <rect x="424" y="164" width="190" height="12" fill="var(--chart-d)" />
+            <text x="519" y="167" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">生成与多模态 (模块 4)</text>
+            <g font-size="11.5" fill="var(--text-secondary)">
+              <text x="436" y="196">• PCA / AE → VAE ELBO 下界</text>
+              <text x="436" y="214">• DDPM / Score SDE / Tweedie</text>
+              <text x="436" y="232">• Flow Matching 最优传输直线</text>
+              <text x="436" y="250">• CLIP 超球面 InfoNCE / SigLIP</text>
+            </g>
+
+            <!-- Pillar 4 -->
+            <rect x="624" y="148" width="192" height="120" rx="10" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.3" />
+            <rect x="624" y="148" width="192" height="28" rx="10" fill="var(--chart-c)" />
+            <rect x="624" y="164" width="192" height="12" fill="var(--chart-c)" />
+            <text x="720" y="167" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">对齐与推理决策 (模块 6)</text>
+            <g font-size="11.5" fill="var(--text-secondary)">
+              <text x="636" y="196">• Bradley-Terry &amp; RLHF 闭式解</text>
+              <text x="636" y="214">• DPO 消去配分函数 Z(x)</text>
+              <text x="636" y="232">• GRPO 组内相对优势 (RLVR)</text>
+              <text x="636" y="250">• Best-of-N KL 与方差缩减</text>
+            </g>
+          </g>
+
+          <!-- Upward Connectors Bedrock -> Middle -->
+          <g stroke="var(--border-strong)" stroke-width="1.4" stroke-dasharray="4 3">
+            <line x1="104" y1="304" x2="119" y2="270" />
+            <line x1="262" y1="304" x2="319" y2="270" />
+            <line x1="420" y1="304" x2="319" y2="270" />
+            <line x1="420" y1="304" x2="519" y2="270" />
+            <line x1="578" y1="304" x2="519" y2="270" />
+            <line x1="736" y1="304" x2="720" y2="270" />
+          </g>
+
+          <!-- Bottom Bedrock: 5 Mathematical Foundations -->
+          <rect x="24" y="304" width="792" height="90" rx="10" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5" />
+          <text x="42" y="325" font-size="11.5" font-weight="700" fill="var(--text-muted)">底层公理：五大核心应用数学支柱</text>
+          <g font-size="11.5" text-anchor="middle">
+            <rect x="38" y="336" width="144" height="44" rx="7" fill="var(--surface-2)" stroke="var(--border)" />
+            <text x="110" y="355" font-weight="700" fill="var(--text)">线性代数 &amp; 谱理论</text>
+            <text x="110" y="371" font-size="10.5" fill="var(--text-muted)">SVD / 极分解 / 旋转群</text>
+
+            <rect x="193" y="336" width="144" height="44" rx="7" fill="var(--surface-2)" stroke="var(--border)" />
+            <text x="265" y="355" font-weight="700" fill="var(--text)">概率统计 &amp; 信息论</text>
+            <text x="265" y="371" font-size="10.5" fill="var(--text-muted)">熵 / KL / 互信息 / 极值</text>
+
+            <rect x="348" y="336" width="144" height="44" rx="7" fill="var(--surface-2)" stroke="var(--border)" />
+            <text x="420" y="355" font-weight="700" fill="var(--text)">微积分 &amp; 变分法</text>
+            <text x="420" y="371" font-size="10.5" fill="var(--text-muted)">Jacobian / ELBO / PDE</text>
+
+            <rect x="503" y="336" width="144" height="44" rx="7" fill="var(--surface-2)" stroke="var(--border)" />
+            <text x="575" y="355" font-weight="700" fill="var(--text)">最优化 &amp; 流形几何</text>
+            <text x="575" y="371" font-size="10.5" fill="var(--text-muted)">KKT / 对偶 / 自然梯度</text>
+
+            <rect x="658" y="336" width="144" height="44" rx="7" fill="var(--surface-2)" stroke="var(--border)" />
+            <text x="730" y="355" font-weight="700" fill="var(--text)">高维几何 &amp; 随机过程</text>
+            <text x="730" y="371" font-size="10.5" fill="var(--text-muted)">测度集中 / JL / SDE-ODE</text>
+          </g>
+        </svg>
+        <div class="diagram-caption">图 8-1：大模型算法数学知识大厦全景架构——底层五大数学公理如何支撑起预训练、生成、对齐与系统工程。</div>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- MODULE 1 -->
+      <!-- =================================================================== -->
+      <h2 id="mod1"><span class="sec-num">01</span> 信息论、语言建模目标与 Transformer / RoPE 数学原理</h2>
+
+      <h3 id="mod1-1">1.1 信息论基石与 LLM 训练目标的四重等价性</h3>
+      <p>
+        几乎所有大语言模型预训练的核心代码都可以浓缩为一行 <code>F.cross_entropy(logits, targets)</code>。但在这行看似平淡的 API 背后，矗立着香农信息论、数理统计与数据压缩的四重严格等价结构。
+      </p>
+      <ul>
+        <li><strong>自信息（Self-Information / Surprisal）</strong>：衡量单个事件 $x$ 发生带来的“惊讶度”：$I(x) = -\log p(x)$。它唯一满足非负性、概率越小信息量越大、独立事件可加 $I(x, y) = I(x) + I(y)$ 三条公理。工程中常用自然对数 $\ln$（单位 <strong>nat</strong>），通信与压缩常用 $\log_2$（单位 <strong>bit</strong>），换算为 $1\text{ nat} = \log_2 e \approx 1.4427\text{ bits}$。</li>
+        <li><strong>香农熵（Shannon Entropy）</strong>：随机变量平均信息量，刻画真实分布 $P$ 固有的不可压缩不确定性：
+          $$H(P) = \mathbb{E}_{x \sim P}[-\log P(x)] = -\sum_{x \in \mathcal{V}} P(x)\log P(x)$$
+        </li>
+        <li><strong>交叉熵（Cross-Entropy）</strong>：当我们用模型分布 $Q$ 去为服从真实分布 $P$ 的数据设计最优前缀码时，所需的平均编码长度：
+          $$H(P, Q) = \mathbb{E}_{x \sim P}[-\log Q(x)] = -\sum_{x \in \mathcal{V}} P(x)\log Q(x)$$
+        </li>
+        <li><strong>KL 散度（Kullback-Leibler Divergence）</strong>：用错分布 $Q$ 替代真实分布 $P$ 所额外付出的编码代价（相对熵）：
+          $$D_{\text{KL}}(P \,\|\, Q) = \sum_{x \in \mathcal{V}} P(x)\log\frac{P(x)}{Q(x)} = H(P, Q) - H(P) \ge 0$$
+        </li>
+      </ul>
+
+      <details class="derivation">
+        <summary>严格推导 1.1：用 Jensen 不等式证明 Gibbs 不等式 $D_{\text{KL}}(P\|Q) \ge 0$ 与非对称性</summary>
+        <div class="deriv-body">
+          <p><strong>证明（Gibbs 不等式）</strong>：由于函数 $f(t) = -\ln t$ 在 $(0, +\infty)$ 上满足 $f''(t) = 1/t^2 \gt 0$，故为<strong>严格凸函数</strong>。记支撑集 $\mathcal{S} = \{x : P(x) \gt 0\}$，利用 Jensen 不等式 $\mathbb{E}[f(X)] \ge f(\mathbb{E}[X])$：</p>
+          $$D_{\text{KL}}(P \,\|\, Q) = \sum_{x \in \mathcal{S}} P(x)\!\left(-\ln \frac{Q(x)}{P(x)}\right) \ge -\ln\!\left(\sum_{x \in \mathcal{S}} P(x)\frac{Q(x)}{P(x)}\right) = -\ln\!\left(\sum_{x \in \mathcal{S}} Q(x)\right) \ge -\ln 1 = 0$$
+          <p>由于 $-\ln t$ 严格凸，等号成立当且仅当对所有 $x \in \mathcal{S}$ 均有 $\frac{Q(x)}{P(x)} = c$（常数），再结合 $\sum_{x\in\mathcal{S}} Q(x) = 1$ 得 $c = 1$，即 $Q(x) = P(x)$ 几乎处处成立。这也直接证明了 $H(P, Q) \ge H(P)$。</p>
+          <p><strong>非对称性的算法后果（Forward KL vs Reverse KL）</strong>：</p>
+          <ul>
+            <li><strong>Forward KL（$D_{\text{KL}}(P\|Q)$，预训练 / SFT）</strong>：在 $P(x) \gt 0$ 的任何地方，若 $Q(x) \to 0$ 则惩罚飙升至 $+\infty$。因此 $Q$ 必须尽量覆盖 $P$ 的所有峰（<strong>Mode-Covering / Mean-Seeking</strong>），宁可“广撒网”也不漏掉真实语料。</li>
+            <li><strong>Reverse KL（$D_{\text{KL}}(Q\|P)$，RLHF / 变分推断）</strong>：在 $P(x) \approx 0$ 的区域，只要 $Q(x) \gt 0$ 就会遭遇重罚；反之若 $Q(x) = 0$ 则零惩罚。因此 $Q$ 倾向于精准锁定 $P$ 的某几个高概率主峰（<strong>Mode-Seeking</strong>）而抛弃低质量长尾——这正是 RLHF 后模型多样性下降（Mode Collapse）但生成更稳健的数学根源。</li>
+          </ul>
+        </div>
+      </details>
+
+      <div class="callout callout-math">
+        <div class="callout-title">📐 核心等价定理：Next Token Prediction 的四重统一</div>
+        <p>给定从真实语言分布 $P_{\text{data}}$ 独立同分布采样的序列 $x_{1:T}$，自回归模型通过链式法则分解联合概率 $Q_\theta(x_{1:T}) = \prod_{t=1}^T Q_\theta(x_t \mid x_{\lt t})$。最小化逐词交叉熵 $\mathcal{L}(\theta) = -\frac{1}{T}\sum_{t=1}^T \ln Q_\theta(x_t \mid x_{\lt t})$ 在数学上严格等价于：</p>
+        <ol>
+          <li><strong>最大似然估计（MLE）</strong>：$\arg\min_\theta \mathcal{L}(\theta) = \arg\max_\theta \sum \ln Q_\theta(x_{1:T})$；</li>
+          <li><strong>最小化 Forward KL 散度</strong>：因为数据固有熵 $H(P_{\text{data}})$ 与参数 $\theta$ 无关，故 $\nabla_\theta H(P_{\text{data}}, Q_\theta) = \nabla_\theta D_{\text{KL}}(P_{\text{data}} \,\|\, Q_\theta)$；</li>
+          <li><strong>最优无损算术编码（压缩即智能）</strong>：根据香农源编码定理，模型 $Q_\theta$ 配合算术编码器（Arithmetic Coding）可将文本压至平均每个 token $H_2(P, Q_\theta) = \mathcal{L}(\theta)/\ln 2$ 比特（跨分词器公平比较时常用 <strong>Bits-per-Byte, BPB</strong> = $\frac{\text{Total NLL}}{\text{Total UTF-8 Bytes} \cdot \ln 2}$）。能预测得越准，就越能压榨出语言背后隐藏的语法、物理规律与逻辑因果；</li>
+          <li><strong>最小化困惑度（Perplexity）</strong>：$\text{PPL} = \exp(\mathcal{L}_{\text{nats}}) = 2^{\mathcal{L}_{\text{bits}}}$。若某模型在验证集上 $\mathcal{L} = 2.3026\text{ nats}$，则 $\text{PPL} = e^{2.3026} = 10.0$，直觉含义是：<strong>模型在预测下一个词时，平均相当于在 10 个等概率候选词中摇摆不定</strong>。</li>
+        </ol>
+      </div>
+
+      <!-- Interactive Widget 1 -->
+      <div class="widget-card" id="widget1">
+        <div class="widget-header">
+          <div class="widget-title">🧪 交互实验 1：信息熵、交叉熵、KL 散度与 Softmax 温度实验室</div>
+          <span class="widget-badge">实操验证 $H(P,Q) = H(P) + D_{\text{KL}}$</span>
+        </div>
+        <p style="font-size:13.5px; color:var(--text-secondary); margin-bottom:10px;">
+          场景：补全句子 <em>“今天阳光很好，一只可爱的 ___”</em>。调节真实分布 $P$、模型输出 Logits $z_i$ 及采样温度 $T$，直观观察分布重合度与四大信息论指标的精确联动。
+        </p>
+        <div class="btn-group">
+          <button class="w-btn active" data-p="sharp">真实分布 P：聚焦事实</button>
+          <button class="w-btn" data-p="bimodal">真实分布 P：双峰歧义</button>
+          <button class="w-btn" data-p="uniform">真实分布 P：均匀高熵</button>
+          <button class="w-btn" id="w1MatchBtn" style="border-color:var(--chart-c); color:var(--chart-c);">✨ 一键令 Q = P（验证 KL = 0）</button>
+        </div>
+        <div class="controls-grid">
+          <div class="control-item">
+            <div class="control-label"><span>Softmax 温度 $T$</span><span class="control-val" id="w1TVal">1.00</span></div>
+            <input type="range" id="w1T" min="0.2" max="3.0" step="0.05" value="1.0" />
+          </div>
+          <div class="control-item">
+            <div class="control-label"><span>Logit $z_1$（小猫）</span><span class="control-val" id="w1Z1Val">2.20</span></div>
+            <input type="range" id="w1Z1" min="-3.0" max="5.0" step="0.1" value="2.2" />
+          </div>
+          <div class="control-item">
+            <div class="control-label"><span>Logit $z_2$（小狗）</span><span class="control-val" id="w1Z2Val">1.00</span></div>
+            <input type="range" id="w1Z2" min="-3.0" max="5.0" step="0.1" value="1.0" />
+          </div>
+          <div class="control-item">
+            <div class="control-label"><span>Logit $z_4$（矩阵·噪声词）</span><span class="control-val" id="w1Z4Val">-1.50</span></div>
+            <input type="range" id="w1Z4" min="-3.0" max="5.0" step="0.1" value="-1.5" />
+          </div>
+        </div>
+        <canvas class="lab-canvas" id="w1Canvas" height="230"></canvas>
+        <div class="metrics-row">
+          <div class="metric-box"><div class="metric-label">真实香农熵 $H(P)$</div><div class="metric-num" id="w1HP">-</div></div>
+          <div class="metric-box"><div class="metric-label">交叉熵 $H(P, Q_T)$</div><div class="metric-num" id="w1CE">-</div></div>
+          <div class="metric-box"><div class="metric-label">KL 散度 $D_{\text{KL}}(P\|Q_T)$</div><div class="metric-num" id="w1KL">-</div></div>
+          <div class="metric-box"><div class="metric-label">困惑度 $\text{PPL} = e^{H(P,Q)}$</div><div class="metric-num" id="w1PPL">-</div></div>
+          <div class="metric-box"><div class="metric-label">预测分布熵 $H(Q_T)$</div><div class="metric-num" id="w1HQ">-</div></div>
+        </div>
+      </div>
+
+      <h3 id="mod1-2">1.2 Transformer 核心组件的数学剖析</h3>
+      <p>
+        现代 Decoder-only Transformer（Llama / Qwen / DeepSeek）的每一个看似“经验性”的设计，背后都有冷峻的数值稳定性与梯度几何约束。
+      </p>
+
+      <h4>1) Scaled Dot-Product Attention 为何必须除以 $\sqrt{d_k}$？</h4>
+      <p>
+        注意力打分公式 $\text{Attn}(Q, K, V) = \text{softmax}\!\left(\frac{Q K^\top}{\sqrt{d_k}}\right) V$ 中的缩放因子 $1/\sqrt{d_k}$ 是防梯度消失的第一道生命线。
+      </p>
+      <details class="derivation">
+        <summary>严格推导 1.2：内积方差膨胀证明与 Softmax 雅可比矩阵饱和坍缩</summary>
+        <div class="deriv-body">
+          <p><strong>第一步：内积方差随维度线性增长</strong>。设 $q, k \in \mathbb{R}^{d_k}$ 的各分量独立同分布，满足 $\mathbb{E}[q_i] = \mathbb{E}[k_i] = 0$ 且 $\text{Var}(q_i) = \text{Var}(k_i) = 1$。则点积 $s = q^\top k = \sum_{i=1}^{d_k} q_i k_i$ 满足：</p>
+          $$\mathbb{E}[s] = \sum_{i=1}^{d_k} \mathbb{E}[q_i]\mathbb{E}[k_i] = 0, \qquad \text{Var}(s) = \sum_{i=1}^{d_k} \text{Var}(q_i k_i) = \sum_{i=1}^{d_k} \mathbb{E}[q_i^2]\mathbb{E}[k_i^2] = d_k$$
+          <p>若不除以 $\sqrt{d_k}$，当头维度 $d_k = 128$ 时，打分标准差高达 $\sqrt{128} \approx 11.31$，任意两个随机向量间的打分差动辄达到 $20 \sim 30$。</p>
+          <p><strong>第二步：Softmax 雅可比矩阵坍缩</strong>。记概率向量 $p = \text{softmax}(z)$，求其对输入 logits $z$ 的偏导数：</p>
+          $$\frac{\partial p_i}{\partial z_j} = p_i(\delta_{ij} - p_j) \implies J_{\text{softmax}}(z) = \text{diag}(p) - p p^\top$$
+          <p>当 logits 方差为 $d_k$ 而被拉到极大值时，最大分量对应的概率 $p_{i^*} \to 1$，其余 $p_{j \neq i^*} \to 0$。代入雅可比矩阵：对角元 $p_{i^*}(1 - p_{i^*}) \to 0$，非对角元 $-p_i p_j \to 0$，整个雅可比矩阵趋近于<strong>全零矩阵</strong>！梯度在第一层 Softmax 就彻底窒息。除以 $\sqrt{d_k}$ 后，$\text{Var}(s/\sqrt{d_k}) = 1$，精准把打分稳住在 Softmax 的高敏线性工作区。</p>
+          <p><em>前沿补充</em>：在超深/超大规模训练中，即使除以 $\sqrt{d_k}$，训练中后期 $W_Q, W_K$ 范数增长仍可能引发 Attention Logit 爆炸（Loss Spike），因此 Gemma-2、Qwen3 等现代架构进一步引入 <strong>QK-Norm</strong>（对 $q, k$ 先做 RMSNorm 再点积）或 Logit Soft-Capping。</p>
+        </div>
+      </details>
+
+      <h4>2) 现代大模型四大结构基石的矩阵与梯度视角</h4>
+      <div class="card-grid">
+        <div class="mini-card">
+          <h4>Pre-Norm 残差流：恒等梯度高速公路</h4>
+          <p style="font-size:14px;">更新式 $x_{l+1} = x_l + F_l(\text{RMSNorm}(x_l))$ 展开为 $x_L = x_0 + \sum_{l=0}^{L-1} F_l(\tilde{x}_l)$。反向传播时 $\frac{\partial \mathcal{L}}{\partial x_0} = \frac{\partial \mathcal{L}}{\partial x_L}\!\left(I + \sum \frac{\partial F_l}{\partial x_0}\right)$，显式保留恒等项 $I$，梯度无需穿过主干上的归一化层即可直达底层，从根本上解决百层网络冷启动梯度消失。</p>
+        </div>
+        <div class="mini-card">
+          <h4>RMSNorm：零阶尺度不变性与球面投影</h4>
+          <p style="font-size:14px;">$\text{RMSNorm}(x) = \frac{x}{\sqrt{\frac{1}{d}\|x\|_2^2 + \varepsilon}} \odot \gamma$。对任意 $c \gt 0$ 有 $\text{RMSNorm}(cx) = \text{RMSNorm}(x)$（前向零阶齐次），反向梯度自动带 $1/c$ 因子稳定更新步长；几何上将激活投影至半径 $\sqrt{d}$ 的超球面，省去均值减法节省显存带宽。</p>
+        </div>
+        <div class="mini-card">
+          <h4>SwiGLU：门控双线性特征交互</h4>
+          <p style="font-size:14px;">$\text{SwiGLU}(x) = (\text{SiLU}(xW_g) \odot (xW_u)) W_d$。相比普通 ReLU/GELU 逐元素单通道非线性，逐元素乘积引入了输入特征间的<strong>二阶双线性乘法门控</strong>，表达能力更强；中间维度按 $\frac{8}{3}d$ 缩放，在保持总参数量与 FLOPs 恒定下稳定降 Loss。</p>
+        </div>
+        <div class="mini-card">
+          <h4>GQA → MLA：低秩压缩与矩阵吸收</h4>
+          <p style="font-size:14px;">解码期显存带宽受制于 KV Cache。GQA 让多个 Query 头共享一组 KV；DeepSeek <strong>MLA</strong> 更进一步将 KV 联合投影到低秩潜空间 $c_t^{KV} = W^{DKV} h_t$，推理时利用结合律 $(q^\top W^{UK}) c_t^{KV}$ 将解压矩阵直接<strong>吸收进 $W^Q$</strong>，无解压开销省下 90%+ 缓存！</p>
+        </div>
+      </div>
+
+      <h3 id="mod1-3">1.3 RoPE（旋转位置编码）完整数学推导与长上下文外推</h3>
+      <p>
+        绝对位置编码 $x_m + p_m$ 会把语义和位置在加法中混为一谈，且难以泛化到训练长度之外。苏剑林提出的 <strong>RoPE（Rotary Position Embedding）</strong> 从一个纯粹的函数方程出发：
+      </p>
+      <p style="text-align:center; font-weight:600; color:var(--accent);">
+        能否找到位置变换 $f(q, m)$ 与 $f(k, n)$，使两者内积 $\langle f(q, m), f(k, n) \rangle$ 严格只依赖相对位置 $m - n$？
+      </p>
+
+      <details class="derivation">
+        <summary>严格推导 1.3：从复数乘法到 $d$ 维块对角旋转矩阵 $R_{\Theta, m}^d$ 与长程衰减</summary>
+        <div class="deriv-body">
+          <p><strong>第一步：二维复平面求解</strong>。先考虑 $d=2$，将二维实向量 $q = (q_1, q_2)^\top$ 同构为复数 $q_1 + i q_2$。两个二维向量的实数内积恰等于复数共轭乘积的实部：$\langle a, b \rangle = \text{Re}[a b^*]$。设 $f(q, m) = q e^{i m \theta}$，$f(k, n) = k e^{i n \theta}$（保持向量模长严格不变的单位圆旋转），验证内积：</p>
+          $$\langle f(q, m), f(k, n) \rangle = \text{Re}\!\left[(q e^{i m \theta})(k e^{i n \theta})^*\right] = \text{Re}\!\left[q k^* e^{i(m - n)\theta}\right]$$
+          <p>结果<strong>精确地只依赖 $q, k$ 与相对位移 $m - n$</strong>！将其还原为实矩阵形式，即二维正交旋转矩阵：</p>
+          $$f(q, m) = \begin{pmatrix} \cos m\theta & -\sin m\theta \\ \sin m\theta & \cos m\theta \end{pmatrix} \begin{pmatrix} q_1 \\ q_2 \end{pmatrix} = R_2(m\theta)\, q$$
+          <p><strong>第二步：推广至偶数维 $d$</strong>。将 $d$ 维向量两两分组为 $d/2$ 个互不干扰的二维复平面，每个子平面赋予几何级数递减的角频率 $\theta_j = \text{base}^{-2j/d}$（$j = 0, 1, \dots, d/2 - 1$，经典 $\text{base} = 10000$，长上下文模型常扩至 $500000$ 或 $10^6$），构成块对角正交矩阵 $R_{\Theta, m}^d = \text{diag}(R_2(m\theta_0), \dots, R_2(m\theta_{d/2-1}))$。由正交矩阵性质 $(R_{\Theta, m}^d)^\top R_{\Theta, n}^d = R_{\Theta, n-m}^d$，立刻得到全局相对位置不变性：</p>
+          $$(R_{\Theta, m}^d q)^\top (R_{\Theta, n}^d k) = q^\top R_{\Theta, n - m}^d k$$
+          <p><strong>第三步：长程衰减性质（Abel 变换直觉）</strong>。记第 $j$ 对复数乘积 $h_j = q^{(j)} (k^{(j)})^*$，内积可写为 $\text{Re}\sum_{j=0}^{d/2-1} h_j e^{i \Delta \theta_j}$（$\Delta = m - n$）。利用 Abel 分部求和法可将上界写成 $\max_j |h_{j+1}-h_j| \sum_{j} \left|\sum_{r=0}^j e^{i\Delta\theta_r}\right|$。由于 $\theta_j$ 跨越多个数量级，当相对距离 $|\Delta|$ 增大时，不同频率的单位圆相量 $e^{i\Delta \theta_r}$ 迅速失相、相干抵消，使注意力内积的期望包络自然呈现<strong>随相对距离增大而衰减</strong>的局部归纳偏置。</p>
+        </div>
+      </details>
+
+      <h4>长上下文外推的频率数学：PI vs NTK-Aware vs YaRN</h4>
+      <p>
+        RoPE 每个二维通道的波长为 $\lambda_j = \frac{2\pi}{\theta_j} = 2\pi \cdot \text{base}^{2j/d}$。高频维度（$j$ 小，波长远小于训练长度 $L_{\text{orig}}$）像钟表的秒针，负责捕捉相邻词的精细句法；低频维度（$j$ 大，波长大于 $L_{\text{orig}}$）像时针，只旋转了不到一圈，在推理超长文本 $s \cdot L_{\text{orig}}$ 时会踏入从未见过的相位禁区！
+      </p>
+      <ul>
+        <li><strong>Position Interpolation (PI)</strong>：粗暴将所有频率等比除以缩放因子 $s$（$\theta_j' = \theta_j / s$）。虽解决了低频越界，却把高频秒针拉慢了 $s$ 倍，导致局部近距分辨力退化。</li>
+        <li><strong>NTK-Aware 缩放</strong>：保持最高频 $\theta_0 = 1$ 基本不动，通过把基数放大为 $\text{base}' = \text{base} \cdot s^{\frac{d}{d-2}}$，让低频拉长约 $s$ 倍而高频几乎无损，相当于对不同频率做非线性插值。</li>
+        <li><strong>YaRN（Yet another RoPE extensioN）</strong>：定义通道在原训练长度内转过的圈数 $r_j = L_{\text{orig}} / \lambda_j$，精确划分为三段：高频区（$r_j \gt \beta$）<strong>完全不插值</strong>；低频区（$r_j \lt \alpha$）<strong>完全插值 $\theta_j / s$</strong>；中频区做线性斜坡混合；再额外将注意力打分乘以温度补偿系数 $\frac{1}{t} = (0.1 \ln s + 1)^2$ 以修复超长序列下 Softmax 熵增。</li>
+      </ul>
+
+<pre><code># PyTorch 工业级极简 RoPE 实现（利用两两旋转的实数恒等展开，避免复数算子兼容问题）
+def apply_rope(x, cos, sin):
+    # x: [B, H, T, D], cos/sin: [1, 1, T, D//2]
+    x_even, x_odd = x[..., 0::2], x[..., 1::2]
+    out_even = x_even * cos - x_odd * sin
+    out_odd  = x_even * sin + x_odd * cos
+    return torch.stack((out_even, out_odd), dim=-1).flatten(-2)</code></pre>
+
+      <!-- Interactive Widget 2 -->
+      <div class="widget-card" id="widget2">
+        <div class="widget-header">
+          <div class="widget-title">🧪 交互实验 2：RoPE 2D 复平面旋转与相对内积不变性验证器</div>
+          <span class="widget-badge">左：复平面相位旋转 · 右：多频长程衰减曲线</span>
+        </div>
+        <div class="btn-group">
+          <button class="w-btn" id="w2ShiftBtn">⏩ 同步平移 (m+4, n+4) 验证内积不变</button>
+          <button class="w-btn" id="w2SameBtn">📍 令 m = n（零相对距离）</button>
+          <button class="w-btn" id="w2FarBtn">🔭 拉开远距 (m=28, n=2)</button>
+        </div>
+        <div class="controls-grid">
+          <div class="control-item">
+            <div class="control-label"><span>Query 位置 $m$</span><span class="control-val" id="w2MVal">8</span></div>
+            <input type="range" id="w2M" min="0" max="32" step="1" value="8" />
+          </div>
+          <div class="control-item">
+            <div class="control-label"><span>Key 位置 $n$</span><span class="control-val" id="w2NVal">3</span></div>
+            <input type="range" id="w2N" min="0" max="32" step="1" value="3" />
+          </div>
+          <div class="control-item">
+            <div class="control-label"><span>通道索引 $j$（决定转速 $\theta_j$）</span><span class="control-val" id="w2JVal">4</span></div>
+            <input type="range" id="w2J" min="0" max="15" step="1" value="4" />
+          </div>
+          <div class="control-item">
+            <div class="control-label"><span>语义初始夹角 $\phi_0$</span><span class="control-val" id="w2PhiVal">20°</span></div>
+            <input type="range" id="w2Phi" min="-180" max="180" step="5" value="20" />
+          </div>
+        </div>
+        <canvas class="lab-canvas" id="w2Canvas" height="270"></canvas>
+        <div class="metrics-row">
+          <div class="metric-box"><div class="metric-label">相对位移 $m - n$</div><div class="metric-num" id="w2Delta">-</div></div>
+          <div class="metric-box"><div class="metric-label">通道频率 $\theta_j$ (rad/pos)</div><div class="metric-num" id="w2Theta">-</div></div>
+          <div class="metric-box"><div class="metric-label">2D 旋转后内积 $q_m^\top k_n$</div><div class="metric-num" id="w2Dot">-</div></div>
+          <div class="metric-box"><div class="metric-label">64D 合成衰减包络</div><div class="metric-num" id="w2Decay">-</div></div>
+        </div>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- MODULE 2 -->
+      <!-- =================================================================== -->
+      <h2 id="mod2"><span class="sec-num">02</span> 预训练动力学、Loss-能力映射与 Scaling Laws</h2>
+
+      <h3 id="mod2-1">2.1 为什么单卡从零预训练（<code>nanochat</code> 286M @ L20A）是最佳数学实验场？</h3>
+      <p>
+        纸上谈兵一百遍，不如亲手把一个模型从随机噪声 $\mathcal{L}_0 = \ln V$ 训到能流畅对话。Andrej Karpathy 的 <code>nanochat</code>（典型单卡配置约 <strong>286M 参数</strong>）配合一张 <strong>NVIDIA L20A（48GB 显存）</strong>，恰好处于“算得起、装得下、能涌现”的黄金甜点区。我们先来算清它的<strong>显存与算力硬账本</strong>：
+      </p>
+      <ul>
+        <li><strong>静态显存账本（混合精度 AdamW）</strong>：BF16 权重副本（$2N$ 字节）+ FP32 Master 权重（$4N$）+ BF16/FP32 梯度（$2N \sim 4N$）+ AdamW 一阶矩 $m_t$（FP32, $4N$）+ 二阶矩 $v_t$（FP32, $4N$），合计约 <strong>$16 \sim 18\text{ bytes/param}$</strong>。对 $N = 286\text{M}$，静态参数与优化器状态仅占 <strong>$4.58 \sim 5.15\text{ GB}$</strong>！剩余超过 40GB 显存配合 FlashAttention-2（把 $O(T^2)$ 注意力激活压成 $O(T)$）与激活重计算，足以在单卡 L20A 上优雅地跑起大 Batch 全流程预训练。</li>
+        <li><strong>训练算力账本（$C \approx 6ND$ 法则）</strong>：对任意线性层 $Y = X W$（$X \in \mathbb{R}^{B\times d_{\text{in}}}, W \in \mathbb{R}^{d_{\text{in}}\times d_{\text{out}}}$），前向矩阵乘需 $2 B d_{\text{in}} d_{\text{out}}$ 次浮点运算（乘加各算 1 FLOP），即每个参数每个 token 耗 <strong>$2$ FLOPs</strong>；反向传播需分别计算输入梯度 $\nabla_X = \nabla_Y W^\top$（$2$ FLOPs）与权重梯度 $\nabla_W = X^\top \nabla_Y$（$2$ FLOPs），合计每个参数每个 token 精确消耗 <strong>$6$ FLOPs</strong>（长上下文下加上注意力 $12 L d T^2$ 项）。因此全量 Chinchilla 最优预训练（$D \approx 20 N \approx 5.72\text{B}$ tokens）总算力为：
+          $$C \approx 6 \times (2.86 \times 10^8) \times (5.72 \times 10^9) \approx 9.82 \times 10^{18}\text{ FLOPs} \;(\approx 9.82\text{ EFLOPs})$$
+          在单张 L20A（BF16 有效算力约 $50 \sim 60\text{ TFLOPS}$）上约需 <strong>$45 \sim 55$ 小时</strong>；若用于算法实验验证（如跑 1.5B tokens），不到 14 小时即可完整观测 Loss 幂律、LR 退火跃升与指令跟随涌现。</li>
+      </ul>
+
+      <h3 id="mod2-2">2.2 Loss 下降与模型能力演进的数学规律</h3>
+      <ol>
+        <li><strong>第 0 步黄金健康检验：$\mathcal{L}_0 = \ln V$</strong>。当输出层权重以小方差对称初始化时，第 0 步所有词表位置的 logits 近似全 0，Softmax 输出严格均匀分布 $q(v) = 1/V$，故初始交叉熵必精确落于：
+          $$\mathcal{L}_0 = -\ln\frac{1}{V} = \ln V$$
+          例如词表 $V = 32768 \implies \mathcal{L}_0 = 10.397$；$V = 50257 \implies 10.825$；$V = 65536 \implies 11.090$。<strong>排障铁律</strong>：如果你从零起训时第 0 步 Loss 飙到 15 或低到 5，不必等第二个 Step，立刻排查初始化方差、词表 ID 越界或 Label Shift 掩码 Bug！</li>
+        <li><strong>Loss 演进三阶段解剖</strong>：
+          <ul>
+            <li><em>阶段 I · 极速坍塌期（$\ln V \to \sim 6.5$）</em>：几百步内模型迅速学完词表的一元边际频率（Unigram Entropy），把生僻词概率压到近零。</li>
+            <li><em>阶段 II · 幂律稳步下降期（$6.5 \to \sim 2.0$）</em>：在双对数坐标下 $\mathcal{L}(C) - E$ 呈精确直线，模型按统计显著性由浅入深依次吸收局部搭配、句法树、世界知识、多跳逻辑与代码结构。</li>
+            <li><em>阶段 III · 不可约熵墙 $E$</em>：自然语言存在固有随机性（如小说下一句人名或日期无法唯一确定），损失渐近趋近于真实语言熵墙 $E$（随分词粒度不同约 $1.6 \sim 1.8\text{ nats}$）。</li>
+          </ul>
+        </li>
+      </ol>
+
+      <div class="callout callout-intuition">
+        <div class="callout-title">💡 核心解惑：为何 Loss 从 3.0 降到 2.2 看似“微不足道”，模型能力却发生阶跃式质变？</div>
+        <p>很多初涉预训练的同学都会疑惑：Loss 从 10.8 降到 3.0 降了 7.8 还在胡言乱语，为什么从 3.0 降到 2.2 只降了 0.8，模型突然就能写代码、做推理了？背后有两条冷峻的数学定律：</p>
+        <ul>
+          <li><strong>指数放大律（连乘效应）</strong>：生成一条 $L = 50$ 个 token 的完整正确推理链，其联合概率等于每步条件概率的连乘：$P(\text{整句正确}) = \prod_{t=1}^L p_t = \exp(-L \cdot \bar{\mathcal{L}})$。当平均每步 Loss 从 $3.0$ 降至 $2.2$，单步平均概率仅提升 $e^{0.8} \approx 2.23\times$，但 50 步连乘的成功概率暴涨了 $\exp(50 \times 0.8) = e^{40} \approx \mathbf{2.35 \times 10^{17}}$ 倍！</li>
+          <li><strong>组合搜索空间坍缩 + 非线性任务阈值</strong>：$\mathcal{L} = 3.0 \to 2.2$ 对应困惑度从 $\text{PPL} = 20.1 \to 9.0$，每一步的歧义分支削减超过一半；当下游评测采用“全对才给分（Exact Match / Pass@1）”的非线性阶跃指标时，底层的平滑指数增长必然表现为宏观上的“能力突然涌现”（Schaeffer et al., NeurIPS 2023）。</li>
+        </ul>
+      </div>
+
+      <h3 id="mod2-3">2.3 Chinchilla Scaling Laws 的拉格朗日推导与现代“过训练”经济学</h3>
+      <p>
+        DeepMind 的 Hoffmann 等人（Chinchilla, 2022）通过对 400+ 个不同规模模型的系统拟合，建立了著名的双因子参数化损失方程：
+        $$L(N, D) = E + \frac{A}{N^\alpha} + \frac{B}{D^\beta}$$
+        其中 $E \approx 1.69$ 为不可约熵，$A \approx 406.4, B \approx 410.7, \alpha \approx 0.34, \beta \approx 0.28$。给定固定的预训练算力预算 $C = 6ND$，究竟该把算力砸向更大的模型 $N$，还是更多的数据 $D$？
+      </p>
+
+      <details class="derivation">
+        <summary>严格推导 2.1：拉格朗日乘子法求解 Chinchilla 最优 $(N_{\text{opt}}, D_{\text{opt}})$ 分配比例</summary>
+        <div class="deriv-body">
+          <p>构造带等式约束 $6ND - C = 0$ 的拉格朗日函数：</p>
+          $$\mathcal{J}(N, D, \lambda) = E + A N^{-\alpha} + B D^{-\beta} + \lambda(6 N D - C)$$
+          <p>分别对 $N, D$ 求偏导并令其为 0：</p>
+          $$\frac{\partial \mathcal{J}}{\partial N} = -\alpha A N^{-\alpha - 1} + 6\lambda D = 0 \implies 6\lambda ND = \alpha A N^{-\alpha}$$
+          $$\frac{\partial \mathcal{J}}{\partial D} = -\beta B D^{-\beta - 1} + 6\lambda N = 0 \implies 6\lambda ND = \beta B D^{-\beta}$$
+          <p>两式左侧完全相同，立刻得到<strong>边际收益均衡条件</strong>：$\alpha A N^{-\alpha} = \beta B D^{-\beta}$，即 $N^\alpha = \frac{\alpha A}{\beta B} D^\beta$。将其代入算力约束 $ND = C/6$，解出最优幂律分配：</p>
+          $$N_{\text{opt}}(C) = G \left(\frac{C}{6}\right)^a, \qquad D_{\text{opt}}(C) = G^{-1}\left(\frac{C}{6}\right)^b$$
+          <p>其中 $a = \frac{\beta}{\alpha + \beta},\; b = \frac{\alpha}{\alpha + \beta},\; G = \left(\frac{\alpha A}{\beta B}\right)^{\frac{1}{\alpha + \beta}}$。代入经验拟合值（约 $\alpha \approx \beta$），得到 $a \approx b \approx 0.5$——这意味着<strong>算力每扩大 4 倍，参数量 $N$ 和数据量 $D$ 应各扩大约 2 倍</strong>，且在数十亿到千亿量级区间内，最优数据参数比稳定落在著名的 <strong>$D_{\text{opt}} \approx 20 N_{\text{opt}}$</strong> 附近（例如 286M 对应 ~5.7B tokens，70B 对应 ~1.4T tokens）。</p>
+        </div>
+      </details>
+
+      <div class="callout callout-correction">
+        <div class="callout-title">⚖️ 现代“过训练（Over-training）”经济学：为什么 Llama-3 8B 要喂 15T tokens？</div>
+        <p>Chinchilla 求解的仅仅是<strong>“单次预训练算力 $C_{\text{train}} = 6ND$ 最小化”</strong>。但现实中像 Llama-3 8B、Qwen3-4B/8B 这样的基础模型上线后会被数百万开发者调用，全生命周期服务 $D_{\text{infer}}$（常达数十万亿级）推理 token！由于自回归推理每 token 约耗 $2N$ FLOPs，真正的全局目标应是最小化<strong>训练 + 推理总成本</strong>：</p>
+        $$C_{\text{total}} = 6 N D_{\text{train}} + 2 N D_{\text{infer}} = 2N(3 D_{\text{train}} + D_{\text{infer}})$$
+        <p>一旦 $D_{\text{infer}} \gg D_{\text{train}}$，把参数量 $N$ 做小一倍就能让未来几年的推理账单直接腰斩！因此工业界故意打破 $D=20N$，对小尺寸模型疯狂<strong>过训练到 $D/N \approx 500 \sim 2000$</strong>（如 Llama-3 8B 的 $15\text{T}/8\text{B} = 1875$），用一次性可承受的预训练算力去换取未来无穷的推理低延迟与低成本。</p>
+      </div>
+
+      <h4>预训练动力学三要素</h4>
+      <ul>
+        <li><strong>LR Warmup（学习率热身）</strong>：训练初始阶段参数位于损失曲面的高曲率陡坡，且 Adam 的二阶矩滑动平均 $v_t$ 在前几十步尚未准确捕获梯度方差；线性 Warmup 把早期步长按住，避免第一步就将激活推入数值溢出区。</li>
+        <li><strong>Cosine Decay vs WSD（Warmup-Stable-Decay）</strong>：经典 Cosine 调度必须提前锁死总训练步数 $T$，中途想加数据续训极其尴尬；MiniCPM 与 DeepSeek 普及的 <strong>WSD 调度</strong> 将训练分为「热身 → 恒定高 LR 稳态探索 → 末尾 10% 快速退火下降」，稳态期的任意 Checkpoint 既可随时分叉退火评估真实上限，也可无缝接着喂新数据无限续训！</li>
+        <li><strong>Critical Batch Size 与梯度噪声尺度（GNS）</strong>：小批量随机梯度的协方差迹与真实梯度模长平方之比 $B_{\text{crit}} = \frac{\text{tr}(\Sigma)}{\|\nabla L\|_2^2}$ 刻画了当前步的信噪比边界。当 $B \ll B_{\text{crit}}$ 时，扩大 Batch Size 近似线性加速收敛；一旦 $B \gg B_{\text{crit}}$，再堆卡加 Batch 几乎不再减少所需优化步数，多出来的算力纯属浪费（且在训练中后期随着梯度变小，$B_{\text{crit}}$ 会增大，因此前沿预训练常采用 <em>Batch Size Warmup</em>）。</li>
+      </ul>
+
+      <!-- Interactive Widget 3 -->
+      <div class="widget-card" id="widget3">
+        <div class="widget-header">
+          <div class="widget-title">🧪 交互实验 3：Chinchilla Scaling Law &amp; nanochat 286M 预训练算力估算器</div>
+          <span class="widget-badge">左：Loss 演进曲线 · 右：N-D 相图与过训练区</span>
+        </div>
+        <div class="btn-group">
+          <button class="w-btn active" data-preset="nanochat">nanochat 286M (5.7B tok)</button>
+          <button class="w-btn" data-preset="gpt2">GPT-2 124M (2.5B tok)</button>
+          <button class="w-btn" data-preset="llama3">Llama-3 8B (15T 过训练)</button>
+          <button class="w-btn" data-preset="chinchilla">Chinchilla 70B (1.4T 最优)</button>
+        </div>
+        <div class="btn-group" id="w3HwBtns">
+          <button class="w-btn active" data-tflops="55" data-hw="单卡 L20A (55 TF 有效)">单卡 L20A</button>
+          <button class="w-btn" data-tflops="440" data-hw="8×L20A (440 TF)">8×L20A</button>
+          <button class="w-btn" data-tflops="3600" data-hw="8×H100 (3.6 PF)">8×H100</button>
+        </div>
+        <div class="controls-grid">
+          <div class="control-item">
+            <div class="control-label"><span>模型参数量 $N$</span><span class="control-val" id="w3NVal">286M</span></div>
+            <input type="range" id="w3N" min="-1.3" max="2.0" step="0.01" value="-0.5436" />
+          </div>
+          <div class="control-item">
+            <div class="control-label"><span>训练数据量 $D$ (Tokens)</span><span class="control-val" id="w3DVal">5.72B</span></div>
+            <input type="range" id="w3D" min="-0.3" max="4.3" step="0.01" value="0.7574" />
+          </div>
+        </div>
+        <canvas class="lab-canvas" id="w3Canvas" height="275"></canvas>
+        <div class="metrics-row">
+          <div class="metric-box"><div class="metric-label">总算力 $C \approx 6ND$</div><div class="metric-num" id="w3Flops">-</div></div>
+          <div class="metric-box"><div class="metric-label">$D/N$ 比率（状态）</div><div class="metric-num" id="w3Ratio">-</div></div>
+          <div class="metric-box"><div class="metric-label">预测 Loss / PPL</div><div class="metric-num" id="w3Loss">-</div></div>
+          <div class="metric-box"><div class="metric-label">静态显存 (16B/p)</div><div class="metric-num" id="w3Mem">-</div></div>
+          <div class="metric-box"><div class="metric-label" id="w3TimeLbl">单卡 L20A 预估耗时</div><div class="metric-num" id="w3Time">-</div></div>
+        </div>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- MODULE 3 -->
+      <!-- =================================================================== -->
+      <h2 id="mod3"><span class="sec-num">03</span> 最优化理论全家桶：约束优化、流形优化与 AdamW / Muon</h2>
+
+      <h3 id="mod3-1">3.1 凸优化、条件数与约束优化（Lagrange / KKT / 对偶）</h3>
+      <p>
+        虽然神经网络损失曲面高度非凸，但局部二阶近似、信任域步长（TRPO/PPO）、KL 约束对齐（DPO）乃至 Muon 的谱范数最速下降，全部建立在经典凸优化与约束优化的坚实骨架之上。
+      </p>
+      <ul>
+        <li><strong>$L$-光滑、$\mu$-强凸与条件数 $\kappa$</strong>：若目标函数二阶可微且特征值满足 $\mu I \preceq \nabla^2 f(x) \preceq L I$（$0 \lt \mu \le L$），则定义 <strong>Hessian 条件数</strong> $\kappa = L / \mu$。几何上，$\kappa$ 是等高线椭圆最长轴与最短轴平方之比。在最速梯度下降下，误差按 $\left(\frac{\kappa - 1}{\kappa + 1}\right)^t$ 收缩：一旦 $\kappa = 10^4$（狭长峡谷），梯度垂直于等高线，在陡峭侧壁疯狂锯齿震荡、沿谷底龟速蠕动！引入 Polyak 重球动量 / Nesterov 加速后，惯性抵消高频震荡、累加谷底同向梯度，收敛因子跃升为最优一阶下界 $\left(\frac{\sqrt{\kappa} - 1}{\sqrt{\kappa} + 1}\right)^t$。</li>
+        <li><strong>拉格朗日乘子法（等式约束）</strong>：对于 $\min_x f(x)\text{ s.t. } h(x) = 0$，极值点处目标等高线必与约束流形相切，即两者的法向量共线：$\nabla f(x^*) + \lambda \nabla h(x^*) = 0$。</li>
+        <li><strong>KKT 条件（Karush-Kuhn-Tucker，不等式约束完整四要素）</strong>：对一般规划 $\min_x f(x)\text{ s.t. } g_i(x) \le 0,\; h_j(x) = 0$，构造 $\mathcal{L}(x, \mu, \lambda) = f(x) + \sum_i \mu_i g_i(x) + \sum_j \lambda_j h_j(x)$，一阶必要条件（凸问题+Slater 条件下亦为充要条件）为：
+          <ol>
+            <li><strong>平稳性（Stationarity）</strong>：$\nabla_x \mathcal{L}(x^*, \mu^*, \lambda^*) = \nabla f(x^*) + \sum_i \mu_i^* \nabla g_i(x^*) + \sum_j \lambda_j^* \nabla h_j(x^*) = 0$；</li>
+            <li><strong>原始可行性（Primal Feasibility）</strong>：$g_i(x^*) \le 0,\; h_j(x^*) = 0$；</li>
+            <li><strong>对偶可行性（Dual Feasibility）</strong>：$\mu_i^* \ge 0$（不等式约束的法向反作用力只能向可行域内部推，不能往外拽！）；</li>
+            <li><strong>互补松弛条件（Complementary Slackness）</strong>：$\mu_i^* g_i(x^*) = 0$。其几何意义极其深刻：<strong>要么约束被激活（$g_i(x^*) = 0$，解顶在边界墙上，墙施加非负支持力 $\mu_i^* \ge 0$），要么约束松弛（$g_i(x^*) \lt 0$，解在内部，墙没碰到故 $\mu_i^* = 0$ 彻底退场）</strong>。</li>
+          </ol>
+        </li>
+        <li><strong>对偶理论（Weak/Strong Duality &amp; Slater 条件）</strong>：交换极大极小顺序总满足<strong>弱对偶</strong>：
+          $$d^* = \max_{\mu \ge 0, \lambda} \min_x \mathcal{L}(x, \mu, \lambda) \le \min_x \max_{\mu \ge 0, \lambda} \mathcal{L}(x, \mu, \lambda) = p^*$$
+          当原问题为凸规划且满足 <strong>Slater 条件</strong>（存在严格可行内点 $x_0$ 使 $g_i(x_0) \lt 0$）时，<strong>强对偶成立（$d^* = p^*$，对偶间隙为零）</strong>。对偶视角在 AI 历史上催生了三次里程碑式突破：① <strong>SVM 对偶</strong>（借助互补松弛导出稀疏支持向量与核技巧）；② <strong>WGAN Kantorovich-Rubinstein 对偶</strong>（把难算的最优传输推土机距离 $W_1(P, Q)$ 转化为 1-Lipschitz 判别器期望差 $\sup_{\|f\|_L \le 1}\mathbb{E}_P[f] - \mathbb{E}_Q[f]$）；③ <strong>模块 6 的 RLHF 闭式解与 DPO</strong>！</li>
+      </ul>
+
+      <h3 id="mod3-2">3.2 自适应优化与二阶信息几何：Adam → AdamW → 自然梯度</h3>
+      <p>
+        Transformer 不同模块（Embedding、QKV、MLP、LayerNorm）的梯度量级相差数个数量级，纯 SGD 难以兼顾所有层的曲率。自适应优化器（RMSProp / Adam）为每个标量维护梯度一阶矩 $m_t$ 与平方二阶矩 $v_t$：
+        $$m_t = \beta_1 m_{t-1} + (1 - \beta_1) g_t, \qquad v_t = \beta_2 v_{t-1} + (1 - \beta_2) g_t \odot g_t$$
+        经冷启动偏差修正 $\hat m_t = m_t/(1-\beta_1^t),\; \hat v_t = v_t/(1-\beta_2^t)$ 后，按 $\Delta \theta_t = -\eta \frac{\hat m_t}{\sqrt{\hat v_t} + \varepsilon}$ 更新。从曲率视角看，$\text{diag}(\hat v_t)$ 本质是对角近似的<strong>经验 Fisher 信息矩阵（Empirical Fisher）</strong>，除以 $\sqrt{\hat v_t}$ 相当于把各坐标轴拉成近似同曲率，大幅压低有效条件数 $\kappa$！
+      </p>
+
+      <details class="derivation">
+        <summary>严格推导 3.1：为何在 Adam 中 L2 正则 $\neq$ 解耦权重衰减（AdamW）？</summary>
+        <div class="deriv-body">
+          <p>在纯 SGD 中，损失函数加 L2 正则 $\tilde{\mathcal{L}}(\theta) = \mathcal{L}(\theta) + \frac{\lambda}{2}\|\theta\|_2^2$ 后梯度为 $\tilde g_t = g_t + \lambda \theta_t$，更新 $\theta_{t+1} = \theta_t - \eta(g_t + \lambda \theta_t) = (1 - \eta\lambda)\theta_t - \eta g_t$，L2 正则与权重衰减<strong>严格等价</strong>。</p>
+          <p>但在 Adam 中，若将 $\lambda \theta_t$ 直接混入梯度 $\tilde g_t$，它会被送入动量与自适应分母 $\sqrt{\hat v_t}$：</p>
+          $$\theta_{t+1}^{\text{Adam+L2}} = \theta_t - \eta \frac{\hat m_t}{\sqrt{\hat v_t} + \varepsilon} - \eta \lambda \frac{\theta_t}{\sqrt{\hat v_t} + \varepsilon}$$
+          <p>灾难出现了：<strong>历史梯度越大的权重，$\sqrt{\hat v_t}$ 越大，受到的正则衰减反而越弱</strong>！Loshchilov &amp; Hutter（ICLR 2019）提出的 <strong>AdamW</strong> 将权重衰减彻底从自适应梯度缩放中解耦出来：</p>
+          $$\theta_{t+1}^{\text{AdamW}} = (1 - \eta \lambda)\theta_t - \eta \frac{\hat m_t}{\sqrt{\hat v_t} + \varepsilon}$$
+          <p>这不仅恢复了各向同性的先验收缩，也让权重衰减与学习率的尺度配合变得稳定可预测，成为整个 LLM 时代长达七年的统治级默认优化器。</p>
+        </div>
+      </details>
+
+      <h4>二阶优化与信息几何直觉：牛顿法、自然梯度与 K-FAC / Shampoo</h4>
+      <ul>
+        <li><strong>牛顿法（$\Delta\theta = -H^{-1}g$）</strong>：利用局部二阶泰勒展开直接一步跳到二次碗底，具备局部二次收敛速度；但在十亿参数网络中求逆 Hessian 需 $O(N^3)$ 算力，且非凸鞍点处 $H$ 非正定会把参数往鞍点上吸。</li>
+        <li><strong>自然梯度（Natural Gradient, Amari）</strong>：参数空间里的欧氏距离 $\|\Delta\theta\|_2$ 对网络重参数化极其敏感；真正有意义的是<strong>模型输出概率分布移动了多少</strong>！若在 KL 散度球 $D_{\text{KL}}(p_\theta \,\|\, p_{\theta+\Delta\theta}) \le \epsilon$ 约束下求最速下降，将 KL 做二阶泰勒展开 $D_{\text{KL}} \approx \frac{1}{2}\Delta\theta^\top F \Delta\theta$（其中 $F = \mathbb{E}[\nabla \log p_\theta \nabla \log p_\theta^\top]$ 为 <strong>Fisher 信息矩阵</strong>），由拉格朗日乘子法即得<strong>自然梯度方向 $\Delta\theta \propto -F^{-1} g$</strong>。它对参数空间的任意可逆坐标变换保持不变！</li>
+        <li><strong>K-FAC 与 Shampoo</strong>：利用线性层 $Y = W X$ 的权重梯度外积结构 $G = \delta x^\top$，将庞大的 $(mn) \times (mn)$ 曲率矩阵近似分解为左右两个小矩阵的 Kronecker 积 $L \otimes R$（$L \in \mathbb{R}^{m\times m}, R \in \mathbb{R}^{n\times n}$），把 $O((mn)^3)$ 求逆坍缩为 $O(m^3 + n^3)$，直接启发了下一代矩阵感知优化器 Muon！</li>
+      </ul>
+
+      <h3 id="mod3-3">3.3 流形优化与前沿大模型优化器 Muon 深度推导</h3>
+      <p>
+        在第 6 讲中我们看到，当参数受限于正交群 $O(n)$ 或 Stiefel 流形时，需要在切空间投影后沿测地线做 Retraction。而在 2024–2025 年席卷预训练前沿的 <strong>Muon（MomentUm Orthogonalized by Newton-Schulz）</strong> 优化器，则以极其优雅的矩阵分析视角回答了一个被 AdamW 忽视多年的根本问题：<strong>线性层权重 $W \in \mathbb{R}^{m \times n}$ 是矩阵算子，不是拍平的一维标量袋！</strong>
+      </p>
+      <p>
+        AdamW 逐元素除以 $\sqrt{\hat v_{ij}}$，本质上近似在 $L_\infty$ 范数（逐元素符号函数）下找最速下降，完全无视行列之间的谱耦合；而深度网络中某一层激活的变化幅度 $\Delta y = \Delta W \cdot x$，其最坏放大倍数恰恰由矩阵的<strong>谱范数（最大奇异值） $\|\Delta W\|_2 = \sigma_{\max}(\Delta W)$</strong> 决定！
+      </p>
+
+      <details class="derivation">
+        <summary>严格推导 3.2：Muon 第一性原理——谱范数最速下降为何精确导出极因子 $U V^\top$？</summary>
+        <div class="deriv-body">
+          <p>考虑对单个 2D 权重矩阵 $W \in \mathbb{R}^{m \times n}$，在动量梯度矩阵 $G \in \mathbb{R}^{m \times n}$ 方向上寻找一阶泰勒展开下降最快的更新量 $\Delta W$，但将信任域从欧氏球改为<strong>矩阵谱范数球</strong> $\|\Delta W\|_2 \le \eta$：</p>
+          $$\Delta W^* = \arg\min_{\|\Delta W\|_2 \le \eta} \langle G, \Delta W \rangle_F = \arg\min_{\|\Delta W\|_2 \le \eta} \text{Tr}(G^\top \Delta W)$$
+          <p>对动量矩阵 $G$ 做紧致奇异值分解 $G = U \Sigma V^\top$，其中 $U \in \mathbb{R}^{m\times r}, V \in \mathbb{R}^{n\times r}$ 列正交，$\Sigma = \text{diag}(\sigma_1, \dots, \sigma_r)$ 为非负奇异值。由 <strong>冯·诺依曼迹不等式（von Neumann's Trace Inequality）</strong>：</p>
+          $$\text{Tr}(G^\top \Delta W) \ge -\sum_{i=1}^{r} \sigma_i(G)\,\sigma_i(\Delta W) \ge -\eta \sum_{i=1}^{r} \sigma_i(G) = -\eta \|G\|_*$$
+          <p>其中 $\|G\|_*$ 为核范数（谱范数的对偶范数）。要使上述两个不等式同时取等号，必须令 $\Delta W$ 的所有非零奇异值拉满至 $\eta$，且左右奇异向量与 $-G$ 完全对齐，即唯一解析最优解为<strong>极分解正交因子（Matrix Sign Function）</strong>：</p>
+          $$\Delta W^* = -\eta\, U V^\top = -\eta\, (G G^\top)^{-1/2} G = -\eta\,\text{msign}(G)$$
+          <p><strong>几何顿悟</strong>：原始梯度动量 $G$ 的奇异值往往极度长尾（前几个主奇异值比尾部大 $50 \sim 100$ 倍），普通动量步长全被主方向垄断，细粒度特征学习极其缓慢；Muon 把 $G$ 的所有非零奇异值<strong>全部拉平为 1</strong>，让处于低能量长尾子空间里的稀缺特征获得与主方向同等的更新步伐！</p>
+        </div>
+      </details>
+
+      <h4>工程奇迹：五步牛顿-舒尔茨（Newton-Schulz）多项式迭代</h4>
+      <p>
+        如果在每步训练中对每个权重矩阵求精确 SVD，GPU 算力会被瞬间拖垮。Keller Jordan 等人巧妙利用了<strong>奇数次矩阵多项式</strong>的谱保持特性：先将动量矩阵归一化 $X_0 = G / (\|G\|_F + \varepsilon)$（确保所有奇异值落入 $(0, 1]$），然后仅需循环 <strong>5 步</strong> 纯矩阵乘法：
+        $$X_{k+1} = a X_k + b (X_k X_k^\top) X_k + c (X_k X_k^\top)^2 X_k$$
+        由于 $X_0 = U \tilde{\Sigma} V^\top \implies (X_0 X_0^\top)^p X_0 = U \tilde{\Sigma}^{2p+1} V^\top$，整个多项式<strong>严格不改动左右奇异向量 $U, V$</strong>，只是把每一个奇异值独立地送进标量映射 $\varphi(\sigma) = a\sigma + b\sigma^3 + c\sigma^5$！选用调优系数 <strong>$(a, b, c) = (3.4445, -4.7750, 2.0315)$</strong>，其在零点拥有高达 $3.4445$ 的陡峭斜率，仅需 <strong>5 步 BF16 Tensor Core 矩阵乘</strong> 就能把悬殊 50 倍的奇异值全部推入 $[0.7, 1.3]$ 窄带（额外计算开销不到总训练 FLOPs 的 1%！）。
+      </p>
+
+      <div class="callout callout-ok">
+        <div class="callout-title">🚀 业界实战边界：Muon + AdamW 混合策略 &amp; Moonshot Moonlight 大规模扩展秘诀</div>
+        <ul>
+          <li><strong>为什么不能全网无脑换 Muon？</strong>Muon 专攻 <strong>2D 隐藏层线性变换矩阵</strong>（Q/K/V/O 投影、FFN 门控与上下投影）。对于 <strong>Embedding 层</strong>（每步只稀疏激活少量词行，并非稠密线性算子）、<strong>LM Head 输出层</strong>（词频长尾分布悬殊，强行正交化会破坏低频词梯度平衡）以及 <strong>1D RMSNorm / Bias</strong>，业界标配仍是 <strong>AdamW</strong>。</li>
+          <li><strong>Moonlight（月之暗面 16B MoE）大规模扩展两大补丁</strong>：早期 Muon 仅在百兆小模型验证，直接搬到十亿级大规模训练容易发散且难以复用既有超参。Moonshot 团队发现两大关键数学补丁：① <strong>解耦 Weight Decay</strong>（防止长周期训练权重谱范数无限膨胀）；② <strong>矩阵维度 RMS 匹配缩放</strong>：正交矩阵 $U V^\top \in \mathbb{R}^{m\times n}$ 的逐元素均方根为 $\sqrt{\min(m,n)/(mn)} = 1/\sqrt{\max(m,n)}$，而 AdamW 更新的经验 RMS 约 $0.2$，因此只需将 Muon 更新乘以 <strong>$0.2 \sqrt{\max(m, n)}$</strong>，即可让 Muon 直接无缝复用调好的 AdamW 学习率，在大规模预训练上实现近 <strong>2 倍的算力效率提升</strong>！</li>
+        </ul>
+      </div>
+
+<pre><code># Muon 核心：5 步牛顿-舒尔茨 BF16 极速正交化（Keller Jordan / Moonlight 工程精简版）
+@torch.compile
+def zeropower_via_newtonschulz5(G: torch.Tensor, steps: int = 5) -> torch.Tensor:
+    a, b, c = 3.4445, -4.7750, 2.0315
+    X = G.bfloat16()
+    if G.size(-2) > G.size(-1):
+        X = X.mT                     # 确保行数 <= 列数，减小 Gram 矩阵 X @ X.T 尺寸
+    X = X / (X.norm(dim=(-2, -1), keepdim=True) + 1e-7)
+    for _ in range(steps):
+        A = X @ X.mT                 # 仅需纯 GEMM，吃满 Tensor Core！
+        B = b * A + c * (A @ A)
+        X = a * X + B @ X
+    if G.size(-2) > G.size(-1):
+        X = X.mT
+    return X                         # 近似 U @ V.T；Moonlight 规模更新再乘 0.2 * sqrt(max(m, n))</code></pre>
+
+      <!-- Interactive Widget 4 -->
+      <div class="widget-card" id="widget4">
+        <div class="widget-header">
+          <div class="widget-title">🧪 交互实验 4：Muon 牛顿-舒尔茨（Newton-Schulz）正交化迭代演示器</div>
+          <span class="widget-badge">左：奇多项式映射曲线 · 右：奇异值谱“拉平”动态过程</span>
+        </div>
+        <div class="btn-group" id="w4SpecBtns">
+          <button class="w-btn active" data-spec="longtail">长尾谱 [1.0, 0.45, 0.18, 0.06, 0.02]</button>
+          <button class="w-btn" data-spec="extreme">极端病态 [1.0, 0.25, 0.05, 0.01, 0.002]</button>
+          <button class="w-btn" data-spec="mild">温和谱 [0.95, 0.78, 0.62, 0.45, 0.30]</button>
+        </div>
+        <div class="btn-group" id="w4PolyBtns">
+          <button class="w-btn active" data-poly="jordan">Keller Jordan 五次 (Muon 标配)</button>
+          <button class="w-btn" data-poly="cubic">经典三次 (1.5x - 0.5x³)</button>
+          <button class="w-btn" data-poly="exact5">标准精确五次 (1.875x - 1.25x³ + 0.375x⁵)</button>
+          <button class="w-btn" id="w4StepBtn" style="border-color:var(--accent); color:var(--accent);">▶ 单步迭代 +1</button>
+          <button class="w-btn" id="w4ResetBtn">↺ 重置 k=0</button>
+        </div>
+        <div class="controls-grid">
+          <div class="control-item">
+            <div class="control-label"><span>牛顿-舒尔茨迭代步数 $k$</span><span class="control-val" id="w4KVal">0 步（初始归一化谱）</span></div>
+            <input type="range" id="w4K" min="0" max="8" step="1" value="0" />
+          </div>
+        </div>
+        <canvas class="lab-canvas" id="w4Canvas" height="270"></canvas>
+        <div class="metrics-row">
+          <div class="metric-box"><div class="metric-label">当前步数 $k$</div><div class="metric-num" id="w4StepNum">0</div></div>
+          <div class="metric-box"><div class="metric-label">条件数 $\sigma_{\max}/\sigma_{\min}$</div><div class="metric-num" id="w4Cond">-</div></div>
+          <div class="metric-box"><div class="metric-label">最小奇异值 $\sigma_5^{(k)}$</div><div class="metric-num" id="w4MinS">-</div></div>
+          <div class="metric-box"><div class="metric-label">尾部学习速率放大</div><div class="metric-num" id="w4Boost">-</div></div>
+        </div>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- MODULE 4 -->
+      <!-- =================================================================== -->
+      <h2 id="mod4"><span class="sec-num">04</span> 表征学习、生成模型与多模态大统一</h2>
+      <p>
+        从经典统计学的 PCA，到深度生成模型 AE → VAE → Diffusion → Flow Matching，再到多模态对齐基石 CLIP，表面看算法琳琅满目，实则全部围绕同一个终极几何命题展开：<strong>如何把杂乱的高维数据流形 $p_{\text{data}}(x)$，通过可逆或可微映射与结构规整的先验几何（低维子空间、标准高斯球、单位超球面 $S^{d-1}$）建立桥梁？</strong>
+      </p>
+
+      <!-- SVG Diagram 2: Generative & Multimodal Unification -->
+      <div class="diagram-box">
+        <svg viewBox="0 0 840 350" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="生成模型与多模态大统一演进图">
+          <defs>
+            <marker id="arrAmber2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)" />
+            </marker>
+            <marker id="arrGray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--text-muted)" />
+            </marker>
+            <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--chart-b)" />
+            </marker>
+            <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--chart-c)" />
+            </marker>
+          </defs>
+          <text x="420" y="24" text-anchor="middle" font-size="14.5" font-weight="700" fill="var(--text)">表征、生成与多模态的几何大统一：子空间 → 概率流形 → 直线传输 → 超球面</text>
+
+          <!-- Top Row: PCA -> AE -> VAE -->
+          <g>
+            <rect x="24" y="44" width="166" height="92" rx="9" fill="var(--surface-2)" stroke="var(--border-strong)" />
+            <text x="107" y="64" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--accent)">1. PCA（线性子空间）</text>
+            <text x="107" y="84" text-anchor="middle" font-size="11" fill="var(--text-secondary)">SVD 截断 / 最大投影方差</text>
+            <text x="107" y="102" text-anchor="middle" font-size="11" fill="var(--text-muted)">min ‖X − XWWᵀ‖²_F</text>
+            <text x="107" y="122" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">确定性 · 线性 · 不可采样</text>
+
+            <line x1="192" y1="90" x2="216" y2="90" stroke="var(--text-muted)" stroke-width="1.6" marker-end="url(#arrGray)" />
+
+            <rect x="220" y="44" width="166" height="92" rx="9" fill="var(--surface-2)" stroke="var(--border-strong)" />
+            <text x="303" y="64" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--accent)">2. AE（非线性流形）</text>
+            <text x="303" y="84" text-anchor="middle" font-size="11" fill="var(--text-secondary)">编码器-解码器非线性瓶颈</text>
+            <text x="303" y="102" text-anchor="middle" font-size="11" fill="var(--text-muted)">min ‖x − g(f(x))‖²</text>
+            <text x="303" y="122" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">隐空间有空洞 · 泛化弱</text>
+
+            <line x1="388" y1="90" x2="412" y2="90" stroke="var(--text-muted)" stroke-width="1.6" marker-end="url(#arrGray)" />
+
+            <rect x="416" y="44" width="196" height="92" rx="9" fill="var(--surface-2)" stroke="var(--chart-d)" stroke-width="1.5" />
+            <text x="514" y="64" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--chart-d)">3. VAE（变分隐空间）</text>
+            <text x="514" y="84" text-anchor="middle" font-size="11" fill="var(--text-secondary)">最大化 ELBO + 重参数化</text>
+            <text x="514" y="102" text-anchor="middle" font-size="11" fill="var(--text-muted)">E[log p(x|z)] − KL(q(z|x)‖p(z))</text>
+            <text x="514" y="122" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">高斯正则填平空洞 · 一步生成</text>
+          </g>
+
+          <!-- Top Right: CLIP Hypersphere -->
+          <g>
+            <rect x="630" y="44" width="186" height="286" rx="10" fill="var(--surface-2)" stroke="var(--chart-c)" stroke-width="1.5" />
+            <text x="723" y="66" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--chart-c)">6. CLIP 超球面 Sᵈ⁻¹</text>
+            <text x="723" y="83" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">InfoNCE / 互信息下界</text>
+            <!-- Circle representing Hypersphere -->
+            <circle cx="723" cy="176" r="64" fill="var(--surface)" stroke="var(--chart-c)" stroke-width="1.6" stroke-dasharray="5 3" />
+            <ellipse cx="723" cy="176" rx="64" ry="20" fill="none" stroke="var(--border-strong)" stroke-width="1" />
+            <!-- Aligned positive pair -->
+            <line x1="723" y1="176" x2="770" y2="133" stroke="var(--accent)" stroke-width="2.2" marker-end="url(#arrAmber2)" />
+            <line x1="723" y1="176" x2="778" y2="145" stroke="var(--chart-b)" stroke-width="2.2" marker-end="url(#arrBlue)" />
+            <text x="772" y="126" font-size="10.5" font-weight="700" fill="var(--accent)">图 I₁</text>
+            <text x="782" y="156" font-size="10.5" font-weight="700" fill="var(--chart-b)">文 T₁</text>
+            <!-- Uniform negative pairs -->
+            <circle cx="668" cy="154" r="4.5" fill="var(--chart-d)" />
+            <circle cx="678" cy="218" r="4.5" fill="var(--chart-e)" />
+            <circle cx="755" cy="226" r="4.5" fill="var(--chart-c)" />
+            <text x="723" y="266" text-anchor="middle" font-size="11" font-weight="600" fill="var(--text)">Alignment（正对贴紧）</text>
+            <text x="723" y="284" text-anchor="middle" font-size="11" font-weight="600" fill="var(--text)">+ Uniformity（负例均匀）</text>
+            <text x="723" y="308" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">MI(I;T) ≥ log N − L_InfoNCE</text>
+          </g>
+
+          <!-- Bottom Left/Mid: Diffusion SDE vs Flow Matching Rectified ODE -->
+          <rect x="24" y="158" width="588" height="172" rx="10" fill="var(--surface-2)" stroke="var(--chart-b)" stroke-width="1.5" />
+          <text x="42" y="180" font-size="12.5" font-weight="700" fill="var(--chart-b)">4 &amp; 5. 连续时间输运：Diffusion 弯曲随机路径（SDE） vs Flow Matching 笔直最优传输（ODE）</text>
+
+          <!-- Noise cloud on left -->
+          <ellipse cx="96" cy="252" rx="44" ry="52" fill="var(--surface)" stroke="var(--border-strong)" stroke-dasharray="4 2" />
+          <text x="96" y="246" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">先验噪声</text>
+          <text x="96" y="264" text-anchor="middle" font-size="11" fill="var(--text-muted)">x₀ ~ N(0, I)</text>
+
+          <!-- Data manifold on right -->
+          <path d="M 520 202 C 562 198, 588 228, 574 260 C 562 290, 578 308, 536 312 C 504 314, 492 282, 502 248 C 510 222, 496 205, 520 202 Z"
+                fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5" />
+          <text x="537" y="252" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent)">数据流形</text>
+          <text x="537" y="270" text-anchor="middle" font-size="11" fill="var(--text-secondary)">x₁ ~ p_data</text>
+
+          <!-- Curved stochastic SDE path (Diffusion) -->
+          <path d="M 136 226 C 210 174, 282 242, 344 198 C 402 158, 446 232, 500 222"
+                fill="none" stroke="var(--chart-e)" stroke-width="2.2" stroke-dasharray="6 3" marker-end="url(#arrGray)" />
+          <text x="316" y="196" text-anchor="middle" font-size="11" font-weight="600" fill="var(--chart-e)">Diffusion SDE：弯曲随机游走（需 50–1000 步去噪）</text>
+
+          <!-- Straight Rectified Flow path -->
+          <line x1="140" y1="262" x2="494" y2="262" stroke="var(--chart-c)" stroke-width="2.8" marker-end="url(#arrGreen)" />
+          <circle cx="258" cy="262" r="4" fill="var(--chart-c)" />
+          <circle cx="376" cy="262" r="4" fill="var(--chart-c)" />
+          <text x="318" y="284" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--chart-c)">Flow Matching / Rectified Flow：xₜ = (1−t)x₀ + tx₁</text>
+          <text x="318" y="304" text-anchor="middle" font-size="11" fill="var(--text-secondary)">恒定速度场 v_θ(xₜ, t) ≈ x₁ − x₀（二阶导≈0 → 4–20 步极速生成）</text>
+        </svg>
+        <div class="diagram-caption">图 8-2：从线性 PCA 到概率流形 VAE，再演化至连续时间扩散 SDE、笔直最优传输 Flow Matching 与多模态 CLIP 超球面的统一图景。</div>
+      </div>
+
+      <h3 id="mod4-1">4.1 PCA → AE → VAE：从特征分解到变分下界（ELBO）</h3>
+      <p>
+        <strong>PCA</strong> 寻找正交投影基 $W \in \mathbb{R}^{d\times k}$ 使得投影后样本方差 $\text{Tr}(W^\top \Sigma W)$ 最大——展开重构误差 $\|X - X W W^\top\|_F^2 = \|X\|_F^2 - \text{Tr}(W^\top X^\top X W)$ 立知<strong>最大投影方差与最小线性重构误差严格等价</strong>，其全局解析解正是中心化数据矩阵 $X$ 的前 $k$ 个右奇异向量。将线性映射换成神经网络就得到 <strong>自编码器（AE）</strong>，但 AE 隐空间毫无概率约束，任意随机采样一个 $z$ 往往落入编码器从未覆盖的“荒漠空洞”，解码出一团乱码。
+      </p>
+      <p>
+        <strong>变分自编码器（VAE）</strong> 引入先验 $p(z) = \mathcal{N}(0, I)$ 与识别网络 $q_\phi(z|x)$，强行把隐空间铺满并抹平空洞。因边缘对数似然 $\log p_\theta(x) = \log \int p_\theta(x|z)p(z)dz$ 不可积，我们转而最大化它的紧致下界 <strong>ELBO</strong>：
+      </p>
+
+      <details class="derivation">
+        <summary>严格推导 4.1：ELBO 变分证据下界分解与重参数化技巧</summary>
+        <div class="deriv-body">
+          <p>对任意近似后验分布 $q_\phi(z|x)$，利用 $\int q_\phi(z|x)dz = 1$ 与贝叶斯公式 $p_\theta(x) = \frac{p_\theta(x, z)}{p_\theta(z|x)}$：</p>
+          $$\begin{aligned}
+          \log p_\theta(x) &= \mathbb{E}_{q_\phi(z|x)}\!\left[\log \frac{p_\theta(x, z)}{q_\phi(z|x)} + \log \frac{q_\phi(z|x)}{p_\theta(z|x)}\right] \\
+          &= \underbrace{\mathbb{E}_{q_\phi(z|x)}[\log p_\theta(x|z)] - D_{\text{KL}}\!\big(q_\phi(z|x)\,\|\,p(z)\big)}_{\text{ELBO}(\theta, \phi; x)} + \underbrace{D_{\text{KL}}\!\big(q_\phi(z|x)\,\|\,p_\theta(z|x)\big)}_{\ge 0}
+          \end{aligned}$$
+          <p>由于第二项后验 KL 恒非负，最大化 ELBO 具有绝妙的双重效果：既<strong>拉高数据对数似然 $\log p_\theta(x)$</strong>，又同时<strong>把近似后验 $q_\phi(z|x)$ 推向真实后验 $p_\theta(z|x)$</strong>！为了对随机采样 $z \sim \mathcal{N}(\mu_\phi(x), \text{diag}(\sigma_\phi^2(x)))$ 反向传播梯度，采用<strong>重参数化技巧</strong>：</p>
+          $$z = \mu_\phi(x) + \sigma_\phi(x) \odot \varepsilon, \qquad \varepsilon \sim \mathcal{N}(0, I)$$
+          <p>将随机性剥离到无参辅助变量 $\varepsilon$，让 $\nabla_\phi$ 像普通确定性计算图一样畅通流过。</p>
+        </div>
+      </details>
+
+      <h3 id="mod4-2">4.2 Diffusion（DDPM &amp; Score-Based SDE）：Tweedie 公式的魔法桥梁</h3>
+      <p>
+        扩散模型把生成拆成数百步渐进加噪与去噪。前向加噪马氏链可一步闭式直达任意时刻 $t$：
+        $$x_t = \sqrt{\bar\alpha_t}\, x_0 + \sqrt{1 - \bar\alpha_t}\, \epsilon, \qquad \epsilon \sim \mathcal{N}(0, I)$$
+        DDPM 的惊人之处在于，优化极简的均方噪声预测损失 $\mathbb{E}[\|\epsilon - \epsilon_\theta(x_t, t)\|_2^2]$ 竟然与宋飏提出的<strong>得分匹配（Score Matching）</strong>、乃至连续时间随机微分方程完全等价！连接两者的黄金桥梁正是数理统计中的 <strong>Tweedie 公式</strong>。
+      </p>
+
+      <details class="derivation">
+        <summary>严格推导 4.2：Tweedie 公式证明噪声预测 $\epsilon_\theta$ $\iff$ 得分函数 $\nabla_{x_t}\log p_t(x_t)$ 与概率流 ODE</summary>
+        <div class="deriv-body">
+          <p><strong>第一步：条件得分函数</strong>。由 $p(x_t \mid x_0) = \mathcal{N}(x_t;\, \sqrt{\bar\alpha_t} x_0,\, (1 - \bar\alpha_t)I)$ 直接对 $x_t$ 求对数梯度：</p>
+          $$\nabla_{x_t} \log p(x_t \mid x_0) = -\frac{x_t - \sqrt{\bar\alpha_t} x_0}{1 - \bar\alpha_t} = -\frac{\epsilon}{\sqrt{1 - \bar\alpha_t}}$$
+          <p><strong>第二步：边缘得分等于条件得分的后验期望（Tweedie 恒等式）</strong>：</p>
+          $$\nabla_{x_t} \log p_t(x_t) = \frac{\int \nabla_{x_t} p(x_t|x_0) p(x_0)\,dx_0}{p_t(x_t)} = \int \frac{p(x_t|x_0)p(x_0)}{p_t(x_t)} \nabla_{x_t}\log p(x_t|x_0)\,dx_0 = \mathbb{E}_{x_0|x_t}\!\left[-\frac{\epsilon}{\sqrt{1 - \bar\alpha_t}}\right]$$
+          <p>而均方误差损失的贝叶斯最优解恰好就是条件期望 $\epsilon^*(x_t, t) = \mathbb{E}[\epsilon \mid x_t]$！于是得到扩散理论最核心的等式：</p>
+          $$s_\theta(x_t, t) \approx \nabla_{x_t}\log p_t(x_t) = -\frac{1}{\sqrt{1 - \bar\alpha_t}}\,\epsilon_\theta(x_t, t)$$
+          <p><strong>第三步：统一到反向 SDE 与确定性概率流 ODE</strong>。设前向加噪过程为 Itô SDE：$dx = f(x, t)\,dt + g(t)\,dw$。根据 Anderson (1982) 时间反演定理，反向去噪 SDE 为：</p>
+          $$dx = \left[f(x, t) - g(t)^2 \nabla_x \log p_t(x)\right] dt + g(t)\, d\bar{w}$$
+          <p>改写对应的 Fokker-Planck 方程立即可见，去掉随机项并把得分系数减半，就得到与该 SDE 拥有<strong>完全相同各时刻边缘分布 $p_t(x)$</strong> 的确定性<strong>概率流 ODE（Probability Flow ODE）</strong>：</p>
+          $$dx = \left[f(x, t) - \frac{1}{2}g(t)^2 \nabla_x \log p_t(x)\right] dt$$
+          <p>这不仅彻底统一了 DDPM、DDIM 和 DPM-Solver，也为下一步迈向 Flow Matching 铺平了道路！</p>
+        </div>
+      </details>
+
+      <h3 id="mod4-3">4.3 Flow Matching（流匹配 / Rectified Flow）：为什么 SD3 与 Flux 走向笔直轨道？</h3>
+      <p>
+        既然确定性 ODE 就能把先验噪声 $p_0 = \mathcal{N}(0, I)$ 输运到数据分布 $p_1 = p_{\text{data}}$，那为什么非要绕道高斯扩散 SDE 留下弯弯曲曲的采样轨迹？<strong>Flow Matching（Lipman et al., 2023）与 Rectified Flow（Liu et al., 2023）</strong> 直接从流体力学的<strong>连续性方程（质量守恒 PDE）</strong>出发：若粒子按速度场 $\frac{dx_t}{dt} = v_t(x_t)$ 运动，概率密度演化严格满足：
+        $$\frac{\partial p_t(x)}{\partial t} + \nabla \cdot \big(p_t(x) v_t(x)\big) = 0$$
+        直接回归边缘速度场 $u_t(x)$ 看似不可解，但<strong>条件流匹配（Conditional Flow Matching, CFM）定理</strong>证明：只需对每一对随机抽取的 $(x_0, x_1)$ 构造最简单的<strong>最优传输直线插值</strong>：
+        $$x_t = (1 - t) x_0 + t x_1, \qquad u_t(x_t \mid x_0, x_1) = \frac{dx_t}{dt} = x_1 - x_0$$
+        然后训练神经网络 $v_\theta(x_t, t)$ 拟合这一恒定直线速度即可！
+      </p>
+
+      <details class="derivation">
+        <summary>严格推导 4.3：为什么回归条件直线速度 $(x_1 - x_0)$ 的梯度严格等于回归真实边缘速度场？</summary>
+        <div class="deriv-body">
+          <p>真实边缘速度场由条件速度场加权平均给出：$u_t(x) = \int u_t(x \mid z) \frac{p_t(x|z)q(z)}{p_t(x)} dz$（此处 $z = (x_0, x_1)$）。展开边缘流匹配损失 $\mathcal{L}_{\text{FM}}(\theta) = \mathbb{E}_{t, x\sim p_t}[\|v_\theta(x, t) - u_t(x)\|_2^2]$：</p>
+          $$\nabla_\theta \mathcal{L}_{\text{FM}}(\theta) = \nabla_\theta \mathbb{E}_t \left[\int p_t(x)\|v_\theta(x, t)\|_2^2\,dx - 2 \int p_t(x) v_\theta(x, t)^\top u_t(x)\,dx\right]$$
+          <p>将 $p_t(x) u_t(x) = \int p_t(x|z) q(z) u_t(x|z)\,dz$ 代入交叉项，交叉项精确化为 $-2\mathbb{E}_{t, z, x\sim p_t(\cdot|z)}[v_\theta(x,t)^\top u_t(x|z)]$，恰等于条件流匹配损失的梯度！因此：</p>
+          $$\nabla_\theta \mathbb{E}_{t, x_0, x_1}\!\left[\|v_\theta(x_t, t) - (x_1 - x_0)\|_2^2\right] \equiv \nabla_\theta \mathcal{L}_{\text{FM}}(\theta)$$
+          <p><strong>极速采样真相</strong>：Rectified Flow 的平均速度场解开了粒子轨迹的交叉，使积分曲线接近笔直直线（二阶导数 $d^2 x_t / dt^2 \approx 0$）。对直线做一阶欧拉离散几乎零截断误差，因此 <strong>Stable Diffusion 3 / Flux / Wan2.1</strong> 仅需 4–20 步 ODE 求解就能达到传统 DDPM 上千步的画质！</p>
+        </div>
+      </details>
+
+      <h3 id="mod4-4">4.4 CLIP 与对比学习（InfoNCE / 超球面几何 / SigLIP）</h3>
+      <p>
+        如何把视觉与自然语言拉入同一个语义空间？CLIP 使用双塔编码器将图像 $I_i$ 与文本 $T_j$ 经 L2 归一化投射到<strong>单位超球面 $S^{d-1}$</strong>（$\|\tilde u_i\|_2 = \|\tilde v_j\|_2 = 1$），用余弦相似度 $s_{ij} = \tilde u_i^\top \tilde v_j$ 构造对称 <strong>InfoNCE 损失</strong>（带可学习温度 $\tau$）：
+        $$\mathcal{L}_{I \to T} = -\frac{1}{N}\sum_{i=1}^N \log \frac{\exp(s_{ii}/\tau)}{\sum_{j=1}^N \exp(s_{ij}/\tau)}, \qquad \mathcal{L}_{\text{CLIP}} = \frac{1}{2}(\mathcal{L}_{I \to T} + \mathcal{L}_{T \to I})$$
+      </p>
+      <ul>
+        <li><strong>互信息下界定理</strong>：van den Oord 等人证明 InfoNCE 实质在最大化图像与文本之间的互信息变分下界：
+          $$\text{MI}(I; T) \ge \log N - \mathcal{L}_{\text{InfoNCE}}$$
+          这一不等式直接破案了为何 CLIP 极度嗜好大 Batch Size（如 $N = 32768$）：$N$ 越大，下界越紧，撞见高价值困难负样本的概率越高！</li>
+        <li><strong>超球面黄金双性质（Alignment + Uniformity）</strong>：把 InfoNCE 分子分母拆开可见两股力量精密拮抗：分子 $-\frac{s_{ii}}{\tau}$ 追求 <strong>Alignment（对齐性）</strong>，强迫匹配的图文向量在球面上紧紧贴合；分母 $\log \sum_j e^{s_{ij}/\tau}$ 追求 <strong>Uniformity（均匀性）</strong>，相当于带排斥势能的电荷，把所有不相关语义尽可能均匀推开铺满 $S^{d-1}$，杜绝所有向量坍缩到一点的退化解！</li>
+        <li><strong>现代演进 SigLIP</strong>：CLIP 必须把全局所有 GPU 的特征 <code>all-gather</code> 拼出 $N \times N$ 巨型矩阵算 Softmax 分母，显存与通信成本呈 $O(N^2)$。Google 的 <strong>SigLIP</strong> 将多分类 Softmax 替换为逐对独立的二元 Sigmoid 损失 $\frac{1}{N}\sum_{i,j}\log\!\big(1 + \exp(-y_{ij}(t \cdot s_{ij} + b))\big)$（正对 $y_{ii}=+1$，负对 $y_{ij}=-1$），摆脱大 Batch 强依赖，在中小 Batch 下显著提效，成为现代 VLM 视觉底座的首选！</li>
+      </ul>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>范式</th>
+              <th>数学核心目标</th>
+              <th>表征 / 隐空间几何</th>
+              <th>采样与工程特性</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>PCA</strong></td>
+              <td>$\max_{\|W\|=I}\text{Tr}(W^\top \Sigma W)$</td>
+              <td>正交线性子空间</td>
+              <td>闭式 SVD；不可生成新样本</td>
+            </tr>
+            <tr>
+              <td><strong>AE / VAE</strong></td>
+              <td>重构误差 / 最大化 ELBO</td>
+              <td>非线性流形 / 高斯正则隐空间</td>
+              <td>一步前向采样；易模糊，现常作 Latent Diffusion 压缩底座</td>
+            </tr>
+            <tr>
+              <td><strong>Diffusion (DDPM/SDE)</strong></td>
+              <td>噪声预测 $\iff$ Score Matching</td>
+              <td>连续噪声尺度 $p_t(x)$</td>
+              <td>反向 SDE/ODE 弯曲路径；质量顶尖，需数十至百步去噪</td>
+            </tr>
+            <tr>
+              <td><strong>Flow Matching</strong></td>
+              <td>条件直线速度场回归 $\|v_\theta - (x_1-x_0)\|^2$</td>
+              <td>最优传输直线输运流</td>
+              <td>轨迹笔直，4–20 步高画质；SD3 / Flux / 视频生成绝对主流</td>
+            </tr>
+            <tr>
+              <td><strong>CLIP / SigLIP</strong></td>
+              <td>InfoNCE（互信息下界）/ Sigmoid</td>
+              <td>单位超球面 $S^{d-1}$（对齐 + 均匀）</td>
+              <td>跨模态零样本检索与多模态大模型视觉编码器基石</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- MODULE 5 (BONUS 1) -->
+      <!-- =================================================================== -->
+      <h2 id="mod5"><span class="sec-num">05</span> 【进阶补充一】高维几何、随机矩阵与尺度理论（μP &amp; 低秩本质）</h2>
+
+      <div class="callout callout-intuition">
+        <div class="callout-title">🔑 为什么顶尖大模型算法工程师必须补齐这一章？</div>
+        <p>在 3 维空间锻炼出来的几何直觉，一进 4096 维残差流就会全面失灵。这一模块解答了三个平时教科书避而不谈、但面试与实战天天撞见的硬核问题：① 有限的隐藏维度凭什么塞下数百万语义概念？② 为什么小模型调出的超参搬到大模型会直接训炸，而 <strong>$\mu$P</strong> 可以实现零样本迁移？③ <strong>LoRA</strong> 与 <strong>DeepSeek MLA</strong> 为什么低秩却不掉点？</p>
+      </div>
+
+      <h3 id="mod5-1">5.1 高维空间的反直觉几何：肥皂泡效应与特征叠加态（Superposition）</h3>
+      <ul>
+        <li><strong>测度集中与高斯“肥皂泡”效应</strong>：设高维标准高斯向量 $x \sim \mathcal{N}(0, I_d)$，其模长平方服从卡方分布 $\|x\|_2^2 \sim \chi^2(d)$，均值为 $d$、方差为 $2d$。由泰勒一阶展开得模长近似分布：
+          $$\|x\|_2 \approx \sqrt{d} \pm \frac{1}{\sqrt{2}} \quad\text{（相对球壳厚度 } O(1/\sqrt{d}) \to 0\text{）}$$
+          尽管密度峰值在原点 $0$，但高维球体体积随半径按 $r^d$ 暴增——<strong>体积膨胀与指数衰减相乘，把几乎 100% 的概率质量全部挤到了半径为 $\sqrt{d}$ 的极薄“肥皂泡”球壳上，球心附近反而空无一物！</strong>这直接解释了两点：① 为什么生成模型绝不能去找“最大密度点”（均值附近反而零概率质量，称为 Typical Set 典型集现象）；② 为什么 RMSNorm 强行把激活拉到半径 $\sqrt{d}$ 的球面上如此契合高维几何！</li>
+        <li><strong>Johnson-Lindenstrauss (JL) 引理与近正交容量爆炸</strong>：在 $d$ 维欧氏空间中，你最多只能放下 $d$ 个严格两两正交的向量。但如果你稍微放宽容忍度，允许任意两个单位向量内积满足 $|\langle u_i, u_j \rangle| \le \epsilon$（即夹角落在 $90^\circ \pm \epsilon$），根据高维球面集中不等式 $\mathbb{P}(|\langle u, v\rangle| \ge \epsilon) \le 2 e^{-d\epsilon^2/2}$，结合概率并界（Union Bound），$d$ 维空间竟然可以同时塞下高达 <strong>$M = \exp(\Omega(\epsilon^2 d))$ 个几乎正交的向量</strong>！
+          <br/>在 $d = 4096$ 维空间里，取 $\epsilon = 0.1$，指数项 $e^{4096 \times 0.01 / 2} \approx e^{20.5} \approx \mathbf{8 \times 10^8}$！这正是 Anthropic 机制可解释性研究揭示的 <strong>Superposition（特征叠加态假说）</strong> 的几何真相：大模型靠着高维空间的指数级近正交容量，把数百万个稀疏概念折叠进 4096 维残差流，再靠 FFN 的非线性门控把微小串扰噪声滤除！</li>
+      </ul>
+
+      <h3 id="mod5-2">5.2 方差传播与 μP（Maximal Update Parametrization）</h3>
+      <p>
+        对于线性层 $y = W x$（$W \in \mathbb{R}^{d_{\text{out}} \times d_{\text{in}}}$），假设 $W_{ij}$ 与 $x_j$ 均零均值独立，则前向输出方差 $\text{Var}(y_i) = d_{\text{in}}\text{Var}(W_{ij})\text{Var}(x_j)$。为防信号经百层指数爆炸或衰减，线性层须满足 $\text{Var}(W) = 1/d_{\text{in}}$（兼顾反向方差得 <strong>Xavier</strong> $\frac{2}{d_{\text{in}}+d_{\text{out}}}$；ReLU 截断负半轴损失一半方差故 <strong>Kaiming He</strong> 补回 2 倍取 $\frac{2}{d_{\text{in}}}$）。
+      </p>
+      <p>
+        然而，初始化保住了第 0 步，却保不住<strong>更新步的尺度</strong>！当模型隐藏宽度 $n$ 从 512 扩到 8192 时，一步参数更新引起的激活变化 $\Delta h = \Delta W \cdot x$ 是 $n$ 项之和。在标准参数化（SP）+ 固定 AdamW 学习率下，随着宽度 $n$ 变大，$\Delta h$ 会按 $\Theta(n)$ 暴涨（训炸），调小学习率又可能让某几层跌入特征完全不演化的<strong>懒惰 NTK 核区</strong>。
+      </p>
+      <p>
+        Greg Yang 等人（Tensor Programs V）提出的 <strong>$\mu$P（最大更新参数化）</strong> 通过对宽度 $n$ 做严格渐近分析，给出唯一一套同时保证所有层的激活 $h$、特征更新量 $\Delta h$、输出 logits 都跨宽度恒为 $\Theta(1)$ 的缩放法则：
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>参数类型（以隐藏宽度 $n$ 为尺度）</th>
+              <th>标准参数化 SP（Init Var / Adam LR）</th>
+              <th>$\mu$P（Init Var / Adam LR / 前向缩放）</th>
+              <th>为何如此设定？</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>输入层 / Embedding</strong> ($d_{\text{in}} \to n$)</td>
+              <td>$\Theta(1)$ / $\eta$</td>
+              <td>$\Theta(1)$ / $\eta$ / $\times 1$</td>
+              <td>输入维固定，更新后每维 $\Delta h_i = \Theta(1)$</td>
+            </tr>
+            <tr>
+              <td><strong>隐藏层矩阵</strong> ($n \to n$)</td>
+              <td>$\Theta(1/n)$ / $\eta$</td>
+              <td>$\Theta(1/n)$ / <strong>$\eta / n$</strong> / $\times 1$</td>
+              <td>$n$ 项同向相关性求和导致 $\Delta W x \sim n \cdot \eta_{\text{hid}}$，须除以 $n$！</td>
+            </tr>
+            <tr>
+              <td><strong>输出层 / LM Head</strong> ($n \to V$)</td>
+              <td>$\Theta(1/n)$ / $\eta$</td>
+              <td>$\Theta(1/n^2)$（或 $0$）/ <strong>$\eta / n$</strong> / <strong>$\times 1/n$</strong></td>
+              <td>避免输出 logits 随宽度以 $\sqrt{n}$ 膨胀，同时保反向梯度量级</td>
+            </tr>
+            <tr>
+              <td><strong>Attention 缩放因子</strong></td>
+              <td>$1/\sqrt{d_{\text{head}}}$</td>
+              <td><strong>$1/d_{\text{head}}$</strong>（$\mu$P 变体）</td>
+              <td>训练中 $q, k$ 相关性建立后内积可增长至 $\Theta(d_{\text{head}})$</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>工程红利</strong>：采用 $\mu$P 后，你可以在一张卡上花几十分钟用 40M 迷你代理模型穷举搜索出全局最优学习率、初始化系数与调度曲线，然后 <strong>Zero-Shot 直接迁移到 10B 甚至百亿大模型</strong>，最优超参点纹丝不动（Cerebras-GPT、MiniCPM、Qwen 部分系列均深度受益于此）！
+      </p>
+
+      <h3 id="mod5-3">5.3 矩阵低秩与谱结构：Eckart-Young-Mirsky 定理统一 LoRA、MLA 与有效秩</h3>
+      <p>
+        设矩阵 $A \in \mathbb{R}^{m\times n}$ 的奇异值分解为 $A = \sum_{i=1}^r \sigma_i u_i v_i^\top$（$\sigma_1 \ge \sigma_2 \ge \dots \ge \sigma_r \gt 0$）。<strong>Eckart-Young-Mirsky 定理</strong>指出：在所有秩不超过 $k$ 的矩阵中，保留前 $k$ 个最大奇异值的截断 SVD $A_k = \sum_{i=1}^k \sigma_i u_i v_i^\top$ 同时在 Frobenius 范数与谱范数下达到全局最优逼近：
+        $$\min_{\text{rank}(B) \le k} \|A - B\|_F = \sqrt{\sum_{i=k+1}^r \sigma_i^2}, \qquad \min_{\text{rank}(B) \le k} \|A - B\|_2 = \sigma_{k+1}$$
+        这一经典定理像一根金线，串联起大模型压缩与高效微调的三大核心工具：
+      </p>
+      <ul>
+        <li><strong>LoRA（Low-Rank Adaptation）</strong>：实证发现微调权重增量 $\Delta W = W_{\text{ft}} - W_0$ 的奇异值急剧衰减（内在维度远小于隐藏维），故直接参数化为 $\Delta W = \frac{\alpha}{r} B A$（$B \in \mathbb{R}^{d\times r}, A \in \mathbb{R}^{r\times k}$）。注：在极大秩 $r$ 下，<strong>rsLoRA</strong> 进一步从随机矩阵方差证明将缩放改为 $\frac{\alpha}{\sqrt{r}}$ 可保持更新不缩水。</li>
+        <li><strong>DeepSeek MLA（低秩键值联合潜压缩）</strong>：自然语言上下文的 Key/Value 在多头之间高度谱冗余，将所有头的 $K, V$ 压入低维潜向量 $c_t^{KV}$ 本质上是学习了一个数据自适应的动态低秩子空间。</li>
+        <li><strong>有效秩（Effective Rank）</strong>：把归一化奇异值 $p_i = \sigma_i / \sum_j \sigma_j$ 视为离散概率分布，计算其香农熵指数 $\text{erank}(A) = \exp\!\left(-\sum_i p_i \ln p_i\right)$。它是诊断 Transformer 深层<strong>表征坍缩（Rank Collapse）</strong>、评估剪枝/量化容忍度的黄金仪表盘。</li>
+      </ul>
+
+      <!-- =================================================================== -->
+      <!-- MODULE 6 (BONUS 2) -->
+      <!-- =================================================================== -->
+      <h2 id="mod6"><span class="sec-num">06</span> 【进阶补充二】对齐、推理与采样中的统计决策与强化学习数学</h2>
+
+      <h3 id="mod6-1">6.1 RLHF → DPO → GRPO 的三步绝妙数学推导</h3>
+      <p>
+        预训练只教会模型模仿互联网语料分布，而让模型听话、安全、甚至涌现深度长思维链（DeepSeek-R1 / o1），靠的是后训练强化学习对齐。令人拍案叫绝的是，从 RLHF 到 DPO 再到 GRPO，竟然仅需三步高中生也能看懂的代数变形，背后则是模块 3 的拉格朗日对偶与信息论！
+      </p>
+
+      <h4>Step 1：Bradley-Terry 偏好模型与 KL 正则化 RL 目标</h4>
+      <p>
+        人类标注更易做“二选一比较”而非直接打绝对分。<strong>Bradley-Terry 模型</strong>假设存在隐含奖励函数 $r(x, y)$，回答 $y_w$ 胜过 $y_l$ 的概率服从 Logistic Sigmoid：
+        $$P(y_w \succ y_l \mid x) = \sigma\!\big(r(x, y_w) - r(x, y_l)\big) = \frac{1}{1 + \exp\!\big(-(r(x, y_w) - r(x, y_l))\big)}$$
+        训好奖励模型 $r_\phi$ 后，RLHF 优化策略 $\pi$ 以最大化期望奖励，同时用参考模型 $\pi_{\text{ref}}$（通常是 SFT 模型）的 <strong>Reverse KL 散度</strong>拉住缰绳，防止模型钻奖励漏洞（Reward Hacking）胡说八道：
+        $$\max_{\pi}\; \mathbb{E}_{x\sim\mathcal{D},\, y\sim\pi(\cdot|x)}\!\left[r(x, y)\right] - \beta\, D_{\text{KL}}\!\big(\pi(y|x)\,\|\,\pi_{\text{ref}}(y|x)\big)$$
+      </p>
+
+      <details class="derivation">
+        <summary>严格推导 6.1：从 RLHF 拉格朗日闭式解神奇消去 $Z(x)$ $\implies$ 直接推出 DPO 损失！</summary>
+        <div class="deriv-body">
+          <p><strong>第一步：求 KL 正则 RL 的精确解析最优策略</strong>。固定提示词 $x$，将目标写为对 $\pi(y|x)$ 的约束优化（约束 $\sum_y \pi(y|x) = 1$）：</p>
+          $$\mathcal{J}(\pi, \lambda) = \sum_y \pi(y|x)\!\left(r(x, y) - \beta \log\frac{\pi(y|x)}{\pi_{\text{ref}}(y|x)}\right) + \lambda\!\left(\sum_y \pi(y|x) - 1\right)$$
+          <p>对 $\pi(y|x)$ 求偏导置零：$r(x, y) - \beta \log\frac{\pi(y|x)}{\pi_{\text{ref}}(y|x)} - \beta + \lambda = 0$，解出著名的玻尔兹曼-吉布斯形式最优策略：</p>
+          $$\pi^*(y|x) = \frac{1}{Z(x)}\,\pi_{\text{ref}}(y|x)\exp\!\left(\frac{1}{\beta}\, r(x, y)\right), \qquad Z(x) = \sum_y \pi_{\text{ref}}(y|x)\exp\!\left(\frac{1}{\beta}\, r(x, y)\right)$$
+          <p><strong>第二步：反解隐式奖励函数</strong>。两边取对数移项，用最优策略直接反表示奖励函数：</p>
+          $$r(x, y) = \beta \log \frac{\pi^*(y|x)}{\pi_{\text{ref}}(y|x)} + \beta \log Z(x)$$
+          <p><strong>第三步：代入 Bradley-Terry 模型，配分函数 $Z(x)$ 神奇湮灭！</strong>计算同一提示词 $x$ 下胜负回答的奖励差：</p>
+          $$r(x, y_w) - r(x, y_l) = \beta \log\frac{\pi^*(y_w|x)}{\pi_{\text{ref}}(y_w|x)} + \cancel{\beta \log Z(x)} - \beta \log\frac{\pi^*(y_l|x)}{\pi_{\text{ref}}(y_l|x)} - \cancel{\beta \log Z(x)}$$
+          <p>因为配分函数 $Z(x)$ <strong>仅依赖输入 $x$ 而与输出 $y$ 无关</strong>，相减时一正一负精确抵消！将上式代回 Bradley-Terry 最大似然目标，无需单独训练 Reward Model、也无需在线 PPO 采样，直接获得 <strong>DPO（Direct Preference Optimization, Rafailov et al. 2023）</strong> 损失函数：</p>
+          $$\mathcal{L}_{\text{DPO}}(\pi_\theta; \pi_{\text{ref}}) = -\mathbb{E}_{(x, y_w, y_l)}\!\left[\log \sigma\!\left(\beta \log\frac{\pi_\theta(y_w|x)}{\pi_{\text{ref}}(y_w|x)} - \beta \log\frac{\pi_\theta(y_l|x)}{\pi_{\text{ref}}(y_l|x)}\right)\right]$$
+          <p><em>梯度洞见</em>：记隐式奖励 $\hat r_\theta(x, y) = \beta \log\frac{\pi_\theta(y|x)}{\pi_{\text{ref}}(y|x)}$，求导得 $\nabla_\theta \mathcal{L}_{\text{DPO}} = -\beta\,\mathbb{E}\!\left[\sigma(\hat r_\theta(x, y_l) - \hat r_\theta(x, y_w))\,\big(\nabla_\theta \log \pi_\theta(y_w|x) - \nabla_\theta \log \pi_\theta(y_l|x)\big)\right]$——当模型错把劣回答排在优回答前面时，权重 $\sigma(\hat r_l - \hat r_w)$ 接近 1 自动加大惩罚；已经排对时自动减轻梯度防止过拟合！</p>
+        </div>
+      </details>
+
+      <h4>Step 3：GRPO（Group Relative Policy Optimization，DeepSeek-R1 推理核心）</h4>
+      <p>
+        离线 DPO 虽简洁，但在数学、代码等需要主动探索新解法的复杂推理任务中，在线强化学习（On-policy RL）上限更高。传统 PPO 的最大瓶颈在于必须维护一个与 Actor 等大的 <strong>Critic 价值网络</strong>（几乎吃掉一半显存），且面对长达数千 token 思维链末尾才给一个 0/1 结果分（RLVR，可验证奖励），Critic 极难准确估算出中间每步的价值。
+      </p>
+      <p>
+        DeepSeek 提出的 <strong>GRPO</strong> 做了一个极其干净的统计替代：对同一个问题 $q$，直接用旧策略 $\pi_{\text{old}}$ 并行采样一组 $G$ 条完整回答 $\{o_1, o_2, \dots, o_G\}$，用规则校验器（数学等价检验 / 代码单测）给出客观标量奖励 $\{r_1, \dots, r_G\}$，直接用<strong>组内标准化回报</strong>作为每条轨迹所有 token 的优势估计 $\hat A_i$：
+        $$\hat{A}_i = \frac{r_i - \text{mean}(\{r_1, \dots, r_G\})}{\text{std}(\{r_1, \dots, r_G\}) + \varepsilon}$$
+        其优化目标沿用 PPO 的截断重要性比率，并将 KL 惩罚改用 Schulman 提出的<strong>无偏且恒非负 $k_3$ 估计器</strong> $\mathbb{D}_{\text{KL}}^{(k_3)} = \frac{\pi_{\text{ref}}(o_{i,t})}{\pi_\theta(o_{i,t})} - \log\frac{\pi_{\text{ref}}(o_{i,t})}{\pi_\theta(o_{i,t})} - 1 \ge 0$：
+        $$\mathcal{J}_{\text{GRPO}}(\theta) = \mathbb{E}\!\left[\frac{1}{G}\sum_{i=1}^G \frac{1}{|o_i|}\sum_{t=1}^{|o_i|} \left(\min\!\Big(r_{i,t}(\theta)\hat A_i,\; \text{clip}\big(r_{i,t}(\theta), 1-\epsilon, 1+\epsilon\big)\hat A_i\Big) - \beta\, \mathbb{D}_{\text{KL}}^{(k_3)}\right)\right]$$
+        <em>前沿演进注记</em>：后续的 <strong>Dr. GRPO / DAPO</strong> 敏锐指出原始公式中的 $1/|o_i|$ 长度平均和除以 $\text{std}$ 会引入隐式长度偏置（答错的越长单 token 惩罚越小，诱导模型“废话注水”），通过改为全局 Token-level 平均、去掉 <code>std</code> 归一化及采用非对称 Clip-Higher（如 $[1-0.2, 1+0.28]$），进一步释放了长思维链探索能力！
+      </p>
+
+      <h3 id="mod6-2">6.2 解码采样与测试时扩展（Test-Time Compute）数学</h3>
+      <ul>
+        <li><strong>温度 $T$ 与玻尔兹曼分布</strong>：$p_T(v) = \frac{\exp(z_v / T)}{\sum_{v'}\exp(z_{v'}/T)}$。热力学类比：$T \to 0^+$ 冻结到能量最低基态（Greedy 贪婪解码，$H \to 0$）；$T \to \infty$ 退化为完全热混沌均匀分布（$H \to \ln V$）。</li>
+        <li><strong>截断采样三剑客</strong>：<strong>Top-$k$</strong> 硬截断前 $k$ 个词，在确定语境下会混入垃圾词、在发散语境下又过于保守；<strong>Top-$p$（Nucleus）</strong> 按累计概率截断，自适应分布熵；<strong>Min-$p$</strong> 仅保留满足 $p_v \ge p_{\text{base}} \cdot p_{\max}$ 的候选词，以最自信词的概率为相对标尺，在高温度创意写作下几乎彻底杜绝胡言乱语！</li>
+        <li><strong>Best-of-$N$ 采样与极值统计</strong>：推理期多抽 $N$ 条候选轨迹并用验证器选最高分，单次正确率 $p$ 跃升为 $\text{Pass@}N = 1 - (1 - p)^N$。但 Best-of-$N$ 究竟把输出分布推离了参考模型多远？它有一个极其优美的解析 KL 公式！</li>
+      </ul>
+
+      <details class="derivation">
+        <summary>严格推导 6.2：Best-of-$N$ 采样相对参考策略的精确 KL 散度 $D_{\text{KL}}(\pi_{\text{BoN}}\|\pi_{\text{ref}}) = \ln N - \frac{N-1}{N}$</summary>
+        <div class="deriv-body">
+          <p>设参考模型生成的连续奖励 $R = r(x, y)$ 具有概率密度 $f(r)$ 与累积分布函数 $F(r)$。独立采样 $N$ 次取最大值 $M_N = \max(R_1, \dots, R_N)$，其累积分布函数为 $F_{\max}(r) = \mathbb{P}(R_1 \le r, \dots, R_N \le r) = F(r)^N$，求导得最大值密度函数：</p>
+          $$f_{\max}(r) = N\, F(r)^{N-1} f(r) \implies \frac{\pi_{\text{BoN}}(y|x)}{\pi_{\text{ref}}(y|x)} = \frac{f_{\max}(r)}{f(r)} = N\, F(r)^{N-1}$$
+          <p>直接计算 KL 散度，并作概率积分变换 $u = F(r) \sim \text{Uniform}(0, 1)$（$du = f(r)\,dr$）：</p>
+          $$\begin{aligned}
+          D_{\text{KL}}(\pi_{\text{BoN}} \,\|\, \pi_{\text{ref}}) &= \int f_{\max}(r)\ln\!\left(\frac{f_{\max}(r)}{f(r)}\right) dr = \int_0^1 N u^{N-1}\ln\!\big(N u^{N-1}\big)\,du \\
+          &= \ln N \underbrace{\int_0^1 N u^{N-1}\,du}_{=\,1} + (N-1) N \underbrace{\int_0^1 u^{N-1}\ln u\,du}_{=\,-1/N^2} = \ln N - \frac{N - 1}{N}
+          \end{aligned}$$
+          <p>（上式用分部积分易证 $\int_0^1 u^{N-1}\ln u\,du = -\frac{1}{N^2}$）。当存在离散重复值时上式为紧致上界！例如 $N = 16$ 时，$D_{\text{KL}} \approx \ln 16 - 15/16 \approx 2.773 - 0.938 = \mathbf{1.835\text{ nats}}$——只需付出不到 2 nats 的 KL 偏移，就能换取显著的测试时推理增益！</p>
+        </div>
+      </details>
+
+      <h3 id="mod6-3">6.3 蒙特卡洛方差缩减大统一</h3>
+      <p>从生成模型到强化学习，凡涉及对随机期望求梯度，核心工程矛盾永远是<strong>高方差导致训练不稳</strong>。整个深度学习领域其实反复在使用同一套三大蒙特卡洛方差缩减武器：</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>方差缩减武器</th>
+              <th>核心数学恒等式</th>
+              <th>大模型核心应用场景</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>重要性采样（IS）</strong></td>
+              <td>$\mathbb{E}_{p}[f(x)] = \mathbb{E}_{q}\!\left[\frac{p(x)}{q(x)}f(x)\right]$</td>
+              <td>PPO / GRPO 复利用旧策略 $\pi_{\text{old}}$ 轨迹做多步 Off-policy 更新（配 Clip 防方差爆炸）</td>
+            </tr>
+            <tr>
+              <td><strong>控制变量 / Baseline</strong></td>
+              <td>$\mathbb{E}[\nabla \log \pi \cdot (R - b)] = \mathbb{E}[\nabla \log \pi \cdot R]$（因 $\mathbb{E}[\nabla\log\pi]=0$）</td>
+              <td>REINFORCE Baseline、GAE 优势函数、GRPO 组均值 $\text{mean}(\{r_j\})$</td>
+            </tr>
+            <tr>
+              <td><strong>重参数化技巧（Pathwise）</strong></td>
+              <td>$\nabla_\phi \mathbb{E}_{q_\phi}[f(z)] = \mathbb{E}_{p(\varepsilon)}[\nabla_z f(g_\phi(\varepsilon))\nabla_\phi g_\phi(\varepsilon)]$</td>
+              <td>VAE 高斯隐变量、Gumbel-Softmax 离散松弛、DDPM / Flow 路径梯度</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- MODULE 7 (ROADMAP & SERIES INDEX) -->
+      <!-- =================================================================== -->
+      <h2 id="mod7"><span class="sec-num">07</span> 系统深度学习数学路线图与全系列 1–7 讲知识总索引</h2>
+
+      <h3 id="mod7-1">7.1 四阶段进阶学习路线（教材 · 必读论文 · 动手实验）</h3>
+      <div class="roadmap-grid">
+        <div class="stage-card">
+          <span class="stage-tag">阶段一 · 夯实公理底座（第 1–4 周）</span>
+          <h4>线代、概率、矩阵微积分与信息论</h4>
+          <ul>
+            <li><strong>核心概念</strong>：SVD/特征分解、矩阵求导（Jacobian/链式法则）、香农熵/KL 散度/MLE、条件概率与高斯分布。</li>
+            <li><strong>经典书单</strong>：Gilbert Strang《线性代数导论》、<em>The Matrix Cookbook</em>、Cover &amp; Thomas《信息论基础》（前 2 章）。</li>
+            <li><strong>动手作业</strong>：用纯 NumPy 手写带反向传播的 2 层 MLP + Softmax Cross-Entropy，并通过有限差分检验梯度精度至 $10^{-7}$。</li>
+          </ul>
+        </div>
+        <div class="stage-card">
+          <span class="stage-tag">阶段二 · 预训练与优化器内核（第 5–10 周）</span>
+          <h4>Transformer / RoPE、优化理论与 Scaling</h4>
+          <ul>
+            <li><strong>核心概念</strong>：KKT 条件与拉格朗日对偶、条件数、AdamW 解耦衰减、Muon 极分解与牛顿-舒尔茨、Chinchilla 缩放与 $\mu$P。</li>
+            <li><strong>必读论文</strong>：<em>Attention Is All You Need</em>、<em>RoFormer</em>、<em>Chinchilla</em>、<em>Tensor Programs V ($\mu$P)</em>、<em>Moonlight (Muon)</em>。</li>
+            <li><strong>动手作业</strong>：在单卡 L20A 上复现 Karpathy <code>nanochat</code> / <code>llm.c</code>（~286M），实测 $\mathcal{L}_0 = \ln V$，对比 AdamW vs Muon 收敛曲线！</li>
+          </ul>
+        </div>
+        <div class="stage-card">
+          <span class="stage-tag">阶段三 · 生成模型与多模态统一（第 11–16 周）</span>
+          <h4>变分推断、随机微分方程与对比学习</h4>
+          <ul>
+            <li><strong>核心概念</strong>：ELBO、重参数化、Tweedie 公式、Score SDE / Probability Flow ODE、Flow Matching 连续性方程、InfoNCE 超球面。</li>
+            <li><strong>必读论文</strong>：Kingma VAE、Ho DDPM、Song Score-Based SDE、Lipman Flow Matching、Liu Rectified Flow、Radford CLIP / SigLIP。</li>
+            <li><strong>动手作业</strong>：在 2D 双月牙（Two Moons）与 MNIST 上分别手写 100 行 DDPM 与 Rectified Flow，对比 10 步采样路径曲率与画质。</li>
+          </ul>
+        </div>
+        <div class="stage-card">
+          <span class="stage-tag">阶段四 · 后训练对齐与底层系统数学（持续精进）</span>
+          <h4>RLVR 对齐、模型压缩与 GPU Roofline</h4>
+          <ul>
+            <li><strong>核心概念</strong>：Bradley-Terry / DPO / GRPO、Best-of-$N$ 极值统计、压缩感知与 $L_1$ 稀疏、期望量化与李群优化、Roofline 计算访存比。</li>
+            <li><strong>必读论文</strong>：Rafailov DPO、DeepSeekMath / DeepSeek-R1、FlashAttention-1/2/3、DeepSeek-V2/V3 (MLA)。</li>
+            <li><strong>动手作业</strong>：在自己预训练的 <code>nanochat</code> 上跑通 SFT → DPO / GRPO 迷你算术推理 RLVR，亲眼见证思维链长度与准确率协同飙升！</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3 id="mod7-2">7.2 全系列第 1–7 讲数学知识双向索引表</h3>
+      <p>
+        下表把本系列全部 8 讲连成一张完整的知识网络：无论你在哪一讲遇到数学卡点，都能立刻精准跳回对应的数学原理模块复盘。
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>数学核心分支</th>
+              <th>本讲（第 8 讲）公理落点</th>
+              <th>全系列第 1–7 讲工程映射（点击直达）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>线性代数、SVD 与稀疏低秩</strong></td>
+              <td>模块 1.2 (MLA)、模块 3.3 (Muon)、模块 5.3 (Eckart-Young)</td>
+              <td>
+                <a class="inline-link" href="01_稀疏表示_压缩感知与模型剪枝稀疏注意力.html">第 1 讲</a>（压缩感知 / RIP / 剪枝与稀疏注意力）；
+                <a class="inline-link" href="05_视觉表征演进_CNN架构工程与ScalingLaw边界.html">第 5 讲</a>（低秩卷积与感受野谱分析）
+              </td>
+            </tr>
+            <tr>
+              <td><strong>信息论、KL 散度与交叉熵</strong></td>
+              <td>模块 1.1 (NTP 四重等价)、模块 4.4 (InfoNCE 互信息)</td>
+              <td>
+                <a class="inline-link" href="03_后训练SFT_目标检测演进与神经网络建模大统一.html">第 3 讲</a>（SFT 交叉熵与建模大统一）；
+                <a class="inline-link" href="06_模型量化数学本质_期望松弛与李群流形优化.html">第 6 讲</a>（KL 散度量化校准）
+              </td>
+            </tr>
+            <tr>
+              <td><strong>优化理论、KKT 与流形几何</strong></td>
+              <td>模块 3.1–3.3 (KKT / AdamW / 自然梯度 / Muon)</td>
+              <td>
+                <a class="inline-link" href="06_模型量化数学本质_期望松弛与李群流形优化.html">第 6 讲</a>（期望松弛 STE、李群 / Stiefel 流形优化）；
+                <a class="inline-link" href="01_稀疏表示_压缩感知与模型剪枝稀疏注意力.html">第 1 讲</a>（$L_1$ 凸松弛与近端梯度）
+              </td>
+            </tr>
+            <tr>
+              <td><strong>变分推断、SDE / ODE 与输运</strong></td>
+              <td>模块 4.1–4.3 (VAE ELBO / Tweedie / Flow Matching)</td>
+              <td>
+                <a class="inline-link" href="04_生成式模型全景_GAN_VAE与扩散模型实战排障.html">第 4 讲</a>（GAN 博弈、VAE 塌缩排障与扩散模型实战）
+              </td>
+            </tr>
+            <tr>
+              <td><strong>强化学习、状态估计与决策</strong></td>
+              <td>模块 6.1–6.3 (RLHF / DPO / GRPO / 方差缩减)</td>
+              <td>
+                <a class="inline-link" href="02_强化学习原理_状态估计与最优控制实践.html">第 2 讲</a>（Bellman 方程、卡尔曼滤波与最优控制）；
+                <a class="inline-link" href="03_后训练SFT_目标检测演进与神经网络建模大统一.html">第 3 讲</a>（SFT 后训练衔接）
+              </td>
+            </tr>
+            <tr>
+              <td><strong>高维几何、尺度律与计算边界</strong></td>
+              <td>模块 2.1–2.3 (Chinchilla / 过训练)、模块 5.1–5.2 ($\mu$P)</td>
+              <td>
+                <a class="inline-link" href="05_视觉表征演进_CNN架构工程与ScalingLaw边界.html">第 5 讲</a>（Scaling Law 边界与架构演进）；
+                <a class="inline-link" href="07_GPU微架构_GEMM性能工程与分布式并行本质.html">第 7 讲</a>（Roofline、GEMM 算存比与 3D 并行通信数学）
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- MODULE 8: SELF-CHECK QUIZZES -->
+      <!-- =================================================================== -->
+      <h2 id="mod8"><span class="sec-num">08</span> 跨模块综合自测题</h2>
+
+      <div class="quiz-item">
+        <div class="quiz-q">1. 【信息论与架构稳定性】假设你用词表大小 $V = 65536$ 从零预训练一个 Transformer，第 0 步交叉熵 Loss 理论值应为多少？如果某工程师忘了在 Scaled Dot-Product Attention 中除以 $\sqrt{d_k}$（设 $d_k = 128$），请用方差和 Softmax 雅可比矩阵解释为何底层梯度会迅速枯竭。</div>
+        <details>
+          <summary>查看详细解答</summary>
+          <div class="quiz-a">
+            <p>① 初始对称小方差初始化下 logits 近似全 0，Softmax 输出均匀分布 $1/V$，故理论初始 Loss 为 $\mathcal{L}_0 = \ln(65536) = 16 \ln 2 \approx \mathbf{11.090\text{ nats}}$（若按 $\log_2$ 算恰为 $16\text{ bits}$）。</p>
+            <p>② 若 $q_i, k_i \stackrel{\text{i.i.d.}}{\sim}(0,1)$，未缩放内积 $s = q^\top k$ 的方差为 $\text{Var}(s) = d_k = 128$，标准差达 $11.31$。这会把 logits 推向极端正负值，使 Softmax 输出 $p$ 逼近 One-Hot 顶点（某分量 $p_{i^*} \to 1$，其余 $\to 0$）。而 Softmax 雅可比矩阵为 $J = \text{diag}(p) - pp^\top$，在 One-Hot 顶点处所有对角元 $p_i(1-p_i) \to 0$ 且非对角元 $-p_i p_j \to 0$，梯度经链式法则乘上近零雅可比矩阵后立刻枯竭。除以 $\sqrt{d_k}$ 使 $\text{Var}(s/\sqrt{d_k}) = 1$，将输入稳住在高敏区。</p>
+          </div>
+        </details>
+      </div>
+
+      <div class="quiz-item">
+        <div class="quiz-q">2. 【Scaling Laws 与过训练】假设预训练算力预算 $C$ 突然扩大为原来的 4 倍，按照 Chinchilla 近似对称缩放规律（$\alpha \approx \beta$），参数量 $N$ 和训练 Token 数 $D$ 应分别扩大几倍？如果这个模型将作为开源 7B 小模型部署给全球百万开发者高频调用，为什么工业界反而故意打破 $D \approx 20N$？</div>
+        <div class="quiz-a">
+          <p>① 当 $\alpha \approx \beta$ 时，$a = \frac{\beta}{\alpha+\beta} \approx 0.5,\; b = \frac{\alpha}{\alpha+\beta} \approx 0.5$，因此 $N_{\text{opt}} \propto C^{0.5},\; D_{\text{opt}} \propto C^{0.5}$。算力扩大 4 倍，<strong>$N$ 和 $D$ 应各扩大 $\sqrt{4} = 2$ 倍</strong>（验证 $6 \times 2N \times 2D = 4C$）。</p>
+          <p>② Chinchilla 只最小化一次性预训练成本 $6ND$。一旦计入上线后的万亿级推理消耗，总生命周期成本为 $C_{\text{total}} = 6ND_{\text{train}} + 2ND_{\text{infer}}$。缩小 $N$ 能直接按比例降低每次推理的显存占用、首字延迟与电费，因此工业界宁愿投入数倍甚至百倍于 Chinchilla 的训练数据（如 $D/N = 1000+$）把小模型榨干到接近大模型的 Loss 水平，换取长期推理的巨大经济优势。</p>
+        </div>
+      </div>
+
+      <div class="quiz-item">
+        <div class="quiz-q">3. 【优化器本质对比】写出动量矩阵 $G = U\Sigma V^\top$ 在 Muon 优化器下的理想更新方向，并解释为什么 5 步牛顿-舒尔茨迭代 $X_{k+1} = a X_k + b (X_k X_k^\top) X_k + c (X_k X_k^\top)^2 X_k$ 仅靠纯矩阵乘法就能把长尾奇异值拉平，而不会破坏奇异向量 $U, V$？为什么 Embedding 和 LM Head 不适合用 Muon？</div>
+        <div class="quiz-a">
+          <p>① Muon 求解谱范数约束 $\|\Delta W\|_2 \le \eta$ 下的最速下降，解析解为极因子 $\Delta W^* = -\eta U V^\top$，将所有非零奇异值拉平为 1，大幅加速长尾小奇异值方向的特征学习。</p>
+          <p>② 展开代换即可验证：若 $X_k = U \Sigma_k V^\top$，由于 $V^\top V = I$ 和 $U^\top U = I$，有 $(X_k X_k^\top) X_k = (U \Sigma_k^2 U^\top)(U \Sigma_k V^\top) = U \Sigma_k^3 V^\top$，同理 $(X_k X_k^\top)^2 X_k = U \Sigma_k^5 V^\top$。因此奇数次矩阵多项式严格保留左右奇异向量 $U, V$ 纹丝不动，仅逐点把奇异值映射为 $\varphi(\sigma) = a\sigma + b\sigma^3 + c\sigma^5$；调优系数使 $\varphi'(0) = 3.4445$，5 步即可将小奇异值推到 $1.0$ 附近。</p>
+          <p>③ Embedding 每步仅稀疏更新当前 batch 出现的少量词行，本质是查表而非稠密线性算子；LM Head 输出各词频率相差数个数量级，强行全矩阵正交化会扰乱低频词与高频词的校准尺度，故二者仍用 AdamW。</p>
+        </div>
+      </div>
+
+      <div class="quiz-item">
+        <div class="quiz-q">4. 【生成与多模态统一】请简述 Tweedie 公式如何将 DDPM 的噪声预测与得分函数联系起来；从 ODE 轨迹曲率解释为何 Flow Matching 仅需极少采样步数；并解释为何 CLIP 放大 Batch Size 能直接提升图文表征质量。</div>
+        <div class="quiz-a">
+          <p>① Tweedie 恒等式给出 $\nabla_{x_t}\log p_t(x_t) = \mathbb{E}[\nabla_{x_t}\log p(x_t|x_0) \mid x_t] = -\frac{1}{\sqrt{1-\bar\alpha_t}}\mathbb{E}[\epsilon \mid x_t]$，而均方噪声损失最优解恰为 $\mathbb{E}[\epsilon \mid x_t]$，故预测噪声与学习数据对数密度梯度（Score）仅差一个已知标量缩放。</p>
+          <p>② Flow Matching / Rectified Flow 直接沿直线插值 $x_t = (1-t)x_0 + tx_1$ 回归恒定速度 $x_1 - x_0$，学习到的 ODE 输运轨迹接近直线（二阶导数 $d^2 x_t/dt^2 \approx 0$），因此大步长欧拉离散几乎没有局部截断误差，4–20 步即可高精度求解。</p>
+          <p>③ InfoNCE 满足互信息下界 $\text{MI}(I; T) \ge \log N - \mathcal{L}_{\text{InfoNCE}}$：增大 Batch Size $N$ 一方面直接拉高了可估计互信息的理论上限 $\log N$，另一方面大幅增加了超球面上困难负样本（Hard Negatives）的密度，强化了 Uniformity 排斥力，逼迫编码器学出更精细的跨模态语义边界。</p>
+        </div>
+      </div>
+
+      <div class="quiz-item">
+        <div class="quiz-q">5. 【对齐与测试时扩展】在 DPO 推导中，配分函数 $Z(x) = \sum_y \pi_{\text{ref}}(y|x)\exp(r(x,y)/\beta)$ 根本无法对整个词表序列空间求和，为什么最终损失里它完全消失了？另外，若你在推理时做 Best-of-16 采样（假设奖励连续无并列），其诱导策略相对参考模型的精确 KL 散度是多少 nats？</div>
+        <div class="quiz-a">
+          <p>① 由 KL 约束 RL 闭式解反解出的隐式奖励为 $r(x, y) = \beta \log\frac{\pi^*(y|x)}{\pi_{\text{ref}}(y|x)} + \beta \log Z(x)$。而 Bradley-Terry 偏好概率<strong>只依赖同一提示词 $x$ 下两个回答的奖励差值</strong> $r(x, y_w) - r(x, y_l)$！因为 $\beta \log Z(x)$ 只取决于输入 $x$ 而与具体回答 $y$ 无关，两者相减时一正一负精确相消，从而完全绕过了配分函数计算。</p>
+          <p>② 代入 Best-of-$N$ 精确 KL 公式：$D_{\text{KL}}(\pi_{\text{BoN}} \| \pi_{\text{ref}}) = \ln N - \frac{N-1}{N}$。取 $N = 16$，得 $\ln 16 - \frac{15}{16} \approx 2.7726 - 0.9375 = \mathbf{1.835\text{ nats}}$。</p>
+        </div>
+      </div>
+
+      <!-- Footer Chapter Navigation -->
+      <nav class="chapter-nav" aria-label="章节导航">
+        <a class="nav-card prev" href="07_GPU微架构_GEMM性能工程与分布式并行本质.html">
+          <div class="nav-dir">← 上一讲</div>
+          <div class="nav-title">第 7 讲：GPU 微架构、GEMM 性能工程与分布式并行本质</div>
+        </a>
+        <a class="nav-card next" href="01_稀疏表示_压缩感知与模型剪枝稀疏注意力.html">
+          <div class="nav-dir">回到起点 · 全系列闭环 →</div>
+          <div class="nav-title">第 1 讲：稀疏表示、压缩感知与模型剪枝 / 稀疏注意力</div>
+        </a>
+      </nav>
+    </main>
+  </div>
+
+  <!-- KaTeX Scripts -->
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"
+          onerror="var s=document.createElement('script');s.src='https://unpkg.com/katex@0.16.11/dist/katex.min.js';document.head.appendChild(s);"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+          onerror="var s=document.createElement('script');s.src='https://unpkg.com/katex@0.16.11/dist/contrib/auto-render.min.js';document.head.appendChild(s);"></script>
+
+  <!-- Shared Boilerplate Script -->
+  <script>
+    (function () {
+      // 1. Theme persistence
+      const saved = localStorage.getItem('llm-notes-theme');
+      if (saved === 'dark' || (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+      const themeBtn = document.getElementById('themeToggle');
+      function syncThemeBtn() {
+        if (!themeBtn) return;
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        themeBtn.textContent = isDark ? '☀️ 浅色' : '🌙 深色';
+      }
+      syncThemeBtn();
+      if (themeBtn) {
+        themeBtn.addEventListener('click', () => {
+          const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+          document.documentElement.setAttribute('data-theme', isDark ? 'light' : 'dark');
+          localStorage.setItem('llm-notes-theme', isDark ? 'light' : 'dark');
+          syncThemeBtn();
+          window.dispatchEvent(new Event('themechange'));
+        });
+      }
+      // 2. Mobile sidebar toggle
+      const sidebar = document.getElementById('sidebar');
+      const tocBtn = document.getElementById('mobileTocBtn');
+      if (tocBtn && sidebar) {
+        tocBtn.addEventListener('click', () => sidebar.classList.toggle('open'));
+        sidebar.addEventListener('click', (e) => {
+          if (e.target.tagName === 'A') sidebar.classList.remove('open');
+        });
+      }
+      // 3. Expand / Collapse all derivations
+      const expandBtn = document.getElementById('expandAllBtn');
+      let allExpanded = false;
+      if (expandBtn) {
+        expandBtn.addEventListener('click', () => {
+          allExpanded = !allExpanded;
+          document.querySelectorAll('details.derivation').forEach(d => { d.open = allExpanded; });
+          expandBtn.textContent = allExpanded ? '收起推导' : '展开全部推导';
+        });
+      }
+      // 4. Auto-generate TOC & ScrollSpy
+      const tocList = document.getElementById('tocList');
+      const headings = Array.from(document.querySelectorAll('main.content h2, main.content h3'));
+      if (tocList && headings.length) {
+        headings.forEach((h, idx) => {
+          if (!h.id) h.id = 'sec-' + idx;
+          const li = document.createElement('li');
+          const a = document.createElement('a');
+          a.href = '#' + h.id;
+          a.textContent = h.textContent.replace(/^\d+\.\s*/, '');
+          a.className = 'toc-link ' + (h.tagName === 'H3' ? 'toc-h3' : 'toc-h2');
+          li.appendChild(a);
+          tocList.appendChild(li);
+        });
+        const links = Array.from(tocList.querySelectorAll('a'));
+        const onScroll = () => {
+          const scrollTop = window.scrollY;
+          const docH = document.documentElement.scrollHeight - window.innerHeight;
+          const prog = document.getElementById('progressFill');
+          if (prog && docH > 0) prog.style.width = Math.min(100, (scrollTop / docH) * 100) + '%';
+          let activeIdx = 0;
+          for (let i = 0; i < headings.length; i++) {
+            if (headings[i].getBoundingClientRect().top <= 110) activeIdx = i;
+          }
+          links.forEach((l, i) => l.classList.toggle('active', i === activeIdx));
+        };
+        window.addEventListener('scroll', onScroll, { passive: true });
+        onScroll();
+      }
+      // 5. KaTeX auto-render with safe retry
+      function tryRenderMath(tries) {
+        if (typeof renderMathInElement === 'function') {
+          renderMathInElement(document.body, {
+            delimiters: [
+              { left: '$$', right: '$$', display: true },
+              { left: '$', right: '$', display: false },
+              { left: '\\(', right: '\\)', display: false },
+              { left: '\\[', right: '\\]', display: true }
+            ],
+            throwOnError: false,
+            strict: false
+          });
+        } else if (tries > 0) {
+          setTimeout(() => tryRenderMath(tries - 1), 150);
+        }
+      }
+      window.addEventListener('DOMContentLoaded', () => tryRenderMath(25));
+    })();
+  </script>
+
+  <!-- Chapter 8 Interactive Math Labs Script -->
+  <script>
+    (function () {
+      function getThemeColors() {
+        const s = getComputedStyle(document.documentElement);
+        return {
+          bg: s.getPropertyValue('--surface-2').trim() || '#F3F1EA',
+          surface: s.getPropertyValue('--surface').trim() || '#FFFFFF',
+          text: s.getPropertyValue('--text').trim() || '#1B1F27',
+          textSec: s.getPropertyValue('--text-secondary').trim() || '#4B5565',
+          muted: s.getPropertyValue('--text-muted').trim() || '#737D8C',
+          border: s.getPropertyValue('--border').trim() || '#E5E0D5',
+          borderStrong: s.getPropertyValue('--border-strong').trim() || '#D1CBBF',
+          accent: s.getPropertyValue('--accent').trim() || '#B45309',
+          accentSoft: s.getPropertyValue('--accent-soft').trim() || '#FEF3C7',
+          blue: s.getPropertyValue('--chart-b').trim() || '#0284C7',
+          green: s.getPropertyValue('--chart-c').trim() || '#059669',
+          purple: s.getPropertyValue('--chart-d').trim() || '#7C3AED',
+          rose: s.getPropertyValue('--chart-e').trim() || '#E11D48'
+        };
+      }
+
+      function prepCanvas(canvas, cssHeight) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(300, canvas.clientWidth || 760);
+        const h = cssHeight;
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        canvas.style.height = h + 'px';
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { ctx, w, h };
+      }
+
+      // ============================================================
+      // WIDGET 1: Information Theory & Softmax Temperature Lab
+      // ============================================================
+      const w1Tokens = ['小猫', '小狗', '兔子', '矩阵'];
+      const w1Presets = {
+        sharp:   [0.70, 0.20, 0.08, 0.02],
+        bimodal: [0.45, 0.45, 0.07, 0.03],
+        uniform: [0.25, 0.25, 0.25, 0.25]
+      };
+      let w1P = w1Presets.sharp.slice();
+      const w1T = document.getElementById('w1T');
+      const w1Z1 = document.getElementById('w1Z1');
+      const w1Z2 = document.getElementById('w1Z2');
+      const w1Z4 = document.getElementById('w1Z4');
+      const w1Canvas = document.getElementById('w1Canvas');
+
+      function drawWidget1() {
+        if (!w1Canvas) return;
+        const T = parseFloat(w1T.value);
+        const z = [parseFloat(w1Z1.value), parseFloat(w1Z2.value), 0.0, parseFloat(w1Z4.value)];
+        document.getElementById('w1TVal').textContent = T.toFixed(2);
+        document.getElementById('w1Z1Val').textContent = z[0].toFixed(2);
+        document.getElementById('w1Z2Val').textContent = z[1].toFixed(2);
+        document.getElementById('w1Z4Val').textContent = z[3].toFixed(2);
+
+        // Softmax
+        const scaled = z.map(v => v / T);
+        const maxS = Math.max(...scaled);
+        const exps = scaled.map(v => Math.exp(v - maxS));
+        const sumE = exps.reduce((a, b) => a + b, 0);
+        const Q = exps.map(e => e / sumE);
+
+        const eps = 1e-12;
+        let HP = 0, CE = 0, HQ = 0;
+        for (let i = 0; i < 4; i++) {
+          HP -= w1P[i] * Math.log(Math.max(w1P[i], eps));
+          CE -= w1P[i] * Math.log(Math.max(Q[i], eps));
+          HQ -= Q[i] * Math.log(Math.max(Q[i], eps));
+        }
+        const KL = Math.max(0, CE - HP);
+        const PPL = Math.exp(CE);
+
+        document.getElementById('w1HP').textContent = HP.toFixed(3);
+        document.getElementById('w1CE').textContent = CE.toFixed(3);
+        document.getElementById('w1KL').textContent = KL.toFixed(3);
+        document.getElementById('w1PPL').textContent = PPL < 1000 ? PPL.toFixed(2) : '>999';
+        document.getElementById('w1HQ').textContent = HQ.toFixed(3);
+
+        const c = getThemeColors();
+        const { ctx, w, h } = prepCanvas(w1Canvas, 230);
+        ctx.fillStyle = c.bg;
+        ctx.fillRect(0, 0, w, h);
+
+        const padL = 48, padR = 20, padT = 34, padB = 38;
+        const plotW = w - padL - padR;
+        const plotH = h - padT - padB;
+
+        // Horizontal grid
+        ctx.font = '11px "JetBrains Mono", monospace';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        for (let g = 0; g <= 4; g++) {
+          const val = g * 0.25;
+          const y = padT + plotH * (1 - val);
+          ctx.strokeStyle = c.border;
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+          ctx.fillStyle = c.muted;
+          ctx.fillText((val * 100).toFixed(0) + '%', padL - 8, y);
+        }
+
+        // Legend
+        ctx.textAlign = 'left';
+        ctx.font = '600 12px "PingFang SC", sans-serif';
+        ctx.fillStyle = c.accent; ctx.fillRect(padL, 10, 12, 12);
+        ctx.fillStyle = c.text; ctx.fillText('真实分布 P(x)', padL + 18, 16);
+        ctx.fillStyle = c.blue; ctx.fillRect(padL + 128, 10, 12, 12);
+        ctx.fillStyle = c.text; ctx.fillText('模型预测 Q_T(x)  (z₃ = 0.00 锚定)', padL + 146, 16);
+
+        // Bars
+        const groupW = plotW / 4;
+        const barW = Math.min(44, groupW * 0.30);
+        const gap = 8;
+        for (let i = 0; i < 4; i++) {
+          const cx = padL + groupW * (i + 0.5);
+          const pH = w1P[i] * plotH;
+          const qH = Q[i] * plotH;
+
+          // P bar
+          const px = cx - barW - gap / 2;
+          const py = padT + plotH - pH;
+          ctx.fillStyle = c.accent;
+          ctx.beginPath();
+          ctx.roundRect ? ctx.roundRect(px, py, barW, pH, [4, 4, 0, 0]) : ctx.rect(px, py, barW, pH);
+          ctx.fill();
+
+          // Q bar
+          const qx = cx + gap / 2;
+          const qy = padT + plotH - qH;
+          ctx.fillStyle = c.blue;
+          ctx.beginPath();
+          ctx.roundRect ? ctx.roundRect(qx, qy, barW, qH, [4, 4, 0, 0]) : ctx.rect(qx, qy, barW, qH);
+          ctx.fill();
+
+          // Value labels
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+          ctx.font = '600 11px "JetBrains Mono", monospace';
+          ctx.fillStyle = c.accent;
+          ctx.fillText((w1P[i] * 100).toFixed(0) + '%', px + barW / 2, py - 3);
+          ctx.fillStyle = c.blue;
+          ctx.fillText((Q[i] * 100).toFixed(1) + '%', qx + barW / 2, qy - 3);
+
+          // Token label
+          ctx.textBaseline = 'top';
+          ctx.font = '600 13px "PingFang SC", sans-serif';
+          ctx.fillStyle = c.text;
+          ctx.fillText(w1Tokens[i], cx, padT + plotH + 10);
+        }
+      }
+
+      document.querySelectorAll('#widget1 [data-p]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#widget1 [data-p]').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          w1P = w1Presets[btn.dataset.p].slice();
+          drawWidget1();
+        });
+      });
+      document.getElementById('w1MatchBtn').addEventListener('click', () => {
+        const T = parseFloat(w1T.value);
+        const clamp = v => Math.max(-3, Math.min(5, v));
+        w1Z1.value = clamp(T * Math.log(w1P[0] / w1P[2])).toFixed(2);
+        w1Z2.value = clamp(T * Math.log(w1P[1] / w1P[2])).toFixed(2);
+        w1Z4.value = clamp(T * Math.log(w1P[3] / w1P[2])).toFixed(2);
+        drawWidget1();
+      });
+      [w1T, w1Z1, w1Z2, w1Z4].forEach(el => el.addEventListener('input', drawWidget1));
+
+      // ============================================================
+      // WIDGET 2: RoPE 2D Complex Plane & Relative Decay
+      // ============================================================
+      const w2M = document.getElementById('w2M');
+      const w2N = document.getElementById('w2N');
+      const w2J = document.getElementById('w2J');
+      const w2Phi = document.getElementById('w2Phi');
+      const w2Canvas = document.getElementById('w2Canvas');
+
+      function ropeDecay(delta, base) {
+        const halfD = 32;
+        let sum = 0;
+        for (let c = 0; c < halfD; c++) {
+          const theta = Math.pow(base, -2 * c / (2 * halfD));
+          sum += Math.cos(delta * theta);
+        }
+        return sum / halfD;
+      }
+
+      function drawWidget2() {
+        if (!w2Canvas) return;
+        const m = parseInt(w2M.value, 10);
+        const n = parseInt(w2N.value, 10);
+        const j = parseInt(w2J.value, 10);
+        const phiDeg = parseInt(w2Phi.value, 10);
+        const phi = phiDeg * Math.PI / 180;
+        const delta = m - n;
+        const theta = Math.pow(10000, -2 * j / 64);
+
+        document.getElementById('w2MVal').textContent = m;
+        document.getElementById('w2NVal').textContent = n;
+        document.getElementById('w2JVal').textContent = j;
+        document.getElementById('w2PhiVal').textContent = phiDeg + '°';
+
+        // Base directions: k0 at 0 rad, q0 at phi rad
+        const angK = n * theta;
+        const angQ = phi + m * theta;
+        const dot = Math.cos(angQ - angK);
+        const decayVal = ropeDecay(delta, 10000);
+
+        document.getElementById('w2Delta').textContent = (delta >= 0 ? '+' : '') + delta;
+        document.getElementById('w2Theta').textContent = theta.toFixed(4);
+        document.getElementById('w2Dot').textContent = dot.toFixed(4);
+        document.getElementById('w2Decay').textContent = decayVal.toFixed(3);
+
+        const c = getThemeColors();
+        const { ctx, w, h } = prepCanvas(w2Canvas, 270);
+        ctx.fillStyle = c.bg;
+        ctx.fillRect(0, 0, w, h);
+
+        const splitX = Math.min(w * 0.44, 330);
+        // Divider
+        ctx.strokeStyle = c.border;
+        ctx.beginPath(); ctx.moveTo(splitX, 16); ctx.lineTo(splitX, h - 16); ctx.stroke();
+
+        // LEFT: 2D Complex Plane Unit Circle
+        const cx = splitX * 0.5;
+        const cy = h * 0.54;
+        const R = Math.min(splitX * 0.36, h * 0.35);
+
+        ctx.fillStyle = c.text;
+        ctx.font = '700 12.5px "PingFang SC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('2D 复平面旋转（通道 j=' + j + '）', cx, 20);
+
+        // Axes & Unit Circle
+        ctx.strokeStyle = c.borderStrong;
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(cx - R - 14, cy); ctx.lineTo(cx + R + 14, cy); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx, cy - R - 14); ctx.lineTo(cx, cy + R + 14); ctx.stroke();
+        ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+
+        ctx.fillStyle = c.muted;
+        ctx.font = '10.5px "JetBrains Mono", monospace';
+        ctx.textAlign = 'left'; ctx.fillText('Re', cx + R + 4, cy - 4);
+        ctx.textAlign = 'center'; ctx.fillText('Im', cx, cy - R - 16);
+
+        // Helper to draw arrow
+        function drawVec(ang, color, label, dashed) {
+          const ex = cx + R * Math.cos(ang);
+          const ey = cy - R * Math.sin(ang);
+          ctx.save();
+          ctx.strokeStyle = color;
+          ctx.fillStyle = color;
+          ctx.lineWidth = dashed ? 1.3 : 2.6;
+          if (dashed) ctx.setLineDash([4, 3]);
+          ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(ex, ey); ctx.stroke();
+          ctx.setLineDash([]);
+          if (!dashed) {
+            const headLen = 9;
+            const a = Math.atan2(ey - cy, ex - cx);
+            ctx.beginPath();
+            ctx.moveTo(ex, ey);
+            ctx.lineTo(ex - headLen * Math.cos(a - 0.35), ey - headLen * Math.sin(a - 0.35));
+            ctx.lineTo(ex - headLen * Math.cos(a + 0.35), ey - headLen * Math.sin(a + 0.35));
+            ctx.closePath(); ctx.fill();
+          }
+          const lx = cx + (R + 16) * Math.cos(ang);
+          const ly = cy - (R + 16) * Math.sin(ang);
+          ctx.font = dashed ? '10px "JetBrains Mono", monospace' : '700 11.5px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(label, lx, ly);
+          ctx.restore();
+        }
+
+        // Faint originals
+        drawVec(0, c.muted, 'k₀', true);
+        drawVec(phi, c.muted, 'q₀', true);
+
+        // Relative angle arc
+        const arcR = R * 0.38;
+        ctx.save();
+        ctx.strokeStyle = c.purple;
+        ctx.lineWidth = 2;
+        const a1 = -angK, a2 = -angQ;
+        const diff = ((angQ - angK) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
+        ctx.beginPath();
+        ctx.arc(cx, cy, arcR, a1, a1 - diff, diff > 0);
+        ctx.stroke();
+        ctx.restore();
+
+        // Rotated vectors
+        drawVec(angK, c.blue, 'k_' + n, false);
+        drawVec(angQ, c.accent, 'q_' + m, false);
+
+        // RIGHT: 64D Multi-Frequency Long-Term Decay Curve
+        const padL = splitX + 46, padR = 20, padT = 40, padB = 36;
+        const pw = w - padL - padR;
+        const ph = h - padT - padB;
+
+        ctx.fillStyle = c.text;
+        ctx.font = '700 12.5px "PingFang SC", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('64 维多频合成衰减 S(Δ) = (1/32) Σ cos(Δ·θ_c)', padL, 20);
+
+        const maxD = 40;
+        const yMap = v => padT + ph * (1 - (v + 0.35) / 1.45);
+        const xMap = d => padL + (d / maxD) * pw;
+
+        // Zero & Grid lines
+        [1.0, 0.5, 0.0, -0.25].forEach(yv => {
+          const y = yMap(yv);
+          ctx.strokeStyle = yv === 0 ? c.borderStrong : c.border;
+          ctx.lineWidth = yv === 0 ? 1.2 : 1;
+          ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+          ctx.fillStyle = c.muted;
+          ctx.font = '10.5px "JetBrains Mono", monospace';
+          ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+          ctx.fillText(yv.toFixed(2), padL - 6, y);
+        });
+
+        // X ticks
+        ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        for (let d = 0; d <= maxD; d += 8) {
+          const x = xMap(d);
+          ctx.fillStyle = c.muted;
+          ctx.fillText('Δ=' + d, x, padT + ph + 8);
+        }
+
+        // NTK extended base=500000 dashed comparison
+        ctx.strokeStyle = c.green;
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([5, 3]);
+        ctx.beginPath();
+        for (let s = 0; s <= 120; s++) {
+          const d = (s / 120) * maxD;
+          const x = xMap(d), y = yMap(ropeDecay(d, 500000));
+          s === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Standard base=10000 curve
+        ctx.strokeStyle = c.accent;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        for (let s = 0; s <= 160; s++) {
+          const d = (s / 160) * maxD;
+          const x = xMap(d), y = yMap(ropeDecay(d, 10000));
+          s === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Highlight current |m - n|
+        const absD = Math.min(maxD, Math.abs(delta));
+        const mx = xMap(absD), my = yMap(ropeDecay(absD, 10000));
+        ctx.strokeStyle = c.rose;
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(mx, padT); ctx.lineTo(mx, padT + ph); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = c.rose;
+        ctx.beginPath(); ctx.arc(mx, my, 5.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = c.surface;
+        ctx.beginPath(); ctx.arc(mx, my, 2.2, 0, Math.PI * 2); ctx.fill();
+
+        // Legend inside right plot
+        ctx.font = '600 10.5px "PingFang SC", sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillStyle = c.accent; ctx.fillText('— 标准 base=10k', w - padR - 4, padT + 10);
+        ctx.fillStyle = c.green; ctx.fillText('--- 长窗 NTK base=500k', w - padR - 4, padT + 26);
+      }
+
+      document.getElementById('w2ShiftBtn').addEventListener('click', () => {
+        let m = parseInt(w2M.value, 10);
+        let n = parseInt(w2N.value, 10);
+        if (m + 4 <= 32 && n + 4 <= 32) { m += 4; n += 4; }
+        else { const d = m - n; n = Math.max(0, -d); m = n + d; }
+        w2M.value = m; w2N.value = n; drawWidget2();
+      });
+      document.getElementById('w2SameBtn').addEventListener('click', () => {
+        w2M.value = 10; w2N.value = 10; drawWidget2();
+      });
+      document.getElementById('w2FarBtn').addEventListener('click', () => {
+        w2M.value = 28; w2N.value = 2; drawWidget2();
+      });
+      [w2M, w2N, w2J, w2Phi].forEach(el => el.addEventListener('input', drawWidget2));
+
+      // ============================================================
+      // WIDGET 3: Chinchilla Scaling Law & nanochat 286M Estimator
+      // ============================================================
+      const w3N = document.getElementById('w3N');
+      const w3D = document.getElementById('w3D');
+      const w3Canvas = document.getElementById('w3Canvas');
+      let w3Tflops = 55;
+      let w3HwLabel = '单卡 L20A 预估耗时';
+
+      const chinchillaLoss = (N_raw, D_raw) => 1.69 + 406.4 / Math.pow(N_raw, 0.34) + 410.7 / Math.pow(D_raw, 0.28);
+
+      function fmtCount(billions) {
+        if (billions < 1) return (billions * 1000).toFixed(0) + 'M';
+        if (billions < 1000) return billions.toFixed(billions < 10 ? 2 : 1) + 'B';
+        return (billions / 1000).toFixed(2) + 'T';
+      }
+      function fmtFlops(f) {
+        const exp = Math.floor(Math.log10(f));
+        const mant = f / Math.pow(10, exp);
+        return mant.toFixed(2) + 'e' + exp;
+      }
+      function fmtDuration(hours) {
+        if (hours < 1) return (hours * 60).toFixed(0) + ' 分钟';
+        if (hours < 72) return hours.toFixed(1) + ' 小时';
+        const days = hours / 24;
+        if (days < 365) return days.toFixed(1) + ' 天';
+        return (days / 365).toFixed(1) + ' 年';
+      }
+
+      function drawWidget3() {
+        if (!w3Canvas) return;
+        const N_B = Math.pow(10, parseFloat(w3N.value)); // in Billions
+        const D_B = Math.pow(10, parseFloat(w3D.value)); // in Billions
+        const N_raw = N_B * 1e9;
+        const D_raw = D_B * 1e9;
+
+        document.getElementById('w3NVal').textContent = fmtCount(N_B);
+        document.getElementById('w3DVal').textContent = fmtCount(D_B);
+
+        const C = 6 * N_raw * D_raw;
+        const ratio = D_B / N_B;
+        const loss = chinchillaLoss(N_raw, D_raw);
+        const ppl = Math.exp(loss);
+        const memGB = (N_raw * 16) / 1e9;
+        const hours = C / (w3Tflops * 1e12 * 3600);
+
+        let regime = '最优带';
+        if (ratio < 10) regime = '欠训练';
+        else if (ratio > 35) regime = '过训练';
+
+        document.getElementById('w3Flops').textContent = fmtFlops(C);
+        document.getElementById('w3Ratio').textContent = (ratio >= 100 ? ratio.toFixed(0) : ratio.toFixed(1)) + '× ' + regime;
+        document.getElementById('w3Loss').textContent = loss.toFixed(2) + ' / ' + ppl.toFixed(1);
+        document.getElementById('w3Mem').textContent = memGB < 1000 ? memGB.toFixed(1) + ' GB' : (memGB / 1000).toFixed(2) + ' TB';
+        document.getElementById('w3TimeLbl').textContent = w3HwLabel;
+        document.getElementById('w3Time').textContent = fmtDuration(hours);
+
+        const c = getThemeColors();
+        const { ctx, w, h } = prepCanvas(w3Canvas, 275);
+        ctx.fillStyle = c.bg;
+        ctx.fillRect(0, 0, w, h);
+
+        const splitX = w * 0.50;
+        ctx.strokeStyle = c.border;
+        ctx.beginPath(); ctx.moveTo(splitX, 14); ctx.lineTo(splitX, h - 14); ctx.stroke();
+
+        // LEFT CHART: Loss vs log10(D) for fixed N
+        const lPadL = 46, lPadR = 16, padT = 36, padB = 36;
+        const lw = splitX - lPadL - lPadR;
+        const lh = h - padT - padB;
+        const minLogD = -0.3, maxLogD = 4.3;
+        const minL = 1.5, maxL = 4.6;
+
+        ctx.fillStyle = c.text;
+        ctx.font = '700 12px "PingFang SC", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('固定 N=' + fmtCount(N_B) + '：Loss 随 Token 数下降', lPadL, 18);
+
+        const lxMap = lgD => lPadL + ((lgD - minLogD) / (maxLogD - minLogD)) * lw;
+        const lyMap = lv => padT + lh * (1 - (Math.min(maxL, Math.max(minL, lv)) - minL) / (maxL - minL));
+
+        // Grid Y
+        [2.0, 2.5, 3.0, 3.5, 4.0].forEach(lv => {
+          const y = lyMap(lv);
+          ctx.strokeStyle = c.border; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(lPadL, y); ctx.lineTo(splitX - lPadR, y); ctx.stroke();
+          ctx.fillStyle = c.muted; ctx.font = '10px "JetBrains Mono", monospace';
+          ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+          ctx.fillText(lv.toFixed(1), lPadL - 6, y);
+        });
+        // Irreducible wall E=1.69
+        const yWall = lyMap(1.69);
+        ctx.strokeStyle = c.rose; ctx.lineWidth = 1.2; ctx.setLineDash([4, 3]);
+        ctx.beginPath(); ctx.moveTo(lPadL, yWall); ctx.lineTo(splitX - lPadR, yWall); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = c.rose; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+        ctx.font = '600 10px "PingFang SC", sans-serif';
+        ctx.fillText('熵墙 E=1.69', splitX - lPadR - 2, yWall - 2);
+
+        // X ticks
+        [0, 1, 2, 3, 4].forEach(lg => {
+          const x = lxMap(lg);
+          ctx.fillStyle = c.muted; ctx.font = '10px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+          ctx.fillText(fmtCount(Math.pow(10, lg)), x, padT + lh + 7);
+        });
+
+        // Loss Curve
+        ctx.strokeStyle = c.accent; ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        for (let s = 0; s <= 120; s++) {
+          const lgD = minLogD + (s / 120) * (maxLogD - minLogD);
+          const lv = chinchillaLoss(N_raw, Math.pow(10, lgD) * 1e9);
+          const x = lxMap(lgD), y = lyMap(lv);
+          s === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Chinchilla D=20N point on left curve
+        const optLogD = Math.log10(20 * N_B);
+        if (optLogD >= minLogD && optLogD <= maxLogD) {
+          const ox = lxMap(optLogD);
+          const oy = lyMap(chinchillaLoss(N_raw, 20 * N_raw));
+          ctx.fillStyle = c.green;
+          ctx.beginPath(); ctx.arc(ox, oy, 4.5, 0, Math.PI * 2); ctx.fill();
+          ctx.font = '600 10px "PingFang SC", sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+          ctx.fillText('20N', ox + 5, oy - 4);
+        }
+        // Current D point
+        const curX = lxMap(Math.log10(D_B)), curY = lyMap(loss);
+        ctx.fillStyle = c.blue;
+        ctx.beginPath(); ctx.arc(curX, curY, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = c.surface;
+        ctx.beginPath(); ctx.arc(curX, curY, 2.4, 0, Math.PI * 2); ctx.fill();
+
+        // RIGHT CHART: Log N vs Log D Phase Diagram
+        const rPadL = splitX + 46, rPadR = 16;
+        const rw = w - rPadL - rPadR;
+        const minLogN = -1.3, maxLogN = 2.0;
+        const rxMap = lgN => rPadL + ((lgN - minLogN) / (maxLogN - minLogN)) * rw;
+        const ryMap = lgD => padT + lh * (1 - (lgD - minLogD) / (maxLogD - minLogD));
+
+        ctx.fillStyle = c.text;
+        ctx.font = '700 12px "PingFang SC", sans-serif';
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        ctx.fillText('N-D 相图：训练最优脊线 vs 过训练区', rPadL, 18);
+
+        // Clip inside right plot area
+        ctx.save();
+        ctx.beginPath(); ctx.rect(rPadL, padT, rw, lh); ctx.clip();
+
+        // Shaded Over-training zone (above D = 35N)
+        ctx.fillStyle = c.green; ctx.globalAlpha = 0.10;
+        ctx.beginPath();
+        ctx.moveTo(rxMap(minLogN), ryMap(minLogN + Math.log10(35)));
+        ctx.lineTo(rxMap(maxLogN), ryMap(maxLogN + Math.log10(35)));
+        ctx.lineTo(rxMap(maxLogN), padT);
+        ctx.lineTo(rxMap(minLogN), padT);
+        ctx.closePath(); ctx.fill();
+
+        // Shaded Under-training zone (below D = 10N)
+        ctx.fillStyle = c.rose; ctx.globalAlpha = 0.08;
+        ctx.beginPath();
+        ctx.moveTo(rxMap(minLogN), ryMap(minLogN + 1));
+        ctx.lineTo(rxMap(maxLogN), ryMap(maxLogN + 1));
+        ctx.lineTo(rxMap(maxLogN), padT + lh);
+        ctx.lineTo(rxMap(minLogN), padT + lh);
+        ctx.closePath(); ctx.fill();
+        ctx.globalAlpha = 1.0;
+
+        // Chinchilla D = 20N line
+        ctx.strokeStyle = c.green; ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(rxMap(minLogN), ryMap(minLogN + Math.log10(20)));
+        ctx.lineTo(rxMap(maxLogN), ryMap(maxLogN + Math.log10(20)));
+        ctx.stroke();
+
+        // Iso-FLOPs line through current (N, D): logN + logD = const
+        const sumLog = Math.log10(N_B) + Math.log10(D_B);
+        ctx.strokeStyle = c.purple; ctx.lineWidth = 1.4; ctx.setLineDash([5, 3]);
+        ctx.beginPath();
+        ctx.moveTo(rxMap(minLogN), ryMap(sumLog - minLogN));
+        ctx.lineTo(rxMap(maxLogN), ryMap(sumLog - maxLogN));
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Zone labels
+        ctx.font = '600 10.5px "PingFang SC", sans-serif';
+        ctx.fillStyle = c.green; ctx.textAlign = 'left';
+        ctx.fillText('推理友好·过训练区 (D≫20N)', rPadL + 6, padT + 16);
+        ctx.fillStyle = c.rose; ctx.textAlign = 'right';
+        ctx.fillText('欠训练区 (D<10N)', rPadL + rw - 6, padT + lh - 8);
+
+        // Reference landmarks
+        const refs = [
+          { name: '286M', n: 0.286, d: 5.72 },
+          { name: 'Llama3-8B', n: 8, d: 15000 },
+          { name: 'Chin-70B', n: 70, d: 1400 }
+        ];
+        refs.forEach(r => {
+          const x = rxMap(Math.log10(r.n)), y = ryMap(Math.log10(r.d));
+          ctx.fillStyle = c.muted;
+          ctx.beginPath(); ctx.arc(x, y, 3.2, 0, Math.PI * 2); ctx.fill();
+          ctx.font = '10px "JetBrains Mono", monospace'; ctx.textAlign = 'left';
+          ctx.fillText(r.name, x + 5, y + 3);
+        });
+
+        // Current point
+        const px = rxMap(Math.log10(N_B)), py = ryMap(Math.log10(D_B));
+        ctx.fillStyle = c.blue;
+        ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = c.surface;
+        ctx.beginPath(); ctx.arc(px, py, 2.5, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+
+        // Border & Axis ticks for right chart
+        ctx.strokeStyle = c.borderStrong; ctx.lineWidth = 1;
+        ctx.strokeRect(rPadL, padT, rw, lh);
+        [-1, 0, 1, 2].forEach(lgN => {
+          const x = rxMap(lgN);
+          ctx.fillStyle = c.muted; ctx.font = '10px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+          ctx.fillText(fmtCount(Math.pow(10, lgN)), x, padT + lh + 7);
+        });
+        [0, 1, 2, 3, 4].forEach(lgD => {
+          const y = ryMap(lgD);
+          ctx.fillStyle = c.muted; ctx.font = '10px "JetBrains Mono", monospace';
+          ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+          ctx.fillText(fmtCount(Math.pow(10, lgD)), rPadL - 5, y);
+        });
+      }
+
+      const w3Presets = {
+        nanochat:   { n: 0.286, d: 5.72 },
+        gpt2:       { n: 0.124, d: 2.5 },
+        llama3:     { n: 8.0,   d: 15000 },
+        chinchilla: { n: 70.0,  d: 1400 }
+      };
+      document.querySelectorAll('#widget3 [data-preset]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#widget3 [data-preset]').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          const p = w3Presets[btn.dataset.preset];
+          w3N.value = Math.log10(p.n).toFixed(4);
+          w3D.value = Math.log10(p.d).toFixed(4);
+          drawWidget3();
+        });
+      });
+      document.querySelectorAll('#w3HwBtns [data-tflops]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#w3HwBtns [data-tflops]').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          w3Tflops = parseFloat(btn.dataset.tflops);
+          w3HwLabel = btn.dataset.hw.split(' ')[0] + ' 预估耗时';
+          drawWidget3();
+        });
+      });
+      [w3N, w3D].forEach(el => el.addEventListener('input', drawWidget3));
+
+      // ============================================================
+      // WIDGET 4: Muon Newton-Schulz Orthogonalization Lab
+      // ============================================================
+      const w4Specs = {
+        longtail: [1.0, 0.45, 0.18, 0.06, 0.02],
+        extreme:  [1.0, 0.25, 0.05, 0.01, 0.002],
+        mild:     [0.95, 0.78, 0.62, 0.45, 0.30]
+      };
+      const w4Polys = {
+        jordan: { name: 'Keller Jordan 5次', fn: x => 3.4445 * x - 4.7750 * x * x * x + 2.0315 * Math.pow(x, 5) },
+        cubic:  { name: '经典 3次',          fn: x => 1.5 * x - 0.5 * x * x * x },
+        exact5: { name: '精确 5次',          fn: x => 1.875 * x - 1.25 * x * x * x + 0.375 * Math.pow(x, 5) }
+      };
+      let w4SpecKey = 'longtail';
+      let w4PolyKey = 'jordan';
+      const w4K = document.getElementById('w4K');
+      const w4Canvas = document.getElementById('w4Canvas');
+
+      function drawWidget4() {
+        if (!w4Canvas) return;
+        const steps = parseInt(w4K.value, 10);
+        const raw = w4Specs[w4SpecKey];
+        const frob = Math.sqrt(raw.reduce((a, b) => a + b * b, 0));
+        const initNorm = raw.map(v => v / frob);
+        const poly = w4Polys[w4PolyKey];
+
+        let cur = initNorm.slice();
+        for (let k = 0; k < steps; k++) {
+          cur = cur.map(v => poly.fn(v));
+        }
+
+        const sMax = Math.max(...cur);
+        const sMin = Math.min(...cur);
+        const cond = sMax / Math.max(sMin, 1e-9);
+        const initCond = Math.max(...initNorm) / Math.min(...initNorm);
+        const boost = cur[4] / initNorm[4];
+
+        document.getElementById('w4KVal').textContent = steps === 0 ? '0 步（Frobenius 归一化初值）' : (steps + ' 步迭代后');
+        document.getElementById('w4StepNum').textContent = steps;
+        document.getElementById('w4Cond').textContent = (cond >= 10 ? cond.toFixed(1) : cond.toFixed(2)) + '× (原 ' + initCond.toFixed(0) + '×)';
+        document.getElementById('w4MinS').textContent = cur[4].toFixed(3);
+        document.getElementById('w4Boost').textContent = boost.toFixed(1) + '×';
+
+        const c = getThemeColors();
+        const { ctx, w, h } = prepCanvas(w4Canvas, 270);
+        ctx.fillStyle = c.bg;
+        ctx.fillRect(0, 0, w, h);
+
+        const splitX = w * 0.46;
+        ctx.strokeStyle = c.border;
+        ctx.beginPath(); ctx.moveTo(splitX, 14); ctx.lineTo(splitX, h - 14); ctx.stroke();
+
+        // LEFT: Polynomial Mapping Curve y = phi(x)
+        const lPadL = 42, lPadR = 16, padT = 36, padB = 34;
+        const lw = splitX - lPadL - lPadR;
+        const lh = h - padT - padB;
+        const maxVal = 1.25;
+        const lx = v => lPadL + (v / maxVal) * lw;
+        const ly = v => padT + lh * (1 - v / maxVal);
+
+        ctx.fillStyle = c.text;
+        ctx.font = '700 12px "PingFang SC", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('单步多项式映射 φ(σ)（' + poly.name + '）', lPadL, 18);
+
+        // Grid & y=1 target line
+        [0, 0.5, 1.0].forEach(v => {
+          const y = ly(v);
+          ctx.strokeStyle = v === 1.0 ? c.green : c.border;
+          ctx.lineWidth = v === 1.0 ? 1.3 : 1;
+          if (v === 1.0) ctx.setLineDash([4, 3]);
+          ctx.beginPath(); ctx.moveTo(lPadL, y); ctx.lineTo(lPadL + lw, y); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = v === 1.0 ? c.green : c.muted;
+          ctx.font = '10px "JetBrains Mono", monospace';
+          ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+          ctx.fillText(v.toFixed(1), lPadL - 6, y);
+        });
+        [0, 0.5, 1.0].forEach(v => {
+          const x = lx(v);
+          ctx.fillStyle = c.muted; ctx.font = '10px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+          ctx.fillText(v.toFixed(1), x, padT + lh + 6);
+        });
+
+        // Diagonal y = x
+        ctx.strokeStyle = c.borderStrong; ctx.lineWidth = 1.2; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(lx(0), ly(0)); ctx.lineTo(lx(maxVal), ly(maxVal)); ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Curve y = phi(x)
+        ctx.strokeStyle = c.accent; ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        for (let i = 0; i <= 120; i++) {
+          const xv = (i / 120) * 1.18;
+          const yv = Math.max(0, Math.min(maxVal, poly.fn(xv)));
+          const px = lx(xv), py = ly(yv);
+          i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        // Current singular values plotted on the curve
+        const dotColors = [c.accent, c.blue, c.purple, c.green, c.rose];
+        cur.forEach((sv, idx) => {
+          const x = lx(Math.min(maxVal, sv));
+          const y = ly(Math.max(0, Math.min(maxVal, poly.fn(sv))));
+          ctx.fillStyle = dotColors[idx];
+          ctx.beginPath(); ctx.arc(x, y, 4.8, 0, Math.PI * 2); ctx.fill();
+        });
+
+        // RIGHT: Singular Value Bars (Initial ghost vs Current solid)
+        const rPadL = splitX + 42, rPadR = 18;
+        const rw = w - rPadL - rPadR;
+        const ry = v => padT + lh * (1 - Math.max(0, Math.min(maxVal, v)) / maxVal);
+
+        ctx.fillStyle = c.text;
+        ctx.font = '700 12px "PingFang SC", sans-serif';
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        ctx.fillText('奇异值谱拉平过程（虚框：k=0，实柱：k=' + steps + '）', rPadL, 18);
+
+        // Ideal y=1.0 orthogonal target line
+        const yOne = ry(1.0);
+        ctx.strokeStyle = c.green; ctx.lineWidth = 1.5; ctx.setLineDash([5, 3]);
+        ctx.beginPath(); ctx.moveTo(rPadL, yOne); ctx.lineTo(rPadL + rw, yOne); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = c.green; ctx.font = '600 10.5px "PingFang SC", sans-serif';
+        ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+        ctx.fillText('理想正交谱 σ = 1.0', rPadL + rw, yOne - 3);
+
+        // Baseline
+        ctx.strokeStyle = c.borderStrong; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(rPadL, padT + lh); ctx.lineTo(rPadL + rw, padT + lh); ctx.stroke();
+
+        const slotW = rw / 5;
+        const barW = Math.min(44, slotW * 0.56);
+        for (let i = 0; i < 5; i++) {
+          const cx = rPadL + slotW * (i + 0.5);
+          const bx = cx - barW / 2;
+
+          // Ghost k=0 outline
+          const ghY = ry(initNorm[i]);
+          const ghH = (padT + lh) - ghY;
+          ctx.save();
+          ctx.strokeStyle = c.muted; ctx.lineWidth = 1.3; ctx.setLineDash([3, 2]);
+          ctx.strokeRect(bx, ghY, barW, ghH);
+          ctx.restore();
+
+          // Current bar
+          const curY = ry(cur[i]);
+          const curH = (padT + lh) - curY;
+          ctx.fillStyle = dotColors[i];
+          ctx.globalAlpha = 0.88;
+          ctx.beginPath();
+          ctx.roundRect ? ctx.roundRect(bx + 3, curY, barW - 6, curH, [4, 4, 0, 0]) : ctx.rect(bx + 3, curY, barW - 6, curH);
+          ctx.fill();
+          ctx.globalAlpha = 1.0;
+
+          // Value
+          ctx.fillStyle = c.text;
+          ctx.font = '700 11px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+          ctx.fillText(cur[i].toFixed(2), cx, curY - 4);
+
+          // Label
+          ctx.fillStyle = c.textSec;
+          ctx.font = '600 11.5px "JetBrains Mono", monospace';
+          ctx.textBaseline = 'top';
+          ctx.fillText('σ' + (i + 1), cx, padT + lh + 7);
+        }
+      }
+
+      document.querySelectorAll('#w4SpecBtns [data-spec]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#w4SpecBtns [data-spec]').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          w4SpecKey = btn.dataset.spec;
+          drawWidget4();
+        });
+      });
+      document.querySelectorAll('#w4PolyBtns [data-poly]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#w4PolyBtns [data-poly]').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          w4PolyKey = btn.dataset.poly;
+          drawWidget4();
+        });
+      });
+      document.getElementById('w4StepBtn').addEventListener('click', () => {
+        const next = Math.min(8, parseInt(w4K.value, 10) + 1);
+        w4K.value = next;
+        drawWidget4();
+      });
+      document.getElementById('w4ResetBtn').addEventListener('click', () => {
+        w4K.value = 0;
+        drawWidget4();
+      });
+      w4K.addEventListener('input', drawWidget4);
+
+      function redrawAll() {
+        drawWidget1();
+        drawWidget2();
+        drawWidget3();
+        drawWidget4();
+      }
+      window.addEventListener('DOMContentLoaded', redrawAll);
+      window.addEventListener('load', redrawAll);
+      window.addEventListener('resize', redrawAll);
+      window.addEventListener('themechange', redrawAll);
+    })();
+  </script>
+</body>
+</html>

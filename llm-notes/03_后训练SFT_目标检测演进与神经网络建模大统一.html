@@ -1,0 +1,2068 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>第 3 讲：后训练 SFT、目标检测演进与神经网络建模大统一 | 大模型算法深度讲义</title>
+  <!-- KaTeX CSS with fallback -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"
+        onerror="this.onerror=null;this.href='https://unpkg.com/katex@0.16.11/dist/katex.min.css';" />
+  <style>
+    :root {
+      --bg: #FAF9F5;
+      --surface: #FFFFFF;
+      --surface-2: #F3F1EA;
+      --surface-code: #1E222D;
+      --text: #1B1F27;
+      --text-secondary: #4B5565;
+      --text-muted: #737D8C;
+      --border: #E5E0D5;
+      --border-strong: #D1CBBF;
+      --accent: #D97706;
+      --accent-soft: #FFFBEB;
+      --accent-text: #92400E;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.07);
+      --radius: 12px;
+      --radius-sm: 8px;
+      --sidebar-w: 276px;
+      --topbar-h: 58px;
+      /* Semantic callouts */
+      --intuition-bg: #EFF6FF; --intuition-bd: #3B82F6; --intuition-fg: #1E40AF;
+      --correction-bg: #FFFBEB; --correction-bd: #D97706; --correction-fg: #92400E;
+      --math-bg: #F5F3FF; --math-bd: #7C3AED; --math-fg: #5B21B6;
+      --warn-bg: #FFF1F2; --warn-bd: #E11D48; --warn-fg: #9F1239;
+      --ok-bg: #ECFDF5; --ok-bd: #059669; --ok-fg: #065F46;
+    }
+    [data-theme="dark"] {
+      --bg: #0D1117;
+      --surface: #161B22;
+      --surface-2: #1E2530;
+      --surface-code: #0B0E14;
+      --text: #E6EDF3;
+      --text-secondary: #B1BAC4;
+      --text-muted: #8B949E;
+      --border: #2B3340;
+      --border-strong: #3D4756;
+      --accent: #FBBF24;
+      --accent-soft: rgba(251, 191, 36, 0.14);
+      --accent-text: #FDE68A;
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.4);
+      --intuition-bg: rgba(59, 130, 246, 0.12); --intuition-bd: #60A5FA; --intuition-fg: #BFDBFE;
+      --correction-bg: rgba(245, 158, 11, 0.12); --correction-bd: #FBBF24; --correction-fg: #FDE68A;
+      --math-bg: rgba(139, 92, 246, 0.13); --math-bd: #A78BFA; --math-fg: #DDD6FE;
+      --warn-bg: rgba(244, 63, 94, 0.12); --warn-bd: #FB7185; --warn-fg: #FECDD3;
+      --ok-bg: rgba(16, 185, 129, 0.12); --ok-bd: #34D399; --ok-fg: #A7F3D0;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: calc(var(--topbar-h) + 20px); }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 16px;
+      line-height: 1.82;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* Top Navigation Bar */
+    .topbar {
+      position: fixed; top: 0; left: 0; right: 0; height: var(--topbar-h);
+      background: color-mix(in srgb, var(--surface) 88%, transparent);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 20px; z-index: 100; gap: 12px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand {
+      font-weight: 700; font-size: 14px; letter-spacing: 0.02em;
+      color: var(--accent); display: flex; align-items: center; gap: 8px;
+      white-space: nowrap; text-decoration: none;
+    }
+    .brand-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+    .chapter-pills { display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+    .chapter-pills::-webkit-scrollbar { display: none; }
+    .chapter-pill {
+      text-decoration: none; font-size: 12.5px; font-weight: 600;
+      padding: 4px 9px; border-radius: 6px; color: var(--text-secondary);
+      border: 1px solid transparent; transition: all 0.15s; white-space: nowrap;
+    }
+    .chapter-pill:hover { background: var(--surface-2); color: var(--text); }
+    .chapter-pill.active { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+    .topbar-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .icon-btn {
+      background: var(--surface-2); color: var(--text-secondary); border: 1px solid var(--border);
+      border-radius: 7px; padding: 5px 10px; font-size: 12.5px; font-weight: 500;
+      cursor: pointer; transition: all 0.15s; display: inline-flex; align-items: center; gap: 5px;
+    }
+    .icon-btn:hover { color: var(--text); border-color: var(--border-strong); }
+    .progress-track { position: fixed; top: var(--topbar-h); left: 0; right: 0; height: 2.5px; background: transparent; z-index: 101; }
+    .progress-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.1s linear; }
+    /* Main Layout */
+    .layout {
+      display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+      max-width: 1280px; margin: var(--topbar-h) auto 0; min-height: calc(100vh - var(--topbar-h));
+    }
+    .sidebar {
+      position: sticky; top: var(--topbar-h); height: calc(100vh - var(--topbar-h));
+      overflow-y: auto; padding: 24px 16px 32px 20px;
+      border-right: 1px solid var(--border); font-size: 13.5px;
+    }
+    .sidebar-section-title {
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--text-muted); margin: 18px 0 8px 8px;
+    }
+    .sidebar-section-title:first-child { margin-top: 0; }
+    .toc-list { list-style: none; padding: 0; margin: 0; }
+    .toc-list li { margin: 2px 0; }
+    .toc-link {
+      display: block; text-decoration: none; color: var(--text-secondary);
+      padding: 5px 10px; border-radius: 6px; border-left: 2px solid transparent;
+      line-height: 1.45; transition: all 0.15s;
+    }
+    .toc-link.toc-h3 { padding-left: 22px; font-size: 12.5px; color: var(--text-muted); }
+    .toc-link:hover { background: var(--surface-2); color: var(--text); }
+    .toc-link.active { color: var(--accent); background: var(--accent-soft); border-left-color: var(--accent); font-weight: 600; }
+    .series-list { list-style: none; padding: 0; margin: 8px 0 0; }
+    .series-list a {
+      display: flex; gap: 7px; text-decoration: none; color: var(--text-muted);
+      padding: 5px 8px; border-radius: 6px; font-size: 12.5px; line-height: 1.4;
+    }
+    .series-list a:hover { background: var(--surface-2); color: var(--text); }
+    .series-list a.current { color: var(--accent); font-weight: 600; background: var(--accent-soft); }
+    /* Article Content */
+    .content { padding: 36px 48px 80px; max-width: 920px; width: 100%; margin: 0 auto; }
+    .hero {
+      background: linear-gradient(135deg, var(--accent-soft) 0%, var(--surface) 72%);
+      border: 1px solid var(--border); border-radius: 16px;
+      padding: 32px 34px; margin-bottom: 36px; box-shadow: var(--shadow-sm);
+    }
+    .hero-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--border); color: var(--text-secondary);
+    }
+    .badge-accent { background: var(--accent); color: #fff; border-color: transparent; }
+    [data-theme="dark"] .badge-accent { color: #111827; }
+    .hero h1 { font-size: 29px; line-height: 1.3; margin: 0 0 12px; letter-spacing: -0.015em; }
+    .hero-sub { font-size: 15.5px; color: var(--text-secondary); margin: 0 0 20px; line-height: 1.7; }
+    .hero-tags { display: flex; flex-wrap: wrap; gap: 7px; }
+    .hero-tag {
+      font-size: 12px; padding: 3px 9px; border-radius: 6px;
+      background: var(--surface-2); color: var(--text-secondary); border: 1px solid var(--border);
+    }
+    h2 {
+      font-size: 22px; line-height: 1.35; margin: 46px 0 16px; padding-bottom: 10px;
+      border-bottom: 1.5px solid var(--border); letter-spacing: -0.01em;
+      display: flex; align-items: baseline; gap: 10px;
+    }
+    h2 .sec-num { font-size: 14px; font-weight: 700; color: var(--accent); font-family: "JetBrains Mono", monospace; }
+    h3 { font-size: 17.5px; line-height: 1.4; margin: 28px 0 12px; color: var(--text); }
+    h4 { font-size: 15.5px; margin: 20px 0 8px; color: var(--text); }
+    p { margin: 0 0 15px; color: var(--text); }
+    ul, ol { margin: 0 0 16px; padding-left: 22px; }
+    li { margin-bottom: 7px; }
+    strong { color: var(--text); font-weight: 650; }
+    code {
+      font-family: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+      font-size: 0.87em; padding: 2px 6px; border-radius: 5px;
+      background: var(--surface-2); color: var(--accent-text); border: 1px solid var(--border);
+    }
+    pre {
+      background: var(--surface-code); color: #E2E8F0; border-radius: var(--radius-sm);
+      padding: 16px 18px; overflow-x: auto; margin: 18px 0; font-size: 13.5px; line-height: 1.65;
+      border: 1px solid var(--border); position: relative;
+    }
+    pre code { background: none; border: none; padding: 0; color: inherit; font-size: inherit; }
+    /* Callout Boxes */
+    .callout {
+      border-radius: var(--radius); padding: 16px 20px; margin: 20px 0;
+      border: 1px solid var(--border); border-left-width: 4px;
+    }
+    .callout-title { font-weight: 700; font-size: 14.5px; margin-bottom: 8px; display: flex; align-items: center; gap: 7px; }
+    .callout p:last-child, .callout ul:last-child, .callout ol:last-child { margin-bottom: 0; }
+    .callout-intuition { background: var(--intuition-bg); border-left-color: var(--intuition-bd); }
+    .callout-intuition .callout-title { color: var(--intuition-fg); }
+    .callout-correction { background: var(--correction-bg); border-left-color: var(--correction-bd); }
+    .callout-correction .callout-title { color: var(--correction-fg); }
+    .callout-math { background: var(--math-bg); border-left-color: var(--math-bd); }
+    .callout-math .callout-title { color: var(--math-fg); }
+    .callout-warn { background: var(--warn-bg); border-left-color: var(--warn-bd); }
+    .callout-warn .callout-title { color: var(--warn-fg); }
+    .callout-ok { background: var(--ok-bg); border-left-color: var(--ok-bd); }
+    .callout-ok .callout-title { color: var(--ok-fg); }
+    /* Collapsible Math Derivations */
+    details.derivation {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); margin: 18px 0; overflow: hidden; box-shadow: var(--shadow-sm);
+    }
+    details.derivation summary {
+      cursor: pointer; padding: 13px 18px; font-weight: 600; font-size: 14.5px;
+      color: var(--accent); background: var(--surface-2); list-style: none;
+      display: flex; align-items: center; justify-content: space-between; user-select: none;
+    }
+    details.derivation summary::-webkit-details-marker { display: none; }
+    details.derivation summary::after { content: "展开推导 ▾"; font-size: 12px; color: var(--text-muted); font-weight: 500; }
+    details.derivation[open] summary::after { content: "收起 ▴"; }
+    details.derivation .deriv-body { padding: 18px 20px; border-top: 1px solid var(--border); }
+    /* Tables */
+    .table-wrap { overflow-x: auto; margin: 20px 0; border-radius: var(--radius); border: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--surface); }
+    th, td { padding: 11px 14px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: var(--surface-2); font-weight: 700; color: var(--text); white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: color-mix(in srgb, var(--accent-soft) 35%, transparent); }
+    /* SVG Diagram & Interactive Widget Cards */
+    .diagram-box, .widget-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 20px 22px; margin: 24px 0; box-shadow: var(--shadow-sm);
+    }
+    .diagram-box svg { width: 100%; height: auto; display: block; }
+    .diagram-caption { font-size: 13px; color: var(--text-muted); text-align: center; margin-top: 12px; }
+    .widget-header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 8px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
+    }
+    .widget-title { font-weight: 700; font-size: 15.5px; display: flex; align-items: center; gap: 8px; }
+    .widget-badge { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+    .controls-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin: 14px 0; }
+    .control-item { background: var(--surface-2); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border); transition: opacity 0.2s; }
+    .control-item.disabled { opacity: 0.48; pointer-events: none; }
+    .control-label { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--text-secondary); }
+    .control-val { font-family: "JetBrains Mono", monospace; color: var(--accent); }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; align-items: center; }
+    .w-btn {
+      padding: 6px 12px; font-size: 13px; font-weight: 600; border-radius: 7px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      cursor: pointer; transition: all 0.15s;
+    }
+    .w-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .w-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    [data-theme="dark"] .w-btn.active { color: #111827; }
+    .metrics-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px; margin-top: 14px; }
+    .metric-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; text-align: center; }
+    .metric-label { font-size: 11.5px; color: var(--text-muted); margin-bottom: 3px; }
+    .metric-num { font-size: 17px; font-weight: 700; font-family: "JetBrains Mono", monospace; color: var(--accent); }
+    canvas.lab-canvas { width: 100%; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); display: block; cursor: crosshair; }
+    .widget-hint { font-size: 12.5px; color: var(--text-muted); margin: 8px 0 0; line-height: 1.55; }
+    .legend-bar { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; font-size: 12.5px; color: var(--text-secondary); }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .legend-swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+    /* Two-column Grid Cards */
+    .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin: 18px 0; }
+    .mini-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; }
+    .mini-card h4 { margin: 0 0 8px; font-size: 15px; color: var(--accent); }
+    .mini-card p:last-child { margin-bottom: 0; }
+    /* Token Mask Visual Strip */
+    .token-strip { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; padding: 14px; background: var(--surface-2); border-radius: var(--radius-sm); border: 1px solid var(--border); font-family: "JetBrains Mono", monospace; font-size: 12.5px; }
+    .tok { padding: 4px 8px; border-radius: 5px; border: 1px solid var(--border); }
+    .tok-mask { background: var(--surface); color: var(--text-muted); text-decoration: line-through; opacity: 0.78; }
+    .tok-loss { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
+    .tok-ctrl { background: var(--intuition-bg); color: var(--intuition-fg); border-color: var(--intuition-bd); font-weight: 600; }
+    /* Quiz / Self-Check */
+    .quiz-item { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; margin: 14px 0; }
+    .quiz-q { font-weight: 650; margin-bottom: 10px; }
+    .quiz-item details summary { cursor: pointer; font-size: 13.5px; color: var(--accent); font-weight: 600; }
+    .quiz-item details .quiz-a { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); font-size: 14.5px; color: var(--text-secondary); }
+    /* Footer Chapter Nav */
+    .chapter-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 52px; padding-top: 24px; border-top: 1.5px solid var(--border); }
+    .nav-card {
+      text-decoration: none; background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px 18px; transition: all 0.15s; display: block;
+    }
+    .nav-card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: var(--shadow-md); }
+    .nav-card.next { text-align: right; }
+    .nav-dir { font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
+    .nav-title { font-size: 14.5px; font-weight: 700; color: var(--text); }
+    /* KaTeX overflow protection */
+    .katex-display { overflow-x: auto; overflow-y: hidden; padding: 6px 0; }
+    /* Responsive */
+    .mobile-toc-btn { display: none; }
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar {
+        position: fixed; left: 0; top: var(--topbar-h); bottom: 0; width: 280px;
+        background: var(--surface); z-index: 95; transform: translateX(-105%);
+        transition: transform 0.22s ease; box-shadow: var(--shadow-md);
+      }
+      .sidebar.open { transform: translateX(0); }
+      .mobile-toc-btn { display: inline-flex; }
+      .content { padding: 24px 18px 60px; }
+      .hero { padding: 22px 20px; }
+      .hero h1 { font-size: 23px; }
+      .chapter-nav { grid-template-columns: 1fr; }
+    }
+    @media print {
+      .topbar, .sidebar, .progress-track, .chapter-nav, .widget-card .controls-grid, .widget-card .btn-group { display: none !important; }
+      .layout { display: block; margin-top: 0; }
+      .content { max-width: 100%; padding: 0; }
+      details.derivation { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Navigation Bar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="mobileTocBtn" class="icon-btn mobile-toc-btn" aria-label="展开目录">☰ 目录</button>
+      <a class="brand" href="03_后训练SFT_目标检测演进与神经网络建模大统一.html">
+        <span class="brand-dot"></span>大模型算法深度讲义
+      </a>
+      <nav class="chapter-pills" aria-label="章节导航">
+        <a class="chapter-pill" href="01_稀疏表示_压缩感知与模型剪枝稀疏注意力.html" title="第 1 讲：稀疏表示、压缩感知与模型剪枝 / 稀疏注意力">01</a>
+        <a class="chapter-pill" href="02_强化学习原理_状态估计与最优控制实践.html" title="第 2 讲：强化学习原理、状态估计与最优控制实践">02</a>
+        <a class="chapter-pill active" href="03_后训练SFT_目标检测演进与神经网络建模大统一.html" title="第 3 讲：后训练 SFT、目标检测演进与神经网络建模大统一">03</a>
+        <a class="chapter-pill" href="04_生成式模型全景_GAN_VAE与扩散模型实战排障.html" title="第 4 讲：生成式模型全景：GAN、VAE 与扩散模型实战排障">04</a>
+        <a class="chapter-pill" href="05_视觉表征演进_CNN架构工程与ScalingLaw边界.html" title="第 5 讲：视觉表征演进、CNN 架构工程与 Scaling Law 边界">05</a>
+        <a class="chapter-pill" href="06_模型量化数学本质_期望松弛与李群流形优化.html" title="第 6 讲：模型量化数学本质、期望松弛与李群流形优化">06</a>
+        <a class="chapter-pill" href="07_GPU微架构_GEMM性能工程与分布式并行本质.html" title="第 7 讲：GPU 微架构、GEMM 性能工程与分布式并行本质">07</a>
+        <a class="chapter-pill" href="08_大模型算法数学原理全景与深度学习路线.html" title="第 8 讲：大模型算法数学原理全景与深度学习路线">08</a>
+      </nav>
+    </div>
+    <div class="topbar-actions">
+      <button id="expandAllBtn" class="icon-btn">展开全部推导</button>
+      <button id="themeToggle" class="icon-btn">🌙 深色</button>
+    </div>
+  </header>
+  <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+
+  <div class="layout">
+    <!-- Left Sidebar -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section-title">本讲目录</div>
+      <ul id="tocList" class="toc-list"></ul>
+
+      <div class="sidebar-section-title">全系列 8 讲</div>
+      <ul class="series-list">
+        <li><a href="01_稀疏表示_压缩感知与模型剪枝稀疏注意力.html"><span>01</span><span>稀疏表示、压缩感知与模型剪枝 / 稀疏注意力</span></a></li>
+        <li><a href="02_强化学习原理_状态估计与最优控制实践.html"><span>02</span><span>强化学习原理、状态估计与最优控制实践</span></a></li>
+        <li><a class="current" href="03_后训练SFT_目标检测演进与神经网络建模大统一.html"><span>03</span><span>后训练 SFT、目标检测演进与神经网络建模大统一</span></a></li>
+        <li><a href="04_生成式模型全景_GAN_VAE与扩散模型实战排障.html"><span>04</span><span>生成式模型全景：GAN、VAE 与扩散模型实战排障</span></a></li>
+        <li><a href="05_视觉表征演进_CNN架构工程与ScalingLaw边界.html"><span>05</span><span>视觉表征演进、CNN 架构工程与 Scaling Law 边界</span></a></li>
+        <li><a href="06_模型量化数学本质_期望松弛与李群流形优化.html"><span>06</span><span>模型量化数学本质、期望松弛与李群流形优化</span></a></li>
+        <li><a href="07_GPU微架构_GEMM性能工程与分布式并行本质.html"><span>07</span><span>GPU 微架构、GEMM 性能工程与分布式并行本质</span></a></li>
+        <li><a href="08_大模型算法数学原理全景与深度学习路线.html"><span>08</span><span>大模型算法数学原理全景与深度学习路线</span></a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Article -->
+    <main class="content">
+      <header class="hero">
+        <div class="hero-meta">
+          <span class="badge badge-accent">第 3 讲</span>
+          <span class="badge">Post-Training · Object Detection · Unified Modeling</span>
+          <span class="badge">含 2 个交互实验 · 2 张矢量架构图</span>
+        </div>
+        <h1>后训练 SFT、目标检测演进与神经网络建模大统一</h1>
+        <p class="hero-sub">
+          本讲贯穿三个看似跨度极大、实则共享同一套“问题形式化建模”底层的核心主题：从大模型<strong>后训练（SFT 数据工程、Loss Masking、RLHF/RLVR 与抗遗忘）</strong>切入，深入解剖“数圆/数人头”暴露出的<strong>神经网络离散计数困境与三大破局范式</strong>，完整复盘目标检测从 <strong>Two-Stage、YOLO+NMS 到 Dual-Head NMS-Free</strong> 的演化脉络，最终提炼出<strong>“跨模态表征学习 × 四大损失目标”</strong>的深度学习算法大统一世界观。
+        </p>
+        <div class="hero-tags">
+          <span class="hero-tag">SFT &amp; Loss Masking</span>
+          <span class="hero-tag">IFEval 负约束指令</span>
+          <span class="hero-tag">RLHF vs RLVR</span>
+          <span class="hero-tag">灾难性遗忘</span>
+          <span class="hero-tag">密度图积分守恒</span>
+          <span class="hero-tag">YOLOv10 Dual-Head</span>
+          <span class="hero-tag">表征 × 目标大统一</span>
+        </div>
+      </header>
+
+      <!-- ================================================================== -->
+      <!-- SECTION 1 -->
+      <!-- ================================================================== -->
+      <h2 id="sec-sft"><span class="sec-num">01</span>大模型后训练（Post-Training）：SFT、数据工程与灾难性遗忘</h2>
+
+      <p>
+        在完成大规模无监督预训练（Pre-training）后，我们得到的是一个拥有庞大世界知识与语言统计规律的<strong>基座模型（Base Model）</strong>。然而，基座模型本质上是一台纯粹的<strong>文本续写机器（Next Token Prediction Engine）</strong>——它并不知道什么是“对话”，也没有“服从用户指令完成任务”的概念。如果你向纯预训练模型输入“请用 Python 写一个快速排序”，它极有可能顺着你的问题继续补全：“请用 Java 写一个归并排序。三、简答题：……”——因为它认为这只是一份尚未写完的考试题文档。
+      </p>
+
+      <h3 id="sec-sft-mechanism">1.1 SFT 如何激活指令跟随：Chat Template 与 Loss Masking</h3>
+
+      <p>
+        <strong>监督微调（Supervised Fine-Tuning, SFT）</strong>的核心使命，就是把“文档续写模式”切换为“指令跟随（Instruction Following）与对话模式”。在模型架构与前向计算完全不变的前提下，SFT 通过两项精巧的数据与目标改造完成这一跃迁：
+      </p>
+
+      <ol>
+        <li>
+          <strong>Chat Template（结构化角色模板）</strong>：引入一组预训练文本中极少自然出现的特殊控制 Token（如 ChatML 规范中的 <code>&lt;|im_start|&gt;</code>、<code>&lt;|im_end|&gt;</code> 及角色标记 <code>system</code> / <code>user</code> / <code>assistant</code>），把非结构化的自由文本切分为清晰的状态边界，并显式教会模型在 <code>&lt;|im_end|&gt;</code> 处主动停止生成（EOS）。
+        </li>
+        <li>
+          <strong>Loss Masking（回复区掩码交叉熵）</strong>：尽管系统提示与用户提问会参与自注意力的前向编码（提供上下文条件），但反向传播时<strong>仅对 Assistant 回复区域及结束符 Token 计算负对数似然损失</strong>，其余 Prompt Token 的标签统一设为忽略值（PyTorch 中约定为 <code>-100</code>）。
+        </li>
+      </ol>
+
+      <div class="token-strip" aria-label="SFT Loss Masking 示意图">
+        <span class="tok tok-ctrl">&lt;|im_start|&gt;system</span>
+        <span class="tok tok-mask">你是资深算法工程师</span>
+        <span class="tok tok-ctrl">&lt;|im_end|&gt;</span>
+        <span class="tok tok-ctrl">&lt;|im_start|&gt;user</span>
+        <span class="tok tok-mask">实现无注释的二分查找</span>
+        <span class="tok tok-ctrl">&lt;|im_end|&gt;</span>
+        <span class="tok tok-ctrl">&lt;|im_start|&gt;assistant</span>
+        <span class="tok tok-loss">def</span>
+        <span class="tok tok-loss">binary_search(a, x):</span>
+        <span class="tok tok-loss">...</span>
+        <span class="tok tok-loss">&lt;|im_end|&gt;</span>
+      </div>
+      <p class="widget-hint" style="margin-top:-6px;margin-bottom:16px;">
+        图例：<span style="color:var(--text-muted);text-decoration:line-through;">灰色删除线 Token</span> 设为 <code>label = -100</code>（仅做 Attention 上下文，不计算损失）；<span style="color:var(--accent-text);font-weight:600;">高亮 Amber Token</span> 为监督目标集合 $\mathcal{A}$，计算交叉熵并反传梯度。
+      </p>
+
+      <p>
+        设一条完整对话经 Chat Template 拼接后的 Token 序列为 $z = (z_1, z_2, \dots, z_T)$，其中属于模型回复（含结尾 <code>&lt;|im_end|&gt;</code>）的位置索引集合为 $\mathcal{A} \subset \{1, \dots, T\}$，则单条样本的 SFT 损失函数定义为：
+      </p>
+
+      $$\mathcal{L}_{\text{SFT}}(\theta) = -\frac{1}{|\mathcal{A}|} \sum_{t \in \mathcal{A}} \log P_\theta\!\left(z_t \mid z_{\lt t}\right)$$
+
+      <details class="derivation">
+        <summary>数学与工程深度解析：为什么 SFT 必须做 Loss Masking？+ PyTorch 核心实现</summary>
+        <div class="deriv-body">
+          <p><strong>1. 分布建模视角</strong>：用户提问分布 $P(x)$ 与助手条件回复分布 $P(y \mid x)$ 是两个完全不同的对象。联合对数似然可拆解为 $\log P_\theta(x, y) = \log P_\theta(x) + \log P_\theta(y \mid x)$。如果不屏蔽 $x$ 的损失，模型会被迫浪费大量梯度容量去拟合“用户是如何提问的”（例如用户的错别字、口语化短句、代码片段里的 Bug 原文），尤其当输入包含超长上下文（如 10K Token 的检索文档或代码仓库，回复仅 200 Token）时，Prompt 梯度会以 50:1 的悬殊比例淹没真正需要学习的回复信号。</p>
+          <p><strong>2. 多轮对话掩码规则</strong>：在多轮对话 $(u_1, a_1, u_2, a_2, \dots, u_M, a_M)$ 中，将所有轮次的回复区域并集 $\mathcal{A} = \bigcup_{m=1}^M \mathcal{I}(a_m)$ 纳入损失计算，一次前向即可同时监督全部历史轮次，大幅提升 GPU 利用率。</p>
+          <pre><code>import torch
+import torch.nn.functional as F
+
+def sft_loss_with_mask(logits: torch.Tensor, input_ids: torch.Tensor, assistant_mask: torch.Tensor):
+    """
+    logits:         [B, T, V]  模型前向输出的未归一化词表打分
+    input_ids:      [B, T]     完整对话 Token 序列
+    assistant_mask: [B, T]     bool 掩码，仅 Assistant 回复及结尾 EOS 为 True
+    """
+    # 自回归右移一位对齐：用位置 t 的 logits 预测位置 t+1 的真实 token
+    shift_logits = logits[:, :-1, :].contiguous()
+    shift_labels = input_ids[:, 1:].contiguous().clone()
+    shift_mask   = assistant_mask[:, 1:].contiguous()
+
+    # 将非 Assistant 区域的标签置为 -100，CrossEntropy 自动跳过
+    shift_labels[~shift_mask] = -100
+
+    return F.cross_entropy(
+        shift_logits.view(-1, shift_logits.size(-1)),
+        shift_labels.view(-1),
+        ignore_index=-100
+    )</code></pre>
+        </div>
+      </details>
+
+      <h3 id="sec-sft-data">1.2 SFT 数据工程方法论：模板组合、蒸馏与细粒度评测闭环</h3>
+
+      <p>
+        与架构探索不同，SFT 阶段决定上限的往往不是魔改注意力算子，而是<strong>系统化的数据工程（Data-Centric Engineering）</strong>。一套成熟的工业级 SFT 数据流水线包含三大支柱：
+      </p>
+
+      <div class="card-grid">
+        <div class="mini-card">
+          <h4>1. 结构化正交模板合成</h4>
+          <p>摒弃盲目爬取网上参差不齐的对话语料，而是先设计正交能力维度矩阵。以代码领域为例，通过 <code>任务类型（功能实现 / Bug修复 / 重构 / 算法 / 单元测试 / Code Review）</code> × <code>编程语言（Python / Java / C++ / Go / Rust）</code> × <code>上下文与约束条件</code> 做笛卡尔组合，系统化构造十万级（如 150K）高覆盖度指令池。</p>
+        </div>
+        <div class="mini-card">
+          <h4>2. 强模型蒸馏与可验证过滤</h4>
+          <p>将合成的高质量 Prompt 喂给更强的教师模型（如 DeepSeek 系列等前沿强模型）批量生成参考解答（Synthetic Data Distillation）。对于代码、数学等<strong>天然自洽且可程序验证</strong>的任务，务必引入编译器、沙盒单测执行器做 <strong>Rejection Sampling（拒绝采样）</strong>——只保留通过全部测试用例的解答，彻底杜绝蒸馏污染。</p>
+        </div>
+        <div class="mini-card">
+          <h4>3. 多维评测矩阵与查漏补缺</h4>
+          <p>由于指令来自结构化分类树，可以同步生成同分布的细粒度评测集，输出“语言 × 任务类型”二维正确率矩阵。一旦发现某格子掉点（例如“Java 并发 Bug 修复仅 62%”），即可精准定向增补该细分子类的数据，形成闭环的数据飞轮。</p>
+        </div>
+      </div>
+
+      <h4>硬骨头解析：格式约束与负约束指令（IFEval 基准的底层逻辑）</h4>
+      <p>
+        在真实业务中，模型往往能写对核心逻辑，却频繁栽在看似简单的<strong>显式约束指令</strong>上——例如“代码里严禁出现任何注释”、“全篇回答绝对不能包含句号”、“字数必须严格控制在 180 到 220 字之间”。这类任务在业界对应著名的 <strong>IFEval（Instruction-Following Evaluation）</strong> 基准，其核心难点在于<strong>自回归解码的近视性</strong>：模型每吐出一个 Token 都基于高频预训练习惯（如写完代码习惯顺手写 <code># 注释</code>、说完一句话习惯打句号 <code>。</code>），且缺乏全局剩余字数的显式计数器。
+      </p>
+      <ul>
+        <li><strong>规则自动化改写（反事实构造）</strong>：例如针对“无注释代码”，最可靠的方法不是指望教师模型百发百中，而是用 AST 语法树脚本直接剥离正确代码中的所有注释节点，将<code>（原指令 + "严禁注释"）→ 剥离后的纯净代码</code>成对构造为反事实对比样本，强迫模型区分“要注释”与“不要注释”的条件分支。</li>
+        <li><strong>程序化约束校验（Verifiable Constraints）</strong>：对于标点禁用、JSON Schema 严格匹配、精确段落/字数范围，用确定性 Python 校验器筛选蒸馏样本（并在后续 RL 阶段直接将校验器变成 0/1 奖励函数），效率与纯净度远超人工标注。</li>
+      </ul>
+
+      <h3 id="sec-post-landscape">1.3 后训练完整版图：SFT、RLHF/DPO 与 RLVR</h3>
+
+      <div class="callout callout-correction">
+        <div class="callout-title">⚠️ 课堂术语纠偏与后训练版图澄清</div>
+        <p>
+          课堂录音中将基于人类反馈的强化学习口误为“HIFRL”，其准确学术名称应为 <strong>RLHF（Reinforcement Learning from Human Feedback）</strong>。此外，录音将“网页端双回答 A/B 选优”与“数 <code>strawberry</code> 里有几个 <code>r</code>”统称为 RL，在现代大模型后训练体系中，这两者代表了目标函数与信号来源截然不同的两大强化学习范式——<strong>人类偏好对齐（RLHF / DPO）</strong>与<strong>可验证奖励推理强化学习（RLVR / GRPO）</strong>。
+        </p>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>训练阶段</th>
+              <th>核心定位与数学目标</th>
+              <th>数据规模与特点</th>
+              <th>典型代表与应用</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Pre-training</strong><br>预训练</td>
+              <td>无监督海量文本 Next Token Prediction，注入世界知识、语言规律与底层推理原语</td>
+              <td>数万亿至数十万亿 Token（广度优先）</td>
+              <td>GPT / Llama / DeepSeek Base 模型</td>
+            </tr>
+            <tr>
+              <td><strong>SFT</strong><br>监督微调</td>
+              <td>通过 Chat Template + 回复区交叉熵激活对话格式与指令跟随（<strong>LIMA 表面对齐假说</strong>：知识主要来自预训练，SFT 重在激活与塑形）</td>
+              <td>几千至数十万条精选样本（<strong>质量与多样性远重于盲目堆量</strong>）</td>
+              <td>对话格式规范、工具调用格式、代码/垂直领域冷启动</td>
+            </tr>
+            <tr>
+              <td><strong>RLHF / DPO</strong><br>偏好对齐</td>
+              <td>基于人类成对偏好 $(y_w \succ y_l)$ 优化主观价值标准（有用性、无害性、文风、诚实性）；PPO 借助独立 Reward Model，DPO 则闭式消去 RM 直接优化策略</td>
+              <td>数万至数十万偏好对比对（网页端双回答点选即典型来源）</td>
+              <td>InstructGPT、ChatGPT 对话体验、安全拒答边界</td>
+            </tr>
+            <tr>
+              <td><strong>RLVR</strong><br>可验证奖励 RL</td>
+              <td>放弃易被钻空子的神经网络裁判，直接采用<strong>确定性规则/编译器/数学验证器</strong>输出客观奖惩（如 <strong>GRPO</strong> 组内相对优势），激发长思维链（CoT）自主探索与自我纠错</td>
+              <td>有明确标准答案的推理题与代码单测库</td>
+              <td>DeepSeek-R1、OpenAI o1/o3；彻底攻克数学证明、竞赛编程及 <strong><code>strawberry</code> 字母计数</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout callout-intuition">
+        <div class="callout-title">💡 为什么普通大模型总把 “strawberry” 数成 2 个 r？RLVR 是怎么攻克的？</div>
+        <p>
+          并非大模型“蠢到不会数到 3”，而是 <strong>BPE 子词分词器（Tokenizer）</strong>在输入端把 <code>strawberry</code> 切分成了类似 <code>["str", "aw", "berry"]</code> 的整块 Token ID。模型根本“看”不到独立字母，只能凭词频记忆去猜。当在 <strong>RLVR</strong> 阶段赋予模型足够长的思维链（CoT）空间并仅对最终计数正确与否给 0/1 奖励时，模型在探索中涌现出“先显式逐字母拼写拆解 <code>s-t-r(1)-a-w-b-e-r(2)-r(3)-y</code> 再统计”的稳健策略——<strong>把内部隐式表征外化为外部草稿纸上的可验证符号操作</strong>。
+        </p>
+      </div>
+
+      <h3 id="sec-forgetting">1.4 灾难性遗忘（Catastrophic Forgetting）与对齐税</h3>
+
+      <p>
+        当我们在特定业务数据上微调基座模型时，新任务的梯度更新会覆盖原本编码通用知识的共享参数，导致模型在非目标任务上能力骤降（即<strong>灾难性遗忘</strong>），或在对齐指令格式的同时损失一部分原生创造力与推理锐度（即<strong>对齐税 Alignment Tax</strong>）。
+      </p>
+
+      <div class="callout callout-correction">
+        <div class="callout-title">⚠️ 关键业界实践纠偏：KL 散度约束到底加在 SFT 还是 RL？</div>
+        <p>
+          课堂问答中提到“SFT 为了防止把过去学的全忘光，一般会加一个 KL 散度约束不偏离原网络太多”。这一直觉抓住了“信任域防漂移”的核心思想，但在<strong>精确工业实践分工</strong>上必须厘清：
+        </p>
+        <ul>
+          <li><strong>KL 散度惩罚 $\beta \, D_{\text{KL}}(\pi_\theta \| \pi_{\text{ref}})$ 的主战场是 RL 阶段（PPO / GRPO / DPO 隐式闭式目标）</strong>。在 RL 中，由于模型不断采样自己的输出去最大化奖励，极易发生 <em>Reward Hacking</em>（输出毫无意义的乱码高频词骗取高分），因此必须在每一步计算当前策略与冻结参考模型 $\pi_{\text{ref}}$ 的 KL 散度来“拴住”模型。</li>
+          <li><strong>在标准 SFT 阶段</strong>，全量维护一个额外冻结的 Reference Model 算全词表 KL 散度会带来近乎翻倍的显存与前向计算开销，且容易阻碍模型学习全新的 Chat Template 特殊格式（因为基座在特殊对话符号上的先验概率极低）。除少数自蒸馏（Self-Distillation）研究外，工业界 SFT 真正最核心的抗遗忘“四板斧”是：
+            <ol>
+              <li><strong>数据回放与多任务配比（Replay / Pretrain Mixing）</strong>：在垂直业务 SFT 数据中按一定比例（通常 5%–30%）混入高质量通用指令数据乃至精选预训练语料，用数据分布本身充当通用能力的锚点；</li>
+              <li><strong>低秩参数高效微调（LoRA / QLoRA）</strong>：冻结全部预训练主权重 $W_0$，只学习低秩增量 $\Delta W = B A$（秩 $r \ll d$），从参数子空间维度物理封锁破坏原有表征的自由度；</li>
+              <li><strong>极保守的优化超参</strong>：采用比预训练低 1–2 个数量级的学习率（常见 $5\times 10^{-6} \sim 2\times 10^{-5}$）、Cosine 衰减与极少轮数（通常 <strong>1–3 Epochs</strong>），防止小数据集过拟合洗掉通用权重；</li>
+              <li><strong>权重空间模型融合（Model Merging）</strong>：训练结束后，用 <strong>Model Soup / SLERP / TIES-Merging / DARE</strong> 将专精 SFT 权重与原始通用权重按系数插值融合，在几乎不损失新能力的前提下大幅挽回通用指标。</li>
+            </ol>
+          </li>
+        </ul>
+      </div>
+
+      <!-- ================================================================== -->
+      <!-- SECTION 2 -->
+      <!-- ================================================================== -->
+      <h2 id="sec-counting"><span class="sec-num">02</span>神经网络的建模边界：计数问题的本质困境与三大范式</h2>
+
+      <p>
+        来看一个表面极其简单、却能把直接套模型的新手瞬间击溃的经典问题：<strong>给定一张包含若干圆形（或人群照片中若干人头）的图像 $I$，训练神经网络输出画面中一共有多少个目标。</strong>在安防人流统计、细胞显微计数、工业零件盘点中，这类视觉计数（Visual Counting）需求无处不在。然而，如果我们天真地把它建模成如下端到端回归函数：
+      </p>
+
+      $$f_\theta : \mathbb{R}^{H \times W \times 3} \longrightarrow \mathbb{Z}_{\ge 0}, \qquad \mathcal{L}(\theta) = \big(f_\theta(I) - N\big)^2$$
+
+      <p>
+        实验结果几乎必然惨败——模型要么很快坍缩为输出训练集均值，要么一旦圆的大小改变、轻微重叠或总数略超出训练范围就彻底乱报。虽然神经网络在理论上拥有万能逼近定理（Universal Approximation Theorem），但在有限数据与常规梯度下降下，这种建模存在四重深层数学与结构失配：
+      </p>
+
+      <h3 id="sec-counting-why-fail">2.1 为什么直接 MSE 回归整数会彻底失败？</h3>
+
+      <ol>
+        <li><strong>离散阶跃目标与光滑函数空间的矛盾</strong>：深度网络由连续仿射层与光滑/分段线性激活复合而成，天然具备局部平滑性；而计数映射在“目标刚好越过画面边界”或“刚被遮挡消失”的临界点上是<strong>不可导的整数阶跃函数</strong>，强行用连续 MSE 去逼近会引发剧烈的梯度震荡与决策边界模糊。</li>
+        <li><strong>常规池化算子彻底破坏“数量守恒”</strong>：经典视觉骨干末端依赖 <strong>Max Pooling</strong>（区域内 1 个圆和 3 个圆的最大特征响应相同）或 <strong>Global Average Pooling（GAP）</strong>（计算全图平均激活，反映的是目标的<em>总面积占比</em>而非<em>独立个体数量</em>）。</li>
+        <li><strong>全局弱监督引发的信用分配（Credit Assignment）灾难</strong>：一张百万像素的图像只提供一个孤零零的标量监督信号（如 $N=14$），损失回传时所有空间位置收到完全同质的模糊梯度，网络既得不到“目标长在哪里”的位置反馈，也学不会逐个实例的分离边界。</li>
+        <li><strong>缺乏组合外推（Count Extrapolation）机制</strong>：直接回归头本质上是在高维特征流形上做插值分类/查表。训练集只有 $1 \sim 15$ 个圆，测试集出现 $28$ 个圆时，网络内部并没有一个类似循环累加器的符号计算结构，因而几乎不可能外推成功。</li>
+      </ol>
+
+      <div class="callout callout-intuition">
+        <div class="callout-title">💡 深度回应课堂精彩追问：“权重全为 1 的卷积核（不加激活）不就是加法吗？”</div>
+        <p>
+          课堂上有同学提出一个直击要害的问题：<em>“为什么说神经网络没法做累加？我放一个权重全为 1、去掉非线性的全局卷积核，不就能把特征图上的响应全加起来吗？”</em>
+        </p>
+        <p>
+          这个洞见非常敏锐！全 1 卷积核确实能完成<strong>纯线性空间求和</strong>，但它远远不等于<strong>实例计数</strong>。因为真正的计数等价于三步复合：
+          $$\text{计数} = \text{尺度归一化（无论目标多大，总权重恒为 } 1\text{）} + \text{实例去重（同一目标不重复响应）} + \text{线性求和}$$
+        </p>
+        <p>
+          假设一个半径 $2R$ 的大圆面积是半径 $R$ 小圆的 4 倍。如果浅层检测器在属于圆的每个像素都输出 1，全 1 卷积核一加，<strong>1 个大圆就会被错数成 4 个小圆</strong>！同样，若同一个圆在卷积感受野的相邻 9 个网格同时激活为 $0.8$，直接求和就会错算成 $7.2$。换言之，<strong>瓶颈不在于最后那一步“加法”，而在于前端网络在仅给总数的弱监督下，根本学不会把每一个任意大小、可能重叠的个体恰好压缩成“空间总积分严格等于 1”的规范脉冲！</strong>
+        </p>
+        <p>
+          而如果我们<strong>把监督信号直接改造成“每个目标中心积分为 1 的空间密度图”</strong>，那最后一步全 1 求和就立刻化腐朽为神奇——这正是下面要介绍的业界核心范式之一！
+        </p>
+      </div>
+
+      <h3 id="sec-three-paradigms">2.2 破局之道：业界视觉计数的三大核心范式</h3>
+
+      <p>
+        面对 <code>f(Image) -&gt; Integer</code> 的死胡同，计算机视觉界发展出三条截然不同但同样优雅的<strong>问题等价变换（Problem Reformulation）</strong>路径：
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>计数范式</th>
+              <th>核心建模变换思想</th>
+              <th>代表模型</th>
+              <th>标注成本</th>
+              <th>核心优势与适用瓶颈</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1. 检测后计数</strong><br>Detection-Based</td>
+              <td>把不可导计数拆解为海量网格上的“前景分类 + 边界框回归”，去重后手动求和 $N = \sum_i \mathbb{I}(p_i \gt \tau)$</td>
+              <td>Faster R-CNN、YOLO 系列</td>
+              <td>高（需精确拉四边检测框）</td>
+              <td>同时获取精确坐标与尺寸；但极度密集、重度遮挡人群（如万人体育场）漏检严重</td>
+            </tr>
+            <tr>
+              <td><strong>2. 密度图回归</strong><br>Density Map Regression</td>
+              <td>在每个目标中心放置积分恒为 1 的二维高斯核生成连续密度图 $D(x,y)$，网络逐像素回归密度，<strong>全图积分即总数</strong></td>
+              <td>MCNN、<strong>CSRNet</strong>、<strong>DM-Count</strong></td>
+              <td>低（仅需点标人头中心点）</td>
+              <td><strong>天然连续可微、逐像素强监督、极度抗重叠拥挤</strong>，安防数人头王者；但无法直接给出精确外框</td>
+            </tr>
+            <tr>
+              <td><strong>3. 端到端集合预测</strong><br>Set Prediction</td>
+              <td>用固定 $Q$ 个 Object Queries 经 Transformer 解码出目标集合，训练时通过<strong>匈牙利二分图匹配</strong>一对一监督</td>
+              <td><strong>DETR</strong>、P2PNet、CrowdQuery</td>
+              <td>中/低（点标或框标皆可）</td>
+              <td>端到端零 NMS、无需手工锚框；但超高密度场景受限于 Query 数量上限与二次方注意力开销</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4>深入剖析范式二：密度图回归（Density Map Regression）的积分守恒魔法</h4>
+      <p>
+        设图像上共有 $N$ 个目标，其点标注中心坐标集合为 $\{(x_i, y_i)\}_{i=1}^{N}$。在每个目标中心放置一个二维狄拉克冲击函数 $\delta(x - x_i, y - y_i)$，再用标准差为 $\sigma_i$ 的二维归一化高斯核 $G_{\sigma_i}$ 做卷积平滑，就得到真值密度图（Ground-Truth Density Map）：
+      </p>
+
+      $$D^{\text{gt}}(x, y) = \sum_{i=1}^{N} \delta(x - x_i, y - y_i) * G_{\sigma_i}(x, y) = \sum_{i=1}^{N} \frac{1}{2\pi \sigma_i^2} \exp\!\left( -\frac{(x - x_i)^2 + (y - y_i)^2}{2\sigma_i^2} \right)$$
+
+      <p>
+        为什么这一步转换如此惊艳？因为只要每个核函数满足 $\iint_{\mathbb{R}^2} G_{\sigma_i}(u, v)\,du\,dv = 1$，由积分的线性可加性，无论画面中目标多么密集、高斯斑块重叠得多么剧烈，<strong>全图二重积分永远严格等于真实目标数量 $N$</strong>：
+      </p>
+
+      $$\iint_{\Omega} D^{\text{gt}}(x, y)\,dx\,dy = \sum_{i=1}^{N} \iint_{\Omega} G_{\sigma_i}(x - x_i, y - y_i)\,dx\,dy = \sum_{i=1}^{N} 1 = N$$
+
+      <details class="derivation">
+        <summary>数学细节：透视自适应高斯核、边界截断误差与 DM-Count 最优传输损失</summary>
+        <div class="deriv-body">
+          <p><strong>1. 透视几何自适应核（Geometry-Adaptive Kernel）</strong>：在真实监控人群中，近处人头大、远处人头小。MCNN/CSRNet 提出利用 $k$ 近邻平均距离 $\bar{d}_i = \frac{1}{k}\sum_{j=1}^k d_{ij}$ 自适应决定核宽 $\sigma_i = \beta \bar{d}_i$（常取 $\beta = 0.3, k=3$），自动适配镜头透视畸变。</p>
+          <p><strong>2. 离散化与边界截断修正</strong>：在有限图像网格 $\Omega = \{0,\dots,W-1\} \times \{0,\dots,H-1\}$ 上采样连续高斯核时，位于画面极边缘的目标其高斯尾部会溢出图像边界，导致离散求和略小于 $1$。工程上通常对每个单独目标核在其截断窗口内重新除以窗口和做归一化，保证离散求和严格守恒。</p>
+          <p><strong>3. 从逐像素 MSE 到最优传输（DM-Count, NeurIPS 2020）</strong>：高斯平滑本质上是对点标注引入的人为先验模糊。若预测峰值只比真值偏移 2 个像素，逐像素 $L_2$ 损失依然会惩罚巨大误差。DM-Count 将点集与预测密度视为两个概率测度，采用 <strong>Optimal Transport（最优传输 / Wasserstein 距离）</strong> + 总量计数损失 + TV（全变分）损失，直接度量把预测密度搬运到真实点位置的最小代价，彻底摆脱了手工挑选 $\sigma$ 的烦恼！</p>
+        </div>
+      </details>
+
+      <!-- INTERACTIVE LAB 1: GAUSSIAN DENSITY MAP -->
+      <div class="widget-card" id="densityLabWidget">
+        <div class="widget-header">
+          <div class="widget-title">🔬 交互实验一：高斯密度图计数与积分守恒可视化器</div>
+          <span class="widget-badge">点击画布添加目标 · 实时 2D 数值积分</span>
+        </div>
+        <div class="btn-group">
+          <button class="w-btn active" data-dpreset="crowd">密集重叠群 (18)</button>
+          <button class="w-btn" data-dpreset="nested">同心嵌套圆 (6)</button>
+          <button class="w-btn" data-dpreset="sparse">稀疏分布 (8)</button>
+          <button class="w-btn" data-dpreset="clear">清空画布</button>
+          <label style="margin-left:auto;font-size:13px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:var(--text-secondary);">
+            <input type="checkbox" id="densityShowCircles" checked /> 显示目标轮廓与圆心
+          </label>
+        </div>
+        <div class="controls-grid">
+          <div class="control-item">
+            <div class="control-label">
+              <span>高斯核半径 $\sigma$（像素平滑尺度）</span>
+              <span class="control-val" id="sigmaVal">16 px</span>
+            </div>
+            <input type="range" id="sigmaSlider" min="6" max="42" step="1" value="16" />
+          </div>
+          <div class="control-item">
+            <div class="control-label">
+              <span>热力图视觉增益（仅影响显示亮度）</span>
+              <span class="control-val" id="gainVal">1.0×</span>
+            </div>
+            <input type="range" id="gainSlider" min="0.4" max="2.5" step="0.1" value="1.0" />
+          </div>
+        </div>
+        <canvas id="densityLabCanvas" class="lab-canvas" height="320"></canvas>
+        <p class="widget-hint">
+          操作提示：<strong>左键点击</strong>画布任意位置新增圆点；<strong>右键（或 Shift+点击）</strong>删除最近圆点。拖动 $\sigma$ 滑块拉大模糊半径，观察即便所有目标的高斯斑块完全重叠融合，底部“全图数值积分”依然精准等于真实圆数 $N$（把点放到画布最边缘时可观察到微小的边界截断误差）。
+        </p>
+        <div class="metrics-row">
+          <div class="metric-box">
+            <div class="metric-label">真实目标数 $N$</div>
+            <div class="metric-num" id="dmTrueCount">18</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">全图密度积分 $\iint D\,dxdy$</div>
+            <div class="metric-num" id="dmIntegral">18.00</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">绝对计数误差</div>
+            <div class="metric-num" id="dmError">0.00</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">局部最大叠加密度</div>
+            <div class="metric-num" id="dmPeak">0.000</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================================================================== -->
+      <!-- SECTION 3 -->
+      <!-- ================================================================== -->
+      <h2 id="sec-detection"><span class="sec-num">03</span>目标检测范式演进：从 Two-Stage、YOLO+NMS 到 Dual-Head NMS-Free</h2>
+
+      <p>
+        回到“检测后计数”这条视觉主线：既然神经网络无法直接输出“有几个”，我们便退一步把它拆解成空间上的密集判定任务——<strong>不仅要回答“有没有”，还要回答“在哪儿、有多大”</strong>。这一思路催生了过去十余年计算机视觉最波澜壮阔的架构演进史。
+      </p>
+
+      <h3 id="sec-two-to-one">3.1 从滑动窗口、两阶段到多尺度单阶段（YOLO）</h3>
+
+      <ul>
+        <li><strong>前深度学习时代（模板匹配 / Viola-Jones）</strong>：手工构造 Haar 边缘/亮暗模板，配合积分图与 AdaBoost 级联在图像上逐像素、多尺度滑动扫描。遇到旋转、非刚体形变、以及实心目标内部误匹配时便捉襟见肘。</li>
+        <li><strong>两阶段检测器（Two-Stage：R-CNN → Fast R-CNN → Faster R-CNN）</strong>：将检测解耦为前后两步——第一阶段由 <strong>RPN（Region Proposal Network）</strong> 粗筛前景候选区域（回答“这里有没有物体”）；第二阶段通过 RoI Align 提取候选框特征，做精细类别分类与坐标微调（回答“是什么物体、准确框在哪”）。定位精准但串行计算开销高。</li>
+        <li><strong>单阶段检测器（One-Stage：SSD / YOLO / RetinaNet）</strong>：直接取消 RPN 提议步骤，利用 <strong>FPN / PANet 多尺度特征金字塔</strong>将图像划分为大、中、小三个不同粒度的网格层（如对于 $640\times 640$ 输入，分别下采样 $8\times, 16\times, 32\times$ 得到 $80\times 80$ 检小目标、$40\times 40$ 检中目标、$20\times 20$ 检大目标），在每个网格点一次性并行回归全部属性。</li>
+      </ul>
+
+      <h4>YOLO 检测头的数学输出与标签分配机制</h4>
+      <p>
+        以经典 Anchor-based 单阶段检测器（如 YOLOv5）为例，特征金字塔第 $l$ 层网格 $(c_x, c_y)$ 上每个先验锚框输出一个 $(5+K)$ 维向量（现代 Anchor-free 如 YOLOv8/v10 则取消先验锚框和独立 $p_{\text{obj}}$，改用 DFL 直接预测中心到四条边的距离分布与分类得分）：
+      </p>
+
+      $$\mathbf{o}_{c_x, c_y} = \big(t_x,\; t_y,\; t_w,\; t_h,\; p_{\text{obj}},\; c_1, c_2, \dots, c_K\big)$$
+
+      <p>
+        其中 $p_{\text{obj}} \in [0, 1]$ 表示该网格含前景目标的置信度，$c_1, \dots, c_K$ 为 $K$ 类条件概率，而预测边界框的物理中心 $(b_x, b_y)$ 与宽高 $(b_w, b_h)$ 通过相对网格左上角的偏移量解码得到（步长 $s \in \{8, 16, 32\}$，锚框先验 $(p_w, p_h)$）：
+      </p>
+
+      $$b_x = \big(2\sigma(t_x) - 0.5 + c_x\big)\cdot s, \quad b_y = \big(2\sigma(t_y) - 0.5 + c_y\big)\cdot s, \quad b_w = p_w \cdot \big(2\sigma(t_w)\big)^2, \quad b_h = p_h \cdot \big(2\sigma(t_h)\big)^2$$
+
+      <p>
+        <strong>正样本标签分配（Label Assignment）的演进</strong>：训练时必须决定“哪些网格负责预测这个真值框”。早期依据静态 IoU 阈值或宽高比（YOLOv5 跨网格扩充邻域，让中心点附近的 3 个网格同时负责预测）；现代检测器（YOLOX 的 <strong>SimOTA</strong>、YOLOv8/v10 的 <strong>TAL 任务对齐分配器</strong>）则动态计算每个候选框的分类-定位联合对齐得分 $t = s^\alpha \cdot u^\beta$（$s$ 为分类置信度，$u$ 为预测框与真值的 CIoU），动态挑出 Top-$k$ 最具潜力的网格作为正样本。注意：<strong>这些方法本质上都是 One-to-Many（一个真实目标分配给多个网格预测）！</strong>
+      </p>
+
+      <h3 id="sec-nms">3.2 NMS（非极大值抑制）算法与四大工程代价</h3>
+
+      <p>
+        由于训练时采用 One-to-Many 分配策略，推理阶段同一个物体周围的多个相邻网格乃至跨尺度层级都会同时大喊“我这儿有个圆！”。为了防止同一个目标被重复计数，传统单阶段检测器不得不在网络末尾拼接一个手工后处理模块——<strong>非极大值抑制（Non-Maximum Suppression, NMS）</strong>。
+      </p>
+
+      <p>
+        定义两个边界框 $A, B$ 的交并比（Intersection over Union）：
+      </p>
+
+      $$\mathrm{IoU}(A, B) = \frac{\mathrm{Area}(A \cap B)}{\mathrm{Area}(A \cup B)} \in [0, 1]$$
+
+      <pre><code>def greedy_nms(boxes, scores, iou_thresh=0.45, conf_thresh=0.25):
+    # 1. 先按置信度过滤低分背景框
+    keep_mask = scores >= conf_thresh
+    boxes, scores = boxes[keep_mask], scores[keep_mask]
+    # 2. 按置信度从高到低排序
+    order = scores.argsort(descending=True)
+    kept = []
+    while order.numel() > 0:
+        best = order[0]                  # 当前最高置信度框胜出
+        kept.append(best.item())
+        if order.numel() == 1:
+            break
+        rest = order[1:]
+        ious = compute_iou(boxes[best], boxes[rest])
+        # 3. 凡与胜出框重叠度超过阈值的邻近框，一律视为同一目标的重复预测并抑制
+        order = rest[ious <= iou_thresh]
+    return kept</code></pre>
+
+      <p>
+        看似简短的 NMS 逻辑，在工业落地与极限场景中却埋下了四重沉重代价：
+      </p>
+      <ol>
+        <li><strong>算子碎片化与端侧部署噩梦</strong>：NMS 包含动态循环、条件分支与数据相关排序，导出至 ONNX / TensorRT / 端侧 NPU 时往往拆碎为大量控制流算子（或强依赖硬件厂商定制 Plugin），破坏整网图优化并引入显著的 CPU-GPU 同步尾延迟。</li>
+        <li><strong>重叠目标的“误杀 vs 漏删”两难悖论</strong>：若两个真实目标紧挨遮挡（真实 IoU 达 $0.55$），IoU 阈值设得严格（如 $0.45$）会直接把分数稍低的真实目标当重复框<strong>误杀（漏检）</strong>；阈值设得宽松（如 $0.75$）又删不净同一物体的冗余抖动框（<strong>重复误检</strong>）。</li>
+        <li><strong>旋转目标检测（OBB）的几何边界痛点</strong>：航拍车辆、倾斜货箱等带旋转角目标若硬套水平框（HBB），框内会充斥海量无关背景且相邻车辆框高度重叠极易被 NMS 团灭。引入旋转角 $\theta \in [-\pi/2, \pi/2)$ 做旋转框（OBB）后，又会遭遇<strong>角度周期边界不连续问题</strong>（$-89^\circ$ 与 $+89^\circ$ 空间几乎重合，直接算角度 $L_1$ 误差却高达 $178^\circ$）以及昂贵的旋转多边形 Skew-IoU 计算（业界常用 CSL 分类平滑标签或将旋转框建模为二维高斯分布，通过 <strong>KLD / GWD / ProbIoU</strong> 连续度量化解）。</li>
+        <li><strong>训练与推理割裂</strong>：NMS 不可导，训练损失无法感知最终筛选行为，导致分类置信度最高者未必是定位 IoU 最准者。</li>
+      </ol>
+
+      <h3 id="sec-dual-head">3.3 YOLO 真实演进史与 Dual-Head NMS-Free 架构突破</h3>
+
+      <div class="callout callout-correction">
+        <div class="callout-title">⚠️ 关键学术与开源史实纠偏：厘清 YOLO 家族真实脉络</div>
+        <p>
+          课堂录音在回忆 YOLO 版本号与作者归属时有多处口误（如误将 YOLOv1–v5 归于同一作者“ultra”、把商汤模型称作“RTM YOLO”、以及混淆去 NMS 的首发版本号“YOLO13/26”）。对照真实发展史精准梳理如下：
+        </p>
+        <div class="table-wrap" style="margin:12px 0 6px;">
+          <table>
+            <thead>
+              <tr>
+                <th>版本 / 模型</th>
+                <th>年份与核心团队</th>
+                <th>里程碑式技术贡献</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>YOLOv1 – v3</strong></td>
+                <td>2015–2018 · Joseph Redmon</td>
+                <td>开创单阶段实时检测范式，v3 引入 Darknet-53 与三尺度特征金字塔预测；作者随后退出 CV 领域</td>
+              </tr>
+              <tr>
+                <td><strong>YOLOv4</strong></td>
+                <td>2020 · Alexey Bochkovskiy 等</td>
+                <td>CSPDarknet53、PANet、Mosaic 数据增强与 Bag of Freebies/Specials 工程集大成</td>
+              </tr>
+              <tr>
+                <td><strong>YOLOv5 / v8 / 11</strong></td>
+                <td>2020–2024 · <strong>Ultralytics (Glenn Jocher)</strong></td>
+                <td>（即录音中提及的 “ultra”）建立 PyTorch 工业生态；v8 起全面转向 Anchor-Free + DFL + TAL 动态分配</td>
+              </tr>
+              <tr>
+                <td><strong>YOLOv6</strong></td>
+                <td>2022 · <strong>美团视觉智能部</strong></td>
+                <td>面向工业端侧的 RepVGG 重参数化主干与硬件感知量化友好设计</td>
+              </tr>
+              <tr>
+                <td><strong>YOLOv7</strong></td>
+                <td>2022 · Chien-Yao Wang（中研院）</td>
+                <td>提出 E-ELAN 扩展高效层聚合网络与可训练免费包（辅助头粗到细监督）</td>
+              </tr>
+              <tr>
+                <td><strong>RTMDet</strong></td>
+                <td>2022 · <strong>商汤 / OpenMMLab</strong></td>
+                <td>（非“RTM YOLO”）引入大核深度卷积与改进动态分配，在实时检测与旋转框 OBB 表现卓越</td>
+              </tr>
+              <tr>
+                <td><strong>YOLOv10（及后续端侧迭代如 YOLO26）</strong></td>
+                <td><strong>2024 · 清华大学 THUMIG</strong>（首发突破）</td>
+                <td><strong>率先在 YOLO 系列引入 Consistent Dual Assignments（Dual-Head）彻底移除 NMS</strong>，实现端到端零后处理实时推理；后续 2025–2026 年 Ultralytics 端侧新作（如 YOLO26）亦全面延续这一 NMS-Free 双头端到端范式</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <h4>破局精髓：YOLOv10 的 Consistent Dual Assignments（Dual-Head）机制</h4>
+      <p>
+        一个最自然的想法是：“既然 NMS 是因为 One-to-Many 分配导致的，那我在训练时直接规定<strong>每个真实目标只由唯一 1 个最优网格负责预测（One-to-One）</strong>，不就天生不需要 NMS 了吗？”
+      </p>
+      <p>
+        然而实践表明，<strong>单靠 One-to-One 头直接训出来的模型精度（mAP）会惨烈暴跌！</strong>原因极其朴素：在一张拥有 $80^2 + 40^2 + 20^2 = 8400$ 个候选网格的图中，若仅有 5 个目标，One-to-One 分配会产生惊人的 <strong>5 个正样本 vs 8395 个负样本</strong>。极度稀疏的正样本梯度根本喂不饱庞大的 Backbone 与 Neck，导致视觉表征学不扎实、收敛缓慢。
+      </p>
+      <p>
+        <strong>YOLOv10 的 Dual-Head 给出了拍案叫绝的解法——训练期“双头协同”，推理期“过河拆桥”</strong>：
+      </p>
+      <ul>
+        <li><strong>共用骨干与特征金字塔</strong>：Backbone 与 FPN/PAN Neck 后并行挂接两个结构完全对称的检测头——<strong>One-to-Many Head（一对多头）</strong>与 <strong>One-to-One Head（一对一头）</strong>。</li>
+        <li><strong>O2M 提供充沛梯度训强特征</strong>：训练时，O2M 头延续 Top-$k$（如 $k=10$）密集分配，源源不断产生高质量密集梯度反传，把共享 Backbone 与 Neck 锻造得极其强大。</li>
+        <li><strong>Consistent Matching Metric 对齐双头方向</strong>：O2O 头采用与 O2M 形式完全一致的匹配度量 $m(\alpha, \beta) = s \cdot p^\alpha \cdot \mathrm{IoU}(\hat{b}, b)^\beta$（其中 $s$ 为空间先验，$p$ 为分类分），并令两头超参成精确正比：
+          $$\alpha_{\text{o2o}} = r \cdot \alpha_{\text{o2m}}, \qquad \beta_{\text{o2o}} = r \cdot \beta_{\text{o2m}} \quad (r \gt 0)$$
+          数学上可证明，此时 $m_{\text{o2o}} = m_{\text{o2m}}^r$ 是严格单调递增变换！这意味着 <strong>O2O 选出的唯一冠军框，必然恰好是 O2M 排序中的绝对第一名</strong>，彻底消除两个头之间的监督间隙（Supervision Gap），让 O2O 头在同一个强特征空间里专注学会“压制周围冗余峰，只保留唯一峰值”。</li>
+        <li><strong>推理期彻底丢弃 O2M 头（Zero Overhead）</strong>：训练一结束，直接剪除 O2M 分支。线上部署只运行 <code>Backbone + Neck + O2O Head</code>，直接按 Top-$K$ 得分输出最终检测框——<strong>零额外参数、零 NMS 后处理算子、端到端确定性延迟！</strong></li>
+      </ul>
+
+      <!-- INLINE SVG DIAGRAM 1: DUAL-HEAD ARCHITECTURE -->
+      <div class="diagram-box">
+        <svg viewBox="0 0 840 375" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="YOLOv10 Dual-Head 训练与推理路径对比架构图">
+          <defs>
+            <marker id="arr-solid" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--text-secondary)" />
+            </marker>
+            <marker id="arr-accent" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--accent)" />
+            </marker>
+            <marker id="arr-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--ok-bd)" />
+            </marker>
+            <marker id="arr-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--warn-bd)" />
+            </marker>
+          </defs>
+
+          <!-- Background Panels -->
+          <rect x="8" y="8" width="824" height="359" rx="14" fill="var(--surface-2)" fill-opacity="0.38" stroke="var(--border)" stroke-width="1" />
+
+          <!-- Input Image Box -->
+          <rect x="22" y="128" width="96" height="118" rx="10" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5" />
+          <text x="70" y="150" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">输入图像</text>
+          <rect x="36" y="160" width="68" height="58" rx="6" fill="var(--surface-2)" stroke="var(--border)" />
+          <circle cx="57" cy="184" r="11" fill="none" stroke="var(--accent)" stroke-width="2" />
+          <circle cx="79" cy="188" r="13" fill="none" stroke="var(--intuition-bd)" stroke-width="2" />
+          <circle cx="66" cy="202" r="7" fill="none" stroke="var(--ok-bd)" stroke-width="2" />
+          <text x="70" y="236" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">H × W × 3</text>
+
+          <!-- Arrow Input -> Backbone -->
+          <line x1="118" y1="187" x2="148" y2="187" stroke="var(--text-secondary)" stroke-width="2" marker-end="url(#arr-solid)" />
+
+          <!-- Shared Backbone + Neck -->
+          <rect x="152" y="96" width="166" height="182" rx="12" fill="var(--surface)" stroke="var(--accent)" stroke-width="2" />
+          <rect x="152" y="96" width="166" height="30" rx="10" fill="var(--accent-soft)" />
+          <text x="235" y="116" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--accent-text)">共享 Backbone + Neck</text>
+          <text x="235" y="146" text-anchor="middle" font-size="11.5" fill="var(--text-secondary)">CSPDarknet / FPN-PAN</text>
+          <!-- Pyramid Feature Bars -->
+          <rect x="172" y="160" width="126" height="22" rx="5" fill="var(--intuition-bg)" stroke="var(--intuition-bd)" />
+          <text x="235" y="175" text-anchor="middle" font-size="11" font-weight="600" fill="var(--intuition-fg)">P3 · 80×80（小目标）</text>
+          <rect x="184" y="190" width="102" height="22" rx="5" fill="var(--math-bg)" stroke="var(--math-bd)" />
+          <text x="235" y="205" text-anchor="middle" font-size="11" font-weight="600" fill="var(--math-fg)">P4 · 40×40（中目标）</text>
+          <rect x="196" y="220" width="78" height="22" rx="5" fill="var(--ok-bg)" stroke="var(--ok-bd)" />
+          <text x="235" y="235" text-anchor="middle" font-size="11" font-weight="600" fill="var(--ok-fg)">P5 · 20×20（大）</text>
+          <text x="235" y="264" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">训练/推理完全共享参数</text>
+
+          <!-- Split Forward Arrows -->
+          <path d="M 318 156 C 344 156, 348 94, 378 94" fill="none" stroke="var(--warn-bd)" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arr-warn)" />
+          <path d="M 318 218 C 344 218, 348 278, 378 278" fill="none" stroke="var(--ok-bd)" stroke-width="2.4" marker-end="url(#arr-ok)" />
+
+          <!-- Backward Dense Gradient Arrow (O2M -> Backbone) -->
+          <path d="M 382 118 C 348 118, 342 174, 322 174" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#arr-accent)" />
+          <rect x="319" y="42" width="110" height="22" rx="5" fill="var(--correction-bg)" stroke="var(--correction-bd)" />
+          <text x="374" y="57" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--correction-fg)">强密集梯度反传训骨干</text>
+
+          <!-- TOP BRANCH: One-to-Many Head -->
+          <rect x="382" y="30" width="246" height="128" rx="12" fill="var(--surface)" stroke="var(--warn-bd)" stroke-width="1.8" stroke-dasharray="6 4" />
+          <rect x="382" y="30" width="246" height="28" rx="10" fill="var(--warn-bg)" />
+          <text x="505" y="49" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--warn-fg)">One-to-Many Head（仅训练期存在）</text>
+          <text x="396" y="79" font-size="11.5" fill="var(--text)">• 匹配策略：TAL 动态 Top-k（k ≈ 10）</text>
+          <text x="396" y="100" font-size="11.5" fill="var(--text)">• 监督特性：1 目标 → 多网格密集正样本</text>
+          <text x="396" y="121" font-size="11.5" fill="var(--text-secondary)">• 作用：解决正样本稀疏，把骨干特征训强</text>
+          <text x="396" y="143" font-size="11" font-weight="600" fill="var(--warn-fg)">损失：L_o2m = λ_cls·BCE + λ_box·(CIoU + DFL)</text>
+
+          <!-- Cut / Discard Box for O2M -->
+          <line x1="628" y1="94" x2="660" y2="94" stroke="var(--warn-bd)" stroke-width="1.8" stroke-dasharray="4 4" />
+          <rect x="662" y="54" width="154" height="80" rx="10" fill="var(--warn-bg)" stroke="var(--warn-bd)" stroke-width="1.5" stroke-dasharray="5 3" />
+          <text x="739" y="82" text-anchor="middle" font-size="13" font-weight="700" fill="var(--warn-fg)">✂️ 推理时直接丢弃</text>
+          <text x="739" y="104" text-anchor="middle" font-size="11" fill="var(--text-secondary)">零参数驻留 · 零计算开销</text>
+          <text x="739" y="122" text-anchor="middle" font-size="11" fill="var(--text-secondary)">无需进入部署图</text>
+
+          <!-- Consistency Bridge between O2M & O2O -->
+          <line x1="505" y1="158" x2="505" y2="210" stroke="var(--math-bd)" stroke-width="1.8" stroke-dasharray="4 3" marker-start="url(#arr-solid)" marker-end="url(#arr-solid)" />
+          <rect x="396" y="168" width="218" height="32" rx="7" fill="var(--math-bg)" stroke="var(--math-bd)" />
+          <text x="505" y="182" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--math-fg)">Consistent Matching Metric</text>
+          <text x="505" y="196" text-anchor="middle" font-size="10" fill="var(--math-fg)">α_o2o = r·α_o2m, β_o2o = r·β_o2m（排序严格一致）</text>
+
+          <!-- BOTTOM BRANCH: One-to-One Head -->
+          <rect x="382" y="214" width="246" height="128" rx="12" fill="var(--surface)" stroke="var(--ok-bd)" stroke-width="2.2" />
+          <rect x="382" y="214" width="246" height="28" rx="10" fill="var(--ok-bg)" />
+          <text x="505" y="233" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ok-fg)">One-to-One Head（训练 + 推理主路径）</text>
+          <text x="396" y="263" font-size="11.5" fill="var(--text)">• 匹配策略：Consistent Top-1 唯一分配</text>
+          <text x="396" y="284" font-size="11.5" fill="var(--text)">• 监督特性：1 目标 → 仅激活 1 个最优峰值框</text>
+          <text x="396" y="305" font-size="11.5" fill="var(--text-secondary)">• 作用：依托 O2M 训强的特征实现天然去重</text>
+          <text x="396" y="327" font-size="11" font-weight="600" fill="var(--ok-fg)">损失：L_o2o 联合优化，消除重复冗余预测</text>
+
+          <!-- Final NMS-Free Output -->
+          <line x1="628" y1="278" x2="658" y2="278" stroke="var(--ok-bd)" stroke-width="2.4" marker-end="url(#arr-ok)" />
+          <rect x="662" y="236" width="154" height="86" rx="10" fill="var(--ok-bg)" stroke="var(--ok-bd)" stroke-width="2" />
+          <text x="739" y="262" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ok-fg)">✓ 零 NMS 直接输出</text>
+          <text x="739" y="284" text-anchor="middle" font-size="11" fill="var(--text)">直接按 Top-K 置信度过滤</text>
+          <text x="739" y="304" text-anchor="middle" font-size="11" fill="var(--text-secondary)">端到端确定性低延迟</text>
+
+          <!-- Legend Footer -->
+          <line x1="28" y1="354" x2="54" y2="354" stroke="var(--ok-bd)" stroke-width="2.4" />
+          <text x="60" y="358" font-size="11" fill="var(--text-secondary)">实线：训练与推理均执行</text>
+          <line x1="210" y1="354" x2="236" y2="354" stroke="var(--warn-bd)" stroke-width="1.8" stroke-dasharray="5 3" />
+          <text x="242" y="358" font-size="11" fill="var(--text-secondary)">虚线：仅训练阶段辅助监督，部署剪除</text>
+        </svg>
+        <div class="diagram-caption">图 1：YOLOv10 Dual-Head（One-to-Many + One-to-One）架构机理——训练时借 O2M 密集梯度锻造强骨干，以一致性度量对齐 O2O 排序，推理时直接剪除 O2M 达成真正零 NMS。</div>
+      </div>
+
+      <div class="callout callout-ok">
+        <div class="callout-title">✓ 客观审视：“大圆套小圆”真的绝对无解吗？</div>
+        <p>
+          课堂上曾戏称“两个圆心重合、大圆套小圆的问题纯解不了”。从现代目标检测的几何与架构视角看，应当分情形客观评估：
+        </p>
+        <ul>
+          <li><strong>尺度差异明显的同心圆（已很好解决）</strong>：设大圆半径 $R$、小圆半径 $r$。首先，在 FPN 多尺度金字塔中，大圆落在低分辨率大视野层（如 P5），小圆落在高分辨率细粒度层（如 P3），<strong>二者天然在不同层级激活，互不抢占网格</strong>！其次，两外接正方框的 $\mathrm{IoU} = (r/R)^2$——只要 $r \le 0.65 R$，其 IoU 就低于 $0.42$，连传统 NMS（$\tau = 0.45$）都不会误杀小圆。</li>
+          <li><strong>尺度接近的强嵌套圆（现代集合查询 / 实例分割可解）</strong>：当 $r \approx 0.85 R$ 时，框 IoU 高达 $0.72$，传统 NMS 确实会误杀；但 <strong>DETR / Mask2Former</strong> 通过不同 Object Query 间的自注意力排斥与逐像素掩码（Instance Mask）预测，以及 Dual-Head O2O 无 NMS 推理，依然能够将两个同心目标清晰区分。</li>
+          <li><strong>真正尚未完全消除的极限难点</strong>：是高度同质、几乎等大且完全重叠遮挡的二维投影（此时像素信息本身已丢失深度维），需要结合双目/LiDAR 深度或时序运动轨迹来解耦。</li>
+        </ul>
+      </div>
+
+      <!-- INTERACTIVE LAB 2: NMS vs O2O -->
+      <div class="widget-card" id="nmsLabWidget">
+        <div class="widget-header">
+          <div class="widget-title">🎯 交互实验二：目标检测 IoU &amp; NMS vs One-to-One (NMS-Free) 对比实验室</div>
+          <span class="widget-badge">实时贪心 NMS · 误杀/漏删权衡可视化</span>
+        </div>
+
+        <div class="btn-group">
+          <span style="font-size:12.5px;font-weight:700;color:var(--text-muted);margin-right:2px;">推理模式：</span>
+          <button class="w-btn active" data-nmode="o2m">One-to-Many + NMS（传统 YOLO）</button>
+          <button class="w-btn" data-nmode="o2o">One-to-One NMS-Free（Dual-Head）</button>
+        </div>
+        <div class="btn-group">
+          <span style="font-size:12.5px;font-weight:700;color:var(--text-muted);margin-right:2px;">测试场景：</span>
+          <button class="w-btn active" data-nscene="crowd">场景 A：密集重叠圆群</button>
+          <button class="w-btn" data-nscene="nested">场景 B：大圆套小圆（同心嵌套）</button>
+          <button class="w-btn" data-nscene="multiscale">场景 C：多尺度混合目标</button>
+        </div>
+
+        <div class="controls-grid">
+          <div class="control-item" id="iouControlBox">
+            <div class="control-label">
+              <span>NMS IoU 抑制阈值 $\tau_{\text{IoU}}$</span>
+              <span class="control-val" id="iouVal">0.45</span>
+            </div>
+            <input type="range" id="iouSlider" min="0.10" max="0.90" step="0.01" value="0.45" />
+          </div>
+          <div class="control-item">
+            <div class="control-label">
+              <span>置信度过滤阈值 $\tau_{\text{conf}}$</span>
+              <span class="control-val" id="confVal">0.35</span>
+            </div>
+            <input type="range" id="confSlider" min="0.10" max="0.90" step="0.01" value="0.35" />
+          </div>
+        </div>
+
+        <canvas id="nmsLabCanvas" class="lab-canvas" height="360"></canvas>
+
+        <div class="legend-bar">
+          <span class="legend-item"><span class="legend-swatch" style="background:#10B981;"></span>正确检出 TP（保留框）</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#F59E0B;"></span>重复冗余 / 背景误检 FP</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:transparent;border:2px dashed #94A3B8;"></span>被 NMS 抑制的候选框</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:transparent;border:2.5px dashed #EF4444;"></span>漏检目标 FN（如重叠被误杀）</span>
+        </div>
+        <p class="widget-hint" id="nmsInsightText">
+          观察引导：在“场景 A（密集重叠圆群）”的 One-to-Many + NMS 模式下，把 IoU 阈值拉低到 0.35 以下会误杀紧邻真圆（漏检 FN）；拉高到 0.70 以上又会残留大量重复框（误检 FP），几乎找不到完美区间。此时一键切换至 <strong>One-to-One NMS-Free</strong>，体验彻底绕开 IoU 权衡的端到端清净输出！
+        </p>
+
+        <div class="metrics-row">
+          <div class="metric-box">
+            <div class="metric-label">真实目标数 GT</div>
+            <div class="metric-num" id="nmsGt">7</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">最终输出数 Pred</div>
+            <div class="metric-num" id="nmsPred">7</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Precision / Recall</div>
+            <div class="metric-num" id="nmsPR">100% / 100%</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">NMS 抑制框数</div>
+            <div class="metric-num" id="nmsSuppressed">0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================================================================== -->
+      <!-- SECTION 4 -->
+      <!-- ================================================================== -->
+      <h2 id="sec-unification"><span class="sec-num">04</span>【全课总纲】神经网络建模的大统一世界观</h2>
+
+      <p>
+        跳出单点算法技巧，回头俯瞰整个深度学习版图：图像分类、大语言模型预训练、语音识别、3D 点云生成、社交关系推荐、目标检测与强化学习，看起来门派林立、论文汗牛充栋，实则都可以压缩进一张清晰无比的<strong>二维正交坐标系</strong>——<strong>前半段做跨模态表征学习（Representation Learning），后半段做目标与损失函数构造（Objective &amp; Loss Design）</strong>。
+      </p>
+
+      <p>
+        神经网络最惊人的魔力正在于此：无论现实世界的数据长得何等千奇百怪，只要经过匹配其几何拓扑的编码器，就能全部统一投影到同一个<strong>高维欧氏潜在表征空间 $\mathbf{z} \in \mathbb{R}^d$</strong>；一旦进入这个统一空间，下游无论做判别、生成、自回归还是强化决策，全部共享同一套数学工具箱！
+      </p>
+
+      <h3 id="sec-axis1">4.1 第一轴：跨模态表征学习与归纳偏置（Inductive Bias）</h3>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>数据模态与几何结构</th>
+              <th>核心表征编码器</th>
+              <th>关键归纳偏置（为何用它？）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>图像 Image</strong><br>2D 规则像素网格</td>
+              <td><strong>CNN</strong> / <strong>ViT</strong></td>
+              <td>CNN 具备局部感受野与平移等变性（小数据高效）；ViT 将图像切 Patch 后用全局自注意力建长程依赖（大数据下扩展上限更高）</td>
+            </tr>
+            <tr>
+              <td><strong>文本 Text</strong><br>1D 离散变长符号序列</td>
+              <td><strong>Subword Tokenizer + Embedding + Transformer</strong></td>
+              <td>动态权重自注意力（Self-Attention）直接建模任意距离词元之间的语义与句法组合</td>
+            </tr>
+            <tr>
+              <td><strong>音频 Audio</strong><br>1D 高频连续时序波形</td>
+              <td><strong>STFT / Mel-Spectrogram</strong> 或 <strong>RVQ Codec + Transformer</strong></td>
+              <td>借助人工时频先验显式解耦频率基（规避神经网络高频拟合缺陷），再转交序列骨干建模长时韵律</td>
+            </tr>
+            <tr>
+              <td><strong>3D 点云 / Mesh &amp; 社交关系网</strong><br>非欧氏无序点集 / 图拓扑 $\mathcal{G}=(\mathcal{V},\mathcal{E})$</td>
+              <td><strong>GNN / GCN / PointNet</strong></td>
+              <td>满足<strong>节点置换不变性/等变性</strong>，通过邻居消息传递聚合（Message Passing）捕获局部曲面几何与群体关系结构</td>
+            </tr>
+            <tr>
+              <td><strong>结构化离散特征</strong><br>用户 ID / 商品类目</td>
+              <td><strong>Embedding Table</strong></td>
+              <td>将极高维稀疏 One-Hot 查表映射为低维稠密可微语义向量</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout callout-math">
+        <div class="callout-title">📐 深度原理：为什么神经网络极难从原始音频硬学傅里叶变换？——频谱偏置（Spectral Bias）</div>
+        <p>
+          课堂上特别强调了一个反直觉事实：<em>“能不能把原始波形直接扔进普通神经网络，让它自己硬学出傅里叶变换（STFT）？真学不出来，这里必须引入人工先验！”</em>
+        </p>
+        <p>
+          其背后是深度学习理论中著名的 <strong>频谱偏置（Spectral Bias / F-Principle，Rahaman et al., ICML 2019）</strong>：基于梯度下降训练的 ReLU/MLP 神经网络天然极度偏好拟合<strong>低频光滑分量</strong>，而学习高频周期函数 $g(t) = \sin(2\pi \omega t)$ 所需的迭代步数与样本量会随频率 $\omega$ 呈<strong>指数级恶化</strong>（从核方法视角看，神经切线核 NTK 对应高频傅里叶特征函数的特征值以多项式/指数速率衰减至零）。
+        </p>
+        <p>
+          因此，在语音与信号前端加入 <strong>STFT / 梅尔滤波组（Mel Filterbank）</strong>，本质上是人为把难以学到的高频正交正弦基投影提前解析算好（类似 NeRF 中加入傅里叶位置编码 $\gamma(p) = [\sin(2^k\pi p), \cos(2^k\pi p)]$），瞬间将原本极难的周期拟合降维为光滑频谱图上的模式识别！
+        </p>
+      </div>
+
+      <h4>非欧氏世界的桥梁：GNN / GCN 消息传递公式</h4>
+      <p>
+        不论是三维建模中的三角形 <strong>Mesh（顶点 + 边 + 面片）</strong>、自动驾驶激光雷达扫描的 <strong>3D 点云</strong>，还是社交平台的<strong>通讯录好友关系网</strong>，它们都不具备图像的规则网格坐标系，而是图结构 $\mathcal{G} = (\mathcal{V}, \mathcal{E})$。图卷积网络（GCN）通过在每个节点 $v$ 处对称归一化地聚合邻居特征实现表征更新：
+      </p>
+
+      $$\mathbf{h}_v^{(l+1)} = \sigma\!\left( \mathbf{W}^{(l)} \sum_{u \in \mathcal{N}(v) \cup \{v\}} \frac{1}{\sqrt{\tilde{d}_v \tilde{d}_u}}\, \mathbf{h}_u^{(l)} \right)$$
+
+      <p>
+        其中 $\tilde{d}_v = |\mathcal{N}(v)| + 1$ 为节点含自环的度数。这一简洁算子天然满足节点编号任意重排时的<strong>置换等变性</strong>，让 3D 几何与社交图谱得以无缝接入同一套深度学习表征世界。
+      </p>
+
+      <h3 id="sec-axis2">4.2 第二轴：四大核心目标与损失函数范式</h3>
+
+      <p>
+        一旦任意模态的数据被编码器映射到高维表征 $\mathbf{z}$，下游几乎所有 AI 任务都归约到以下四类基本目标范式之中：
+      </p>
+
+      <div class="card-grid">
+        <div class="mini-card">
+          <h4>① 判别式监督映射</h4>
+          <p><strong>形式</strong>：$\mathbf{z} \mapsto y \in \{0,1\}^K$（分类）或 $\mathbb{R}^m$（连续回归）。<br>
+          <strong>核心损失</strong>：交叉熵（Cross-Entropy）、Focal Loss、MSE / Smooth $L_1$、CIoU。<br>
+          <strong>特点</strong>：定义清晰、梯度直接，是所有复杂任务拆解后的终点归宿。</p>
+        </div>
+        <div class="mini-card">
+          <h4>② 概率分布对齐与生成</h4>
+          <p><strong>核心本质</strong>：把复杂真实数据分布 $p_{\text{data}}$ 双向映射到一个易于采样的简单先验分布（常取标准高斯 $\mathcal{N}(\mathbf{0},\mathbf{I})$），换掉前端编码器即可通吃图像、视频、3D Mesh 生成！<br>
+          <strong>核心损失</strong>：<strong>VAE ELBO</strong>（重构 + KL 正则）、<strong>Diffusion / Flow Matching</strong>（噪声或速度场匹配）、<strong>WGAN</strong>（推土机距离 <em>Wasserstein-1 Distance</em>）。</p>
+        </div>
+        <div class="mini-card">
+          <h4>③ 条件自回归序列建模</h4>
+          <p><strong>形式</strong>：从序列任意切点剖开，以前文 Context $x_{\lt t}$ 为条件预测下一个离散 Token $P_\theta(x_t \mid x_{\lt t})$。<br>
+          <strong>核心损失</strong>：本质仍是大规模词表上的<strong>条件交叉熵</strong>！但凭借“数据切分 + 规模定律”，同一套损失统一了文本、代码、音频 Token 乃至多模态世界模型。</p>
+        </div>
+        <div class="mini-card">
+          <h4>④ 序贯交互决策（RL）</h4>
+          <p><strong>形式</strong>：在当前环境状态 $s_t$ 下选择动作 $a_t \sim \pi_\theta(\cdot \mid s_t)$，最大化长期累积折扣回报期望 $\mathbb{E}[\sum_t \gamma^t r_t]$。<br>
+          <strong>核心损失</strong>：策略梯度（PPO / GRPO）与值函数 TD 误差。注意其与自回归的深刻同构：把已生成前文视作状态 $s_t = x_{\lt t}$，下一 Token 视作动作 $a_t = x_t$，大模型推理本身就是一条策略轨迹！</p>
+        </div>
+      </div>
+
+      <details class="derivation">
+        <summary>补全数学速览：四大生成与对齐损失的统一公式对照（VAE / Flow Matching / WGAN / NTP）</summary>
+        <div class="deriv-body">
+          <ul>
+            <li><strong>VAE 证据下界（ELBO）</strong>：同时逼迫重构保真与潜在空间贴近标准高斯：
+              $$\mathcal{L}_{\text{VAE}} = -\mathbb{E}_{q_\phi(z|x)}\!\left[\log p_\theta(x \mid z)\right] + D_{\text{KL}}\!\big(q_\phi(z \mid x) \,\|\, \mathcal{N}(\mathbf{0}, \mathbf{I})\big)$$
+            </li>
+            <li><strong>Flow Matching（条件流匹配）</strong>：沿直线插值轨迹 $x_t = (1-t)x_0 + t x_1$（$x_0 \sim \mathcal{N}(\mathbf{0},\mathbf{I}), x_1 \sim p_{\text{data}}$）学习确定性速度场：
+              $$\mathcal{L}_{\text{FM}}(\theta) = \mathbb{E}_{t, x_0, x_1}\!\left[\,\big\|v_\theta(x_t, t) - (x_1 - x_0)\big\|_2^2\,\right]$$
+            </li>
+            <li><strong>WGAN 推土机距离（Wasserstein-1 Distance，Kantorovich-Rubinstein 对偶形式）</strong>（补全课堂录音中未想起的英文专名）：
+              $$W_1(p_r, p_g) = \sup_{\|f\|_L \le 1} \Big(\mathbb{E}_{x \sim p_r}[f(x)] - \mathbb{E}_{\tilde{x} \sim p_g}[f(\tilde{x})]\Big)$$
+              相比 JS 散度，即使真实流形与生成流形毫无重叠，推土机距离依然提供平滑非零梯度。
+            </li>
+            <li><strong>条件自回归预训练（Causal Language Modeling）</strong>：
+              $$\mathcal{L}_{\text{NTP}}(\theta) = -\sum_{t=1}^{T} \log P_\theta(x_t \mid x_1, \dots, x_{t-1})$$
+            </li>
+          </ul>
+        </div>
+      </details>
+
+      <!-- INLINE SVG DIAGRAM 2: UNIFIED PARADIGM -->
+      <div class="diagram-box">
+        <svg viewBox="0 0 860 456" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="跨模态表征学习与四大损失目标范式的大统一算法全景图">
+          <defs>
+            <marker id="u-arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--text-muted)" />
+            </marker>
+            <marker id="u-arr-ac" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--accent)" />
+            </marker>
+          </defs>
+
+          <rect x="6" y="6" width="848" height="444" rx="14" fill="var(--surface-2)" fill-opacity="0.35" stroke="var(--border)" />
+
+          <!-- Column Headers -->
+          <text x="148" y="30" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--accent-text)">轴 1：跨模态表征学习（Representation）</text>
+          <text x="430" y="30" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--text)">统一语义枢纽</text>
+          <text x="706" y="30" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--accent-text)">轴 2：四大核心目标与损失（Objective &amp; Loss）</text>
+
+          <!-- LEFT: 5 Modalities -->
+          <!-- 1. Image -->
+          <rect x="20" y="46" width="256" height="54" rx="9" fill="var(--surface)" stroke="var(--intuition-bd)" stroke-width="1.5" />
+          <text x="34" y="68" font-size="12" font-weight="700" fill="var(--intuition-fg)">🖼 图像 Image（2D 网格）</text>
+          <text x="34" y="88" font-size="11" fill="var(--text-secondary)">CNN（平移等变） / ViT（Patch 注意力）</text>
+          <!-- 2. Text -->
+          <rect x="20" y="112" width="256" height="54" rx="9" fill="var(--surface)" stroke="var(--math-bd)" stroke-width="1.5" />
+          <text x="34" y="134" font-size="12" font-weight="700" fill="var(--math-fg)">📝 文本 Text（1D 离散序列）</text>
+          <text x="34" y="154" font-size="11" fill="var(--text-secondary)">BPE Tokenizer + Embedding + Transformer</text>
+          <!-- 3. Audio -->
+          <rect x="20" y="178" width="256" height="54" rx="9" fill="var(--surface)" stroke="var(--correction-bd)" stroke-width="1.5" />
+          <text x="34" y="200" font-size="12" font-weight="700" fill="var(--correction-fg)">🎵 音频 Audio（1D 高频波形）</text>
+          <text x="34" y="220" font-size="11" fill="var(--text-secondary)">STFT/Mel 先验（克频谱偏置）/ RVQ + TF</text>
+          <!-- 4. 3D / Graph -->
+          <rect x="20" y="244" width="256" height="54" rx="9" fill="var(--surface)" stroke="var(--ok-bd)" stroke-width="1.5" />
+          <text x="34" y="266" font-size="12" font-weight="700" fill="var(--ok-fg)">🕸 3D Mesh / 点云 / 社交关系网</text>
+          <text x="34" y="286" font-size="11" fill="var(--text-secondary)">GNN / GCN / PointNet（邻居消息聚合）</text>
+          <!-- 5. Tabular -->
+          <rect x="20" y="310" width="256" height="54" rx="9" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5" />
+          <text x="34" y="332" font-size="12" font-weight="700" fill="var(--text)">🏷 离散类别 / ID 特征</text>
+          <text x="34" y="352" font-size="11" fill="var(--text-secondary)">Embedding Lookup Table 稠密映射</text>
+
+          <!-- Converging Bezier Arrows Left -> Center -->
+          <path d="M 276 73 C 314 73, 316 155, 350 175" fill="none" stroke="var(--text-muted)" stroke-width="1.6" marker-end="url(#u-arr)" />
+          <path d="M 276 139 C 312 139, 318 182, 350 190" fill="none" stroke="var(--text-muted)" stroke-width="1.6" marker-end="url(#u-arr)" />
+          <path d="M 276 205 L 350 205" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#u-arr-ac)" />
+          <path d="M 276 271 C 312 271, 318 228, 350 220" fill="none" stroke="var(--text-muted)" stroke-width="1.6" marker-end="url(#u-arr)" />
+          <path d="M 276 337 C 314 337, 316 255, 350 235" fill="none" stroke="var(--text-muted)" stroke-width="1.6" marker-end="url(#u-arr)" />
+
+          <!-- CENTER HUB -->
+          <rect x="354" y="114" width="152" height="182" rx="16" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2.4" />
+          <text x="430" y="152" text-anchor="middle" font-size="13.5" font-weight="800" fill="var(--accent-text)">统一高维表征空间</text>
+          <text x="430" y="182" text-anchor="middle" font-size="18" font-weight="700" font-family="Georgia, serif" fill="var(--accent)">z ∈ ℝᵈ</text>
+          <line x1="378" y1="198" x2="482" y2="198" stroke="var(--accent)" stroke-opacity="0.45" />
+          <text x="430" y="220" text-anchor="middle" font-size="11" fill="var(--text)">跨模态共享语义接口</text>
+          <text x="430" y="240" text-anchor="middle" font-size="11" fill="var(--text-secondary)">前端编码器按模态插拔</text>
+          <text x="430" y="260" text-anchor="middle" font-size="11" fill="var(--text-secondary)">后端损失按目标插拔</text>
+          <text x="430" y="282" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--accent-text)">（神经网络大统一核心）</text>
+
+          <!-- Diverging Bezier Arrows Center -> Right -->
+          <path d="M 506 164 C 538 164, 540 82, 570 82" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#u-arr-ac)" />
+          <path d="M 506 190 C 538 190, 542 164, 570 164" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#u-arr-ac)" />
+          <path d="M 506 220 C 538 220, 542 246, 570 246" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#u-arr-ac)" />
+          <path d="M 506 246 C 538 246, 540 328, 570 328" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#u-arr-ac)" />
+
+          <!-- RIGHT: 4 Objectives -->
+          <!-- 1. Discriminative -->
+          <rect x="574" y="48" width="266" height="68" rx="10" fill="var(--surface)" stroke="var(--intuition-bd)" stroke-width="1.6" />
+          <text x="588" y="70" font-size="12.5" font-weight="700" fill="var(--intuition-fg)">① 判别式监督（分类 / 回归）</text>
+          <text x="588" y="90" font-size="11" fill="var(--text)">目标：z → {0,1}ᴷ 或 ℝᵐ（检测 / 密度图）</text>
+          <text x="588" y="106" font-size="10.5" fill="var(--text-muted)">Loss：Cross-Entropy / MSE / CIoU / OT</text>
+          <!-- 2. Generative -->
+          <rect x="574" y="130" width="266" height="68" rx="10" fill="var(--surface)" stroke="var(--math-bd)" stroke-width="1.6" />
+          <text x="588" y="152" font-size="12.5" font-weight="700" fill="var(--math-fg)">② 概率分布对齐与生成</text>
+          <text x="588" y="172" font-size="11" fill="var(--text)">目标：将复杂数据流形双向映射到高斯先验</text>
+          <text x="588" y="188" font-size="10.5" fill="var(--text-muted)">Loss：VAE ELBO / Diffusion / Flow / WGAN</text>
+          <!-- 3. Autoregressive -->
+          <rect x="574" y="212" width="266" height="68" rx="10" fill="var(--surface)" stroke="var(--correction-bd)" stroke-width="1.6" />
+          <text x="588" y="234" font-size="12.5" font-weight="700" fill="var(--correction-fg)">③ 条件自回归序列建模</text>
+          <text x="588" y="254" font-size="11" fill="var(--text)">目标：序列切分，由前文 Context 预测下词</text>
+          <text x="588" y="270" font-size="10.5" fill="var(--text-muted)">Loss：Causal Cross-Entropy（LLM / SFT）</text>
+          <!-- 4. RL -->
+          <rect x="574" y="294" width="266" height="68" rx="10" fill="var(--surface)" stroke="var(--ok-bd)" stroke-width="1.6" />
+          <text x="588" y="316" font-size="12.5" font-weight="700" fill="var(--ok-fg)">④ 序贯交互决策（强化学习）</text>
+          <text x="588" y="336" font-size="11" fill="var(--text)">目标：由状态 s_t 择动作 a_t 最大化长期回报</text>
+          <text x="588" y="352" font-size="10.5" fill="var(--text-muted)">Loss：PPO / GRPO / DPO（对齐与推理）</text>
+
+          <!-- BOTTOM BAR: Problem Formulation Moat -->
+          <rect x="20" y="382" width="820" height="54" rx="10" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.6" stroke-dasharray="6 3" />
+          <text x="430" y="404" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--accent-text)">🔑 真正的算法护城河：当原问题无法直接落入上述范式时，如何完成“问题形式化变换”？</text>
+          <text x="430" y="424" text-anchor="middle" font-size="11.5" fill="var(--text-secondary)">例：不可导计数 f(I)→N  ⟹  拆解为【海量网格分类+回归(YOLO Dual-Head)】或【积分守恒连续密度图(CSRNet)】或【二分图集合预测(DETR)】</text>
+        </svg>
+        <div class="diagram-caption">图 2：神经网络建模大统一全景图——前端跨模态表征抽取将万物投影至统一隐空间 $\mathbf{z}\in\mathbb{R}^d$，后端四大目标范式决定梯度驱动方向；而问题形式化变换则是连接现实难题与这套统一引擎的真正壁垒。</div>
+      </div>
+
+      <h3 id="sec-moat">4.3 算法工程师的真正护城河</h3>
+
+      <p>
+        当 Transformer 与 ResNet/ConvNeXt 成为人人唾手可得的标准化积木，当 AI 编程助手能在三秒内写完一个标准的 PyTorch 训练循环，<strong>调参（Hyperparameter Tuning）与抄写 Backbone 已不再是算法工程师的核心壁垒</strong>。回顾本讲贯穿始终的三条主线，真正拉开顶级算法专家与普通调包侠差距的，恰恰是三项高阶建模能力：
+      </p>
+
+      <ol>
+        <li><strong>问题形式化与等价变换（Problem Formulation）</strong>：面对一个看似无解或不可导的业务问题（如数圆、数人头、无 NMS 实时检测），能一眼洞穿为什么直接套 MSE/分类会失败，并将其等价重构为可微、空间监督稠密、泛化性强的数学任务（密度图积分守恒、Dual-Head 双头协同）。</li>
+        <li><strong>目标与损失函数设计（Objective &amp; Loss Engineering）</strong>：深刻理解数据流形、归纳偏置与损失几何之间的互动——正如音频需尊重频谱偏置、旋转框需消除角度边界跳变、双头检测需构造一致性匹配度量。</li>
+        <li><strong>数据飞轮与评测闭环（Data &amp; Eval Engineering）</strong>：在大模型后训练时代，能够设计正交指令体系、构建可程序验证的蒸馏过滤与细粒度多维评测矩阵，用精准的数据工程而非盲目堆算力驱动模型能力跃迁。</li>
+      </ol>
+
+      <!-- ================================================================== -->
+      <!-- SECTION 5: SELF-CHECK QUIZZES -->
+      <!-- ================================================================== -->
+      <h2 id="sec-quiz"><span class="sec-num">05</span>深度自测思考题（Mastery Self-Check）</h2>
+
+      <div class="quiz-item">
+        <div class="quiz-q">思考题 1（SFT 掩码与灾难性遗忘）：在微调一个 7B 基座模型时，如果忘记做 Loss Masking（对 User Prompt 和 Assistant 回复一起算交叉熵），在长上下文代码仓库问答任务中会引发什么严重后果？此外，为何工业界 SFT 抗遗忘通常首选“数据混合回放 + LoRA + 小学习率”，而不常规套用 RL 阶段的显式参考模型 KL 散度？</div>
+        <details>
+          <summary>查看参考解析</summary>
+          <div class="quiz-a">
+            <p><strong>（1）不做 Loss Masking 的后果</strong>：在长上下文（如 8K Token 代码上下文 + 200 Token 简短回答）下，超过 97% 的交叉熵梯度都来自拟合输入代码与用户的提问习惯，真正需要学习的回复格式与解答信号被严重稀释。同时，模型在推理时会倾向于复述甚至续写用户提问，丧失清晰的指令跟随边界。</p>
+            <p><strong>（2）SFT 为何不常规加显式 KL 散度</strong>：第一，维护一个冻结的 7B Reference Model 并对每个位置计算全词表（如 150K 词表）的 KL 散度会带来巨额显存与前向计算开销；第二，SFT 往往引入基座原本概率极低的全新 Chat Template 控制符与输出规范，强 KL 惩罚反而会拖拽模型退回纯续写分布。相比之下，<strong>混入 5%–20% 通用指令/预训练语料回放 + LoRA 低秩约束 + $10^{-5}$ 级小学习率训 1–3 Epoch（辅以 Model Merging）</strong>，在几乎零额外显存开销下就能高效守住通用能力锚点。</p>
+          </div>
+        </details>
+      </div>
+
+      <div class="quiz-item">
+        <div class="quiz-q">思考题 2（视觉计数与密度图积分）：既然“全 1 卷积核（无激活）”确实等价于空间求和，为什么直接用全 1 求和回归目标整数仍会把“1 个半径 2R 的大圆”错数成“4 个半径 R 的小圆”？密度图回归（Density Map Regression）是如何破解这个困境的？当目标中心非常靠近图像边缘时，离散密度图积分会出现什么现象？</div>
+        <details>
+          <summary>查看参考解析</summary>
+          <div class="quiz-a">
+            <p><strong>（1）面积-数量混淆的根源</strong>：如果浅层特征只做局部视觉响应（圆内部或边缘像素激活为常数），全 1 求和实质上计算的是目标的<strong>像素面积或周长总和</strong>，与尺度强耦合；仅靠整图单个标量整数的弱监督，网络无法学会把不同大小的目标都自动压缩成“总积分恒等于 1”的规范分布。</p>
+            <p><strong>（2）密度图的破局之道</strong>：密度图回归显式构造了逐像素稠密监督标签——无论目标本身多大或多密集，都在其中心点放置一个二维积分严格等于 $1$ 的归一化高斯核 $G_{\sigma_i}$。这强迫网络把视觉特征转换为<strong>“单位面积上的目标密度”</strong>，此时在空间上做线性求和（积分），数学上必然精确还原真实数量，且对密集重叠完全免疫。</p>
+            <p><strong>（3）图像边界截断现象</strong>：若目标紧贴图像边界，连续二维高斯核落出图像外的尾部会被裁剪丢弃，导致有限网格上的离散求和略小于 $1$（如 0.7–0.9）。工程上应对每个靠近边界的高斯核在有效图像窗口内重新除以窗口和做截断重归一化，或采用基于点集最优传输的 DM-Count 损失避免高斯核截断失配。</p>
+          </div>
+        </details>
+      </div>
+
+      <div class="quiz-item">
+        <div class="quiz-q">思考题 3（YOLOv10 Dual-Head 一致性度量）：在 YOLOv10 的 Dual-Head 训练中，若 One-to-Many 头使用对齐度量 $m_{\text{o2m}} = s \cdot p^{\alpha_1} \cdot \mathrm{IoU}^{\beta_1}$，而 One-to-One 头随意采用了一组不成比例的指数 $(\alpha_2, \beta_2)$（即 $\alpha_2/\alpha_1 \neq \beta_2/\beta_1$），会对推理精度产生什么负面影响？</div>
+        <details>
+          <summary>查看参考解析</summary>
+          <div class="quiz-a">
+            <p>当两头指标不成比例时，<strong>O2M 眼里的“最佳候选框”（例如更偏重高 IoU）与 O2O 选出的“唯一正样本”（例如更偏重高分类分 $p$）会发生错位</strong>，这在论文中称为<strong>监督间隙（Supervision Gap）</strong>。</p>
+            <p>由于两头共享同一个 Backbone 和 Neck，错位会导致特征空间受到相互拉扯的梯度信号；更糟糕的是，O2M 拼命把候选框 A 训成最高定位精度，O2O 却挑中了定位略差的候选框 B 作为唯一输出，最终在推理期剪除 O2M 后，保留下来的 O2O 框质量明显次优。当严格令 $\alpha_{\text{o2o}} = r\alpha_{\text{o2m}}, \beta_{\text{o2o}} = r\beta_{\text{o2m}}$ 时，$m_{\text{o2o}} = m_{\text{o2m}}^r$ 严格保序，保证了 O2O 精准继承 O2M 最强的 Top-1 定位与分类巅峰。</p>
+          </div>
+        </details>
+      </div>
+
+      <div class="quiz-item">
+        <div class="quiz-q">思考题 4（算法大统一实战建模）：请运用本讲“跨模态表征学习 × 四大目标范式”的大统一框架，为以下现实问题设计一套完整建模方案：<em>“给定自动驾驶车辆过去 2 秒的稀疏 3D 激光雷达点云帧序列与高精地图车道线拓扑图，预测周围所有交通参与者未来 3 秒内的多模态运动轨迹分布（例如在路口既可能直行也可能右转）。”</em></div>
+        <details>
+          <summary>查看参考解析</summary>
+          <div class="quiz-a">
+            <p><strong>（1）轴 1 · 跨模态表征编码（尊重几何归纳偏置）</strong>：</p>
+            <ul>
+              <li><strong>3D 点云帧</strong>：使用 <strong>PointNet++ / 稀疏 3D 卷积（VoxelNet）</strong>提取满足置换不变性的三维空间几何特征，并沿时间轴融合得到各目标历史状态向量；</li>
+              <li><strong>车道线拓扑与车辆交互</strong>：将车道中心线节点与周围车辆构造成异构场景图 $\mathcal{G}=(\mathcal{V},\mathcal{E})$，使用 <strong>GNN / VectorNet（或带相对位置编码的 Scene Transformer）</strong>完成邻居消息传递，把所有模态统一映射至隐空间表征 $\mathbf{z}_i \in \mathbb{R}^d$。</li>
+            </ul>
+            <p><strong>（2）轴 2 · 目标与损失设计（为何不能直接 MSE 回归单条轨迹？）</strong>：在路口“直行或右转”具有显著多模态分布，直接用 MSE 回归单条轨迹会导致模型输出两条路线的平均值——<strong>直接撞上中间隔离带！</strong>因此必须采用<strong>分布生成范式（②）</strong>或<strong>多模态混合密度/自回归范式（②/③）</strong>：例如以场景表征 $\mathbf{z}_i$ 为条件，通过 <strong>Conditional Diffusion / Flow Matching</strong> 从高斯噪声去噪采样出多条合理轨迹，或用混合高斯（GMM）配合 Winner-Takes-All 损失预测 $K$ 条候选轨迹及对应概率。</p>
+          </div>
+        </details>
+      </div>
+
+      <!-- Footer Prev / Next Chapter Navigation -->
+      <nav class="chapter-nav" aria-label="上下讲导航">
+        <a class="nav-card prev" href="02_强化学习原理_状态估计与最优控制实践.html">
+          <div class="nav-dir">← 上一讲</div>
+          <div class="nav-title">第 2 讲：强化学习原理、状态估计与最优控制实践</div>
+        </a>
+        <a class="nav-card next" href="04_生成式模型全景_GAN_VAE与扩散模型实战排障.html">
+          <div class="nav-dir">下一讲 →</div>
+          <div class="nav-title">第 4 讲：生成式模型全景：GAN、VAE 与扩散模型实战排障</div>
+        </a>
+      </nav>
+    </main>
+  </div>
+
+  <!-- Shared Bottom Scripts (KaTeX + Theme + Auto-TOC + ScrollSpy + Expand All) -->
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"
+          onerror="var s=document.createElement('script');s.src='https://unpkg.com/katex@0.16.11/dist/katex.min.js';document.head.appendChild(s);"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+          onerror="var s=document.createElement('script');s.src='https://unpkg.com/katex@0.16.11/dist/contrib/auto-render.min.js';document.head.appendChild(s);"></script>
+  <script>
+    (function () {
+      // 1. Theme persistence
+      const saved = localStorage.getItem('llm-notes-theme');
+      if (saved === 'dark' || (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+      const themeBtn = document.getElementById('themeToggle');
+      function syncThemeBtn() {
+        if (!themeBtn) return;
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        themeBtn.textContent = isDark ? '☀️ 浅色' : '🌙 深色';
+      }
+      syncThemeBtn();
+      if (themeBtn) {
+        themeBtn.addEventListener('click', () => {
+          const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+          document.documentElement.setAttribute('data-theme', isDark ? 'light' : 'dark');
+          localStorage.setItem('llm-notes-theme', isDark ? 'light' : 'dark');
+          syncThemeBtn();
+          window.dispatchEvent(new Event('themechange'));
+        });
+      }
+      // 2. Mobile sidebar toggle
+      const sidebar = document.getElementById('sidebar');
+      const tocBtn = document.getElementById('mobileTocBtn');
+      if (tocBtn && sidebar) {
+        tocBtn.addEventListener('click', () => sidebar.classList.toggle('open'));
+        sidebar.addEventListener('click', (e) => {
+          if (e.target.tagName === 'A') sidebar.classList.remove('open');
+        });
+      }
+      // 3. Expand / Collapse all derivations
+      const expandBtn = document.getElementById('expandAllBtn');
+      let allExpanded = false;
+      if (expandBtn) {
+        expandBtn.addEventListener('click', () => {
+          allExpanded = !allExpanded;
+          document.querySelectorAll('details.derivation').forEach(d => { d.open = allExpanded; });
+          expandBtn.textContent = allExpanded ? '收起推导' : '展开全部推导';
+        });
+      }
+      // 4. Auto-generate TOC & ScrollSpy
+      const tocList = document.getElementById('tocList');
+      const headings = Array.from(document.querySelectorAll('main.content h2, main.content h3'));
+      if (tocList && headings.length) {
+        headings.forEach((h, idx) => {
+          if (!h.id) h.id = 'sec-' + idx;
+          const li = document.createElement('li');
+          const a = document.createElement('a');
+          a.href = '#' + h.id;
+          a.textContent = h.textContent.replace(/^\d+\.\s*/, '');
+          a.className = 'toc-link ' + (h.tagName === 'H3' ? 'toc-h3' : 'toc-h2');
+          li.appendChild(a);
+          tocList.appendChild(li);
+        });
+        const links = Array.from(tocList.querySelectorAll('a'));
+        const onScroll = () => {
+          const scrollTop = window.scrollY;
+          const docH = document.documentElement.scrollHeight - window.innerHeight;
+          const prog = document.getElementById('progressFill');
+          if (prog && docH > 0) prog.style.width = Math.min(100, (scrollTop / docH) * 100) + '%';
+          let activeIdx = 0;
+          for (let i = 0; i < headings.length; i++) {
+            if (headings[i].getBoundingClientRect().top <= 110) activeIdx = i;
+          }
+          links.forEach((l, i) => l.classList.toggle('active', i === activeIdx));
+        };
+        window.addEventListener('scroll', onScroll, { passive: true });
+        onScroll();
+      }
+      // 5. KaTeX auto-render with safe retry
+      function tryRenderMath(tries) {
+        if (typeof renderMathInElement === 'function') {
+          renderMathInElement(document.body, {
+            delimiters: [
+              { left: '$$', right: '$$', display: true },
+              { left: '$', right: '$', display: false },
+              { left: '\\(', right: '\\)', display: false },
+              { left: '\\[', right: '\\]', display: true }
+            ],
+            throwOnError: false,
+            strict: false
+          });
+        } else if (tries > 0) {
+          setTimeout(() => tryRenderMath(tries - 1), 150);
+        }
+      }
+      window.addEventListener('DOMContentLoaded', () => tryRenderMath(25));
+    })();
+  </script>
+
+  <!-- Widget Interactive Labs Script -->
+  <script>
+    (function () {
+      function isDarkTheme() {
+        return document.documentElement.getAttribute('data-theme') === 'dark';
+      }
+
+      // ======================================================================
+      // LAB 1: GAUSSIAN DENSITY MAP VISUALIZER
+      // ======================================================================
+      const dmCanvas = document.getElementById('densityLabCanvas');
+      if (dmCanvas) {
+        const dmCtx = dmCanvas.getContext('2d');
+        const sigmaSlider = document.getElementById('sigmaSlider');
+        const gainSlider = document.getElementById('gainSlider');
+        const sigmaVal = document.getElementById('sigmaVal');
+        const gainVal = document.getElementById('gainVal');
+        const showCirclesChk = document.getElementById('densityShowCircles');
+        const elTrue = document.getElementById('dmTrueCount');
+        const elInt = document.getElementById('dmIntegral');
+        const elErr = document.getElementById('dmError');
+        const elPeak = document.getElementById('dmPeak');
+        const presetBtns = document.querySelectorAll('[data-dpreset]');
+
+        const PRESETS = {
+          crowd: [
+            // Tight overlapping cluster 1 (7 points)
+            { x: 0.24, y: 0.44, r: 0.042 }, { x: 0.28, y: 0.49, r: 0.036 },
+            { x: 0.21, y: 0.53, r: 0.032 }, { x: 0.31, y: 0.41, r: 0.038 },
+            { x: 0.26, y: 0.36, r: 0.030 }, { x: 0.34, y: 0.52, r: 0.034 },
+            { x: 0.18, y: 0.42, r: 0.028 },
+            // Tight overlapping cluster 2 (7 points)
+            { x: 0.65, y: 0.48, r: 0.044 }, { x: 0.69, y: 0.44, r: 0.036 },
+            { x: 0.72, y: 0.52, r: 0.038 }, { x: 0.62, y: 0.55, r: 0.032 },
+            { x: 0.67, y: 0.58, r: 0.030 }, { x: 0.75, y: 0.45, r: 0.034 },
+            { x: 0.61, y: 0.41, r: 0.031 },
+            // Scattered (4 points)
+            { x: 0.48, y: 0.28, r: 0.045 }, { x: 0.46, y: 0.72, r: 0.034 },
+            { x: 0.85, y: 0.72, r: 0.038 }, { x: 0.84, y: 0.26, r: 0.030 }
+          ],
+          nested: [
+            { x: 0.26, y: 0.50, r: 0.125 }, { x: 0.26, y: 0.50, r: 0.052 },
+            { x: 0.53, y: 0.48, r: 0.110 }, { x: 0.54, y: 0.49, r: 0.068 },
+            { x: 0.78, y: 0.52, r: 0.095 }, { x: 0.78, y: 0.52, r: 0.035 }
+          ],
+          sparse: [
+            { x: 0.14, y: 0.26, r: 0.038 }, { x: 0.36, y: 0.24, r: 0.048 },
+            { x: 0.62, y: 0.28, r: 0.032 }, { x: 0.84, y: 0.25, r: 0.042 },
+            { x: 0.20, y: 0.72, r: 0.045 }, { x: 0.44, y: 0.68, r: 0.034 },
+            { x: 0.68, y: 0.74, r: 0.046 }, { x: 0.88, y: 0.68, r: 0.030 }
+          ],
+          clear: []
+        };
+
+        let points = PRESETS.crowd.map(p => ({ ...p }));
+        const offCanvas = document.createElement('canvas');
+        const offCtx = offCanvas.getContext('2d');
+
+        function sampleColormap(t, dark) {
+          // t in [0, 1]
+          const c = Math.max(0, Math.min(1, t));
+          if (dark) {
+            // Inferno-inspired warm palette on dark slate
+            const stops = [
+              [18, 23, 33],
+              [67, 24, 92],
+              [155, 38, 92],
+              [229, 98, 36],
+              [251, 191, 36],
+              [254, 249, 195]
+            ];
+            const pos = c * (stops.length - 1);
+            const i = Math.min(stops.length - 2, Math.floor(pos));
+            const f = pos - i;
+            return [
+              Math.round(stops[i][0] + (stops[i + 1][0] - stops[i][0]) * f),
+              Math.round(stops[i][1] + (stops[i + 1][1] - stops[i][1]) * f),
+              Math.round(stops[i][2] + (stops[i + 1][2] - stops[i][2]) * f)
+            ];
+          } else {
+            // Clean paper-white -> amber -> burnt-orange -> crimson -> deep-plum
+            const stops = [
+              [247, 245, 239],
+              [254, 235, 178],
+              [245, 158, 11],
+              [217, 70, 26],
+              [153, 27, 68],
+              [76, 29, 112]
+            ];
+            const pos = c * (stops.length - 1);
+            const i = Math.min(stops.length - 2, Math.floor(pos));
+            const f = pos - i;
+            return [
+              Math.round(stops[i][0] + (stops[i + 1][0] - stops[i][0]) * f),
+              Math.round(stops[i][1] + (stops[i + 1][1] - stops[i][1]) * f),
+              Math.round(stops[i][2] + (stops[i + 1][2] - stops[i][2]) * f)
+            ];
+          }
+        }
+
+        function renderDensityLab() {
+          const rect = dmCanvas.getBoundingClientRect();
+          const cssW = Math.max(300, Math.floor(rect.width));
+          const cssH = 320;
+          const dpr = window.devicePixelRatio || 1;
+          dmCanvas.width = Math.round(cssW * dpr);
+          dmCanvas.height = Math.round(cssH * dpr);
+          dmCanvas.style.height = cssH + 'px';
+          dmCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+          const dark = isDarkTheme();
+          const sigmaCss = parseFloat(sigmaSlider.value);
+          const gain = parseFloat(gainSlider.value);
+          sigmaVal.textContent = sigmaCss.toFixed(0) + ' px';
+          gainVal.textContent = gain.toFixed(1) + '×';
+
+          // Compute continuous 2D density map on a clean grid (aspect-preserving)
+          const gw = 200;
+          const gh = Math.max(80, Math.round(gw * (cssH / cssW)));
+          const scaleX = gw / cssW;
+          const scaleY = gh / cssH;
+          const sigmaG = sigmaCss * ((scaleX + scaleY) * 0.5);
+          const inv2s2 = 1 / (2 * sigmaG * sigmaG);
+          const normConst = 1 / (2 * Math.PI * sigmaG * sigmaG);
+
+          const field = new Float32Array(gw * gh);
+          const cutoff = Math.ceil(sigmaG * 4.2);
+
+          for (let pIdx = 0; pIdx < points.length; pIdx++) {
+            const cx = points[pIdx].x * gw;
+            const cy = points[pIdx].y * gh;
+            const x0 = Math.max(0, Math.floor(cx - cutoff));
+            const x1 = Math.min(gw - 1, Math.ceil(cx + cutoff));
+            const y0 = Math.max(0, Math.floor(cy - cutoff));
+            const y1 = Math.min(gh - 1, Math.ceil(cy + cutoff));
+            for (let y = y0; y <= y1; y++) {
+              const dy = (y + 0.5) - cy;
+              const dy2 = dy * dy;
+              const row = y * gw;
+              for (let x = x0; x <= x1; x++) {
+                const dx = (x + 0.5) - cx;
+                field[row + x] += normConst * Math.exp(-(dx * dx + dy2) * inv2s2);
+              }
+            }
+          }
+
+          let integral = 0;
+          let maxVal = 0;
+          for (let i = 0; i < field.length; i++) {
+            const v = field[i];
+            integral += v;
+            if (v > maxVal) maxVal = v;
+          }
+
+          // Paint heatmap to offscreen canvas
+          offCanvas.width = gw;
+          offCanvas.height = gh;
+          const img = offCtx.createImageData(gw, gh);
+          const data = img.data;
+          // Visual reference scale: single isolated peak at current sigma * 2.2
+          const refPeak = Math.max(normConst * 2.2, 1e-6);
+
+          for (let i = 0; i < field.length; i++) {
+            const normT = Math.pow(Math.min(1, (field[i] * gain) / refPeak), 0.72);
+            const rgb = sampleColormap(normT, dark);
+            const idx = i * 4;
+            data[idx] = rgb[0];
+            data[idx + 1] = rgb[1];
+            data[idx + 2] = rgb[2];
+            data[idx + 3] = 255;
+          }
+          offCtx.putImageData(img, 0, 0);
+
+          dmCtx.imageSmoothingEnabled = true;
+          dmCtx.drawImage(offCanvas, 0, 0, cssW, cssH);
+
+          // Subtle coordinate grid
+          dmCtx.strokeStyle = dark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.06)';
+          dmCtx.lineWidth = 1;
+          for (let gx = 40; gx < cssW; gx += 40) {
+            dmCtx.beginPath(); dmCtx.moveTo(gx, 0); dmCtx.lineTo(gx, cssH); dmCtx.stroke();
+          }
+          for (let gy = 40; gy < cssH; gy += 40) {
+            dmCtx.beginPath(); dmCtx.moveTo(0, gy); dmCtx.lineTo(cssW, gy); dmCtx.stroke();
+          }
+
+          // Draw original circles & centers if toggled
+          if (showCirclesChk.checked) {
+            const minDim = Math.min(cssW, cssH);
+            for (let i = 0; i < points.length; i++) {
+              const px = points[i].x * cssW;
+              const py = points[i].y * cssH;
+              const pr = points[i].r * minDim;
+              dmCtx.beginPath();
+              dmCtx.arc(px, py, pr, 0, Math.PI * 2);
+              dmCtx.strokeStyle = dark ? 'rgba(255,255,255,0.52)' : 'rgba(15,23,42,0.45)';
+              dmCtx.lineWidth = 1.4;
+              dmCtx.stroke();
+
+              dmCtx.beginPath();
+              dmCtx.arc(px, py, 3, 0, Math.PI * 2);
+              dmCtx.fillStyle = dark ? '#FFFFFF' : '#111827';
+              dmCtx.fill();
+            }
+          }
+
+          // Colorbar legend (top right)
+          const cbW = 110, cbH = 10, cbX = cssW - cbW - 14, cbY = 14;
+          for (let k = 0; k < cbW; k++) {
+            const rgb = sampleColormap(k / (cbW - 1), dark);
+            dmCtx.fillStyle = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+            dmCtx.fillRect(cbX + k, cbY, 1.5, cbH);
+          }
+          dmCtx.strokeStyle = dark ? 'rgba(255,255,255,0.3)' : 'rgba(0,0,0,0.25)';
+          dmCtx.strokeRect(cbX, cbY, cbW, cbH);
+          dmCtx.font = '10.5px "JetBrains Mono", monospace';
+          dmCtx.fillStyle = dark ? '#E6EDF3' : '#1B1F27';
+          dmCtx.textAlign = 'left';
+          dmCtx.fillText('0', cbX, cbY + 22);
+          dmCtx.textAlign = 'right';
+          dmCtx.fillText('高密度叠加', cbX + cbW, cbY + 22);
+
+          // Update metric boxes
+          const trueN = points.length;
+          const err = Math.abs(integral - trueN);
+          // Convert peak density to per-CSS-pixel equivalent for readable scale
+          const peakPerCssPx = maxVal * (scaleX * scaleY);
+          elTrue.textContent = String(trueN);
+          elInt.textContent = integral.toFixed(2);
+          elErr.textContent = err.toFixed(3);
+          elPeak.textContent = peakPerCssPx.toFixed(4);
+        }
+
+        function handleCanvasPointer(e, isRemove) {
+          const rect = dmCanvas.getBoundingClientRect();
+          const nx = (e.clientX - rect.left) / rect.width;
+          const ny = (e.clientY - rect.top) / rect.height;
+          if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return;
+          if (isRemove || e.shiftKey) {
+            if (!points.length) return;
+            let bestI = 0, bestD = Infinity;
+            for (let i = 0; i < points.length; i++) {
+              const d = Math.hypot(points[i].x - nx, points[i].y - ny);
+              if (d < bestD) { bestD = d; bestI = i; }
+            }
+            if (bestD < 0.12) {
+              points.splice(bestI, 1);
+              renderDensityLab();
+            }
+          } else {
+            const randR = 0.032 + (points.length % 4) * 0.006;
+            points.push({ x: nx, y: ny, r: randR });
+            presetBtns.forEach(b => b.classList.remove('active'));
+            renderDensityLab();
+          }
+        }
+
+        dmCanvas.addEventListener('click', (e) => handleCanvasPointer(e, false));
+        dmCanvas.addEventListener('contextmenu', (e) => {
+          e.preventDefault();
+          handleCanvasPointer(e, true);
+        });
+        sigmaSlider.addEventListener('input', renderDensityLab);
+        gainSlider.addEventListener('input', renderDensityLab);
+        showCirclesChk.addEventListener('change', renderDensityLab);
+        presetBtns.forEach(btn => {
+          btn.addEventListener('click', () => {
+            presetBtns.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            const key = btn.getAttribute('data-dpreset');
+            points = (PRESETS[key] || []).map(p => ({ ...p }));
+            renderDensityLab();
+          });
+        });
+        window.addEventListener('themechange', renderDensityLab);
+        window.addEventListener('resize', renderDensityLab);
+        renderDensityLab();
+      }
+
+      // ======================================================================
+      // LAB 2: OBJECT DETECTION IoU & NMS vs ONE-TO-ONE (NMS-FREE)
+      // ======================================================================
+      const nmsCanvas = document.getElementById('nmsLabCanvas');
+      if (nmsCanvas) {
+        const nCtx = nmsCanvas.getContext('2d');
+        const iouSlider = document.getElementById('iouSlider');
+        const confSlider = document.getElementById('confSlider');
+        const iouVal = document.getElementById('iouVal');
+        const confVal = document.getElementById('confVal');
+        const iouControlBox = document.getElementById('iouControlBox');
+        const modeBtns = document.querySelectorAll('[data-nmode]');
+        const sceneBtns = document.querySelectorAll('[data-nscene]');
+        const elGt = document.getElementById('nmsGt');
+        const elPred = document.getElementById('nmsPred');
+        const elPR = document.getElementById('nmsPR');
+        const elSupp = document.getElementById('nmsSuppressed');
+        const elInsight = document.getElementById('nmsInsightText');
+
+        // Helper: deterministic pseudo-random candidate generator from GT circles
+        function buildScene(gtCircles, extraBg) {
+          // Each circle { id, cx, cy, r } in normalized [0..1] w.r.t aspect 2.0 (x in [0, 2], y in [0, 1])
+          const o2m = [];
+          const o2o = [];
+          gtCircles.forEach((g, idx) => {
+            const baseScore = Math.max(0.76, 0.96 - (idx % 5) * 0.04);
+            // Primary best box
+            const bestBox = {
+              x1: g.cx - g.r * 1.01, y1: g.cy - g.r * 0.99,
+              x2: g.cx + g.r * 0.99, y2: g.cy + g.r * 1.01,
+              score: Number(baseScore.toFixed(2)), gtId: g.id
+            };
+            o2m.push(bestBox);
+            // Dense jittered duplicates around same target for O2M
+            const jitters = [
+              { dx: 0.14, dy: -0.10, sc: 1.04, ds: -0.07 },
+              { dx: -0.16, dy: 0.11, sc: 0.96, ds: -0.13 },
+              { dx: 0.24, dy: 0.16, sc: 1.08, ds: -0.22 },
+              { dx: -0.26, dy: -0.18, sc: 0.93, ds: -0.34 }
+            ];
+            jitters.forEach(j => {
+              const nr = g.r * j.sc;
+              const ncx = g.cx + g.r * j.dx;
+              const ncy = g.cy + g.r * j.dy;
+              o2m.push({
+                x1: ncx - nr, y1: ncy - nr, x2: ncx + nr, y2: ncy + nr,
+                score: Number(Math.max(0.18, baseScore + j.ds).toFixed(2)),
+                gtId: g.id
+              });
+            });
+            // One-to-One: single sharp peak + strongly suppressed neighbor below 0.16
+            o2o.push({
+              x1: g.cx - g.r * 1.005, y1: g.cy - g.r * 1.005,
+              x2: g.cx + g.r * 1.005, y2: g.cy + g.r * 1.005,
+              score: Number(Math.min(0.98, baseScore + 0.01).toFixed(2)),
+              gtId: g.id
+            });
+            o2o.push({
+              x1: g.cx + g.r * 0.15 - g.r, y1: g.cy - g.r * 0.12 - g.r,
+              x2: g.cx + g.r * 0.15 + g.r, y2: g.cy - g.r * 0.12 + g.r,
+              score: Number((0.08 + (idx % 3) * 0.03).toFixed(2)),
+              gtId: g.id
+            });
+          });
+          (extraBg || []).forEach(b => {
+            o2m.push({ ...b, gtId: -1 });
+            o2o.push({ ...b, score: Number(Math.max(0.08, b.score - 0.12).toFixed(2)), gtId: -1 });
+          });
+          return { gts: gtCircles, o2m, o2o };
+        }
+
+        // Virtual coordinate space: x in [0, 2.0], y in [0, 1.0] (matches wide canvas cleanly!)
+        const SCENES = {
+          crowd: buildScene([
+            // Overlapping pair 1 (box IoU ~ 0.44)
+            { id: 0, cx: 0.42, cy: 0.46, r: 0.155 },
+            { id: 1, cx: 0.53, cy: 0.52, r: 0.150 },
+            // Tight overlapping pair 2 (box IoU ~ 0.56)
+            { id: 2, cx: 1.06, cy: 0.44, r: 0.165 },
+            { id: 3, cx: 1.15, cy: 0.49, r: 0.155 },
+            // Separated & semi-close circles
+            { id: 4, cx: 1.66, cy: 0.36, r: 0.130 },
+            { id: 5, cx: 1.58, cy: 0.68, r: 0.140 },
+            { id: 6, cx: 0.78, cy: 0.76, r: 0.115 }
+          ], [
+            { x1: 0.10, y1: 0.70, x2: 0.28, y2: 0.88, score: 0.27 }
+          ]),
+          nested: buildScene([
+            // Pair 1: Large + Small concentric (box IoU = (0.085/0.24)^2 ≈ 0.125 -> survives normal NMS!)
+            { id: 0, cx: 0.42, cy: 0.50, r: 0.240 },
+            { id: 1, cx: 0.42, cy: 0.50, r: 0.088 },
+            // Pair 2: Medium-Large + Medium concentric (box IoU = (0.15/0.215)^2 ≈ 0.49 -> razor edge!)
+            { id: 2, cx: 1.04, cy: 0.50, r: 0.215 },
+            { id: 3, cx: 1.04, cy: 0.50, r: 0.150 },
+            // Pair 3: Tightly nested concentric (box IoU = (0.155/0.19)^2 ≈ 0.665 -> killed by standard NMS!)
+            { id: 4, cx: 1.62, cy: 0.50, r: 0.190 },
+            { id: 5, cx: 1.62, cy: 0.50, r: 0.155 }
+          ], []),
+          multiscale: buildScene([
+            { id: 0, cx: 0.36, cy: 0.50, r: 0.250 },
+            { id: 1, cx: 0.82, cy: 0.34, r: 0.145 },
+            { id: 2, cx: 0.90, cy: 0.72, r: 0.130 },
+            { id: 3, cx: 1.24, cy: 0.48, r: 0.175 },
+            { id: 4, cx: 1.56, cy: 0.28, r: 0.075 },
+            { id: 5, cx: 1.72, cy: 0.32, r: 0.068 },
+            { id: 6, cx: 1.60, cy: 0.68, r: 0.090 },
+            { id: 7, cx: 1.80, cy: 0.72, r: 0.065 }
+          ], [
+            { x1: 0.64, y1: 0.74, x2: 0.76, y2: 0.86, score: 0.29 }
+          ])
+        };
+
+        let currentMode = 'o2m';
+        let currentScene = 'crowd';
+
+        function boxIoU(a, b) {
+          const ix1 = Math.max(a.x1, b.x1);
+          const iy1 = Math.max(a.y1, b.y1);
+          const ix2 = Math.min(a.x2, b.x2);
+          const iy2 = Math.min(a.y2, b.y2);
+          const iw = Math.max(0, ix2 - ix1);
+          const ih = Math.max(0, iy2 - iy1);
+          const inter = iw * ih;
+          if (inter <= 0) return 0;
+          const areaA = Math.max(0, a.x2 - a.x1) * Math.max(0, a.y2 - a.y1);
+          const areaB = Math.max(0, b.x2 - b.x1) * Math.max(0, b.y2 - b.y1);
+          return inter / (areaA + areaB - inter);
+        }
+
+        function gtBoxOf(g) {
+          return { x1: g.cx - g.r, y1: g.cy - g.r, x2: g.cx + g.r, y2: g.cy + g.r };
+        }
+
+        function renderNmsLab() {
+          const rect = nmsCanvas.getBoundingClientRect();
+          const cssW = Math.max(300, Math.floor(rect.width));
+          const cssH = 360;
+          const dpr = window.devicePixelRatio || 1;
+          nmsCanvas.width = Math.round(cssW * dpr);
+          nmsCanvas.height = Math.round(cssH * dpr);
+          nmsCanvas.style.height = cssH + 'px';
+          nCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+          const dark = isDarkTheme();
+          const iouT = parseFloat(iouSlider.value);
+          const confT = parseFloat(confSlider.value);
+          iouVal.textContent = currentMode === 'o2o' ? '已禁用 (NMS-Free)' : iouT.toFixed(2);
+          confVal.textContent = confT.toFixed(2);
+          iouControlBox.classList.toggle('disabled', currentMode === 'o2o');
+
+          // Compute uniform scale mapping [0..2.0] x [0..1.0] into canvas with padding
+          const pad = 18;
+          const availW = cssW - pad * 2;
+          const availH = cssH - pad * 2;
+          const scale = Math.min(availW / 2.0, availH / 1.0);
+          const offX = (cssW - 2.0 * scale) * 0.5;
+          const offY = (cssH - 1.0 * scale) * 0.5;
+          const toX = x => offX + x * scale;
+          const toY = y => offY + y * scale;
+
+          // Background
+          nCtx.fillStyle = dark ? '#11161F' : '#F8F7F2';
+          nCtx.fillRect(0, 0, cssW, cssH);
+
+          // Feature grid guide (representing YOLO grid)
+          nCtx.strokeStyle = dark ? 'rgba(255,255,255,0.045)' : 'rgba(15,23,42,0.05)';
+          nCtx.lineWidth = 1;
+          const gridStep = scale * 0.125;
+          for (let gx = offX; gx <= offX + 2.0 * scale + 1; gx += gridStep) {
+            nCtx.beginPath(); nCtx.moveTo(gx, offY); nCtx.lineTo(gx, offY + scale); nCtx.stroke();
+          }
+          for (let gy = offY; gy <= offY + 1.0 * scale + 1; gy += gridStep) {
+            nCtx.beginPath(); nCtx.moveTo(offX, gy); nCtx.lineTo(offX + 2.0 * scale, gy); nCtx.stroke();
+          }
+
+          const scene = SCENES[currentScene];
+          const rawCands = (currentMode === 'o2m' ? scene.o2m : scene.o2o)
+            .filter(b => b.score >= confT)
+            .sort((a, b) => b.score - a.score);
+
+          // Run NMS (if O2M) or direct pass-through (if O2O)
+          const kept = [];
+          const suppressed = [];
+          if (currentMode === 'o2m') {
+            for (let i = 0; i < rawCands.length; i++) {
+              const cand = rawCands[i];
+              let killed = false;
+              for (let j = 0; j < kept.length; j++) {
+                if (boxIoU(cand, kept[j]) > iouT) {
+                  killed = true;
+                  break;
+                }
+              }
+              if (killed) suppressed.push(cand);
+              else kept.push(cand);
+            }
+          } else {
+            rawCands.forEach(c => kept.push(c));
+          }
+
+          // Match kept boxes to Ground Truth circles (greedy by score & IoU >= 0.50)
+          const matchedGt = new Set();
+          const keptStatus = kept.map(b => {
+            let bestGt = -1;
+            let bestIou = 0;
+            for (let k = 0; k < scene.gts.length; k++) {
+              const g = scene.gts[k];
+              if (matchedGt.has(g.id)) continue;
+              const iou = boxIoU(b, gtBoxOf(g));
+              if (iou >= 0.50 && iou > bestIou) {
+                bestIou = iou;
+                bestGt = g.id;
+              }
+            }
+            if (bestGt !== -1) {
+              matchedGt.add(bestGt);
+              return { box: b, tp: true, gtId: bestGt };
+            }
+            return { box: b, tp: false, gtId: -1 };
+          });
+
+          // 1. Draw Ground-Truth circles
+          scene.gts.forEach(g => {
+            const cx = toX(g.cx), cy = toY(g.cy), r = g.r * scale;
+            const missed = !matchedGt.has(g.id);
+            nCtx.beginPath();
+            nCtx.arc(cx, cy, r, 0, Math.PI * 2);
+            nCtx.fillStyle = missed
+              ? (dark ? 'rgba(239,68,68,0.16)' : 'rgba(239,68,68,0.12)')
+              : (dark ? 'rgba(96,165,250,0.14)' : 'rgba(59,130,246,0.11)');
+            nCtx.fill();
+            nCtx.lineWidth = missed ? 2.6 : 1.8;
+            nCtx.setLineDash(missed ? [6, 4] : []);
+            nCtx.strokeStyle = missed ? '#EF4444' : (dark ? 'rgba(147,197,253,0.75)' : 'rgba(37,99,235,0.62)');
+            nCtx.stroke();
+            nCtx.setLineDash([]);
+
+            if (missed) {
+              nCtx.font = 'bold 11px "PingFang SC", sans-serif';
+              nCtx.fillStyle = '#EF4444';
+              nCtx.textAlign = 'center';
+              nCtx.fillText('漏检 FN', cx, cy + 4);
+            }
+          });
+
+          // 2. Draw Suppressed boxes (faint dashed)
+          suppressed.forEach(b => {
+            const x = toX(b.x1), y = toY(b.y1);
+            const w = (b.x2 - b.x1) * scale, h = (b.y2 - b.y1) * scale;
+            nCtx.save();
+            nCtx.setLineDash([4, 4]);
+            nCtx.strokeStyle = dark ? 'rgba(148,163,184,0.36)' : 'rgba(100,116,139,0.40)';
+            nCtx.lineWidth = 1.2;
+            nCtx.strokeRect(x, y, w, h);
+            nCtx.restore();
+          });
+
+          // 3. Draw Kept boxes (TP green, FP amber/orange)
+          keptStatus.forEach(item => {
+            const b = item.box;
+            const x = toX(b.x1), y = toY(b.y1);
+            const w = (b.x2 - b.x1) * scale, h = (b.y2 - b.y1) * scale;
+            const color = item.tp ? '#10B981' : '#F59E0B';
+            nCtx.strokeStyle = color;
+            nCtx.lineWidth = item.tp ? 2.2 : 2.4;
+            nCtx.strokeRect(x, y, w, h);
+
+            // Score tag pill
+            const label = item.tp ? `${b.score.toFixed(2)}` : `FP ${b.score.toFixed(2)}`;
+            nCtx.font = '600 10.5px "JetBrains Mono", monospace';
+            const tw = nCtx.measureText(label).width + 8;
+            const th = 16;
+            const ty = Math.max(2, y - th);
+            nCtx.fillStyle = color;
+            nCtx.fillRect(x, ty, tw, th);
+            nCtx.fillStyle = '#FFFFFF';
+            nCtx.textAlign = 'left';
+            nCtx.fillText(label, x + 4, ty + 11.5);
+          });
+
+          // Metrics calculation
+          const gtCount = scene.gts.length;
+          const predCount = kept.length;
+          const tpCount = keptStatus.filter(k => k.tp).length;
+          const prec = predCount > 0 ? Math.round((tpCount / predCount) * 100) : (gtCount === 0 ? 100 : 0);
+          const rec = gtCount > 0 ? Math.round((tpCount / gtCount) * 100) : 100;
+          const diff = predCount - gtCount;
+          const diffStr = diff === 0 ? ' (±0)' : (diff > 0 ? ` (+${diff})` : ` (${diff})`);
+
+          elGt.textContent = String(gtCount);
+          elPred.textContent = predCount + diffStr;
+          elPR.textContent = `${prec}% / ${rec}%`;
+          elSupp.textContent = currentMode === 'o2o' ? '0 (零 NMS)' : String(suppressed.length);
+
+          // Contextual dynamic coaching hint
+          if (currentMode === 'o2o') {
+            elInsight.innerHTML = '当前处于 <strong>One-to-One (NMS-Free)</strong> 模式：训练时借助 O2M 头将骨干训强，推理时仅用 O2O 头直接输出每个目标的唯一峰值框，<strong>彻底摆脱 IoU 抑制阈值的重叠误杀困境</strong>！';
+          } else if (currentScene === 'nested') {
+            elInsight.innerHTML = '场景 B（同心嵌套）提示：左侧大/小圆尺度差大（IoU ≈ 0.13），普通 NMS 不会误杀；中间（IoU ≈ 0.49）与右侧紧嵌套（IoU ≈ 0.67）则在标准 IoU=0.45 下极易误杀内圆，可尝试拖动 τ<sub>IoU</sub> 或切换至 <strong>One-to-One</strong> 对比！';
+          } else if (tpCount < gtCount && predCount <= gtCount) {
+            elInsight.innerHTML = `检测到 <strong>${gtCount - tpCount} 个漏检 FN</strong>：当前 τ<sub>IoU</sub> = ${iouT.toFixed(2)} 偏低或置信度过高，导致重叠的真实目标被邻居框无情误杀！尝试调高 IoU 阈值观察重复框会不会冒出来。`;
+          } else if (predCount > tpCount) {
+            elInsight.innerHTML = `出现 <strong>${predCount - tpCount} 个重复/背景误检 FP</strong>：当前 τ<sub>IoU</sub> = ${iouT.toFixed(2)} 偏宽，未能把同一目标周围的冗余候选框清干净，导致计数偏高！`;
+          } else {
+            elInsight.innerHTML = '当前参数刚好命中该场景的狭窄平衡窗口；可以尝试切换至<strong>场景 B（同心嵌套）</strong>或微调阈值，观察传统 NMS 的脆弱性与 One-to-One 的稳健对比。';
+          }
+        }
+
+        modeBtns.forEach(btn => {
+          btn.addEventListener('click', () => {
+            modeBtns.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            currentMode = btn.getAttribute('data-nmode');
+            renderNmsLab();
+          });
+        });
+        sceneBtns.forEach(btn => {
+          btn.addEventListener('click', () => {
+            sceneBtns.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            currentScene = btn.getAttribute('data-nscene');
+            renderNmsLab();
+          });
+        });
+        iouSlider.addEventListener('input', renderNmsLab);
+        confSlider.addEventListener('input', renderNmsLab);
+        window.addEventListener('themechange', renderNmsLab);
+        window.addEventListener('resize', renderNmsLab);
+        renderNmsLab();
+      }
+    })();
+  </script>
+</body>
+</html>

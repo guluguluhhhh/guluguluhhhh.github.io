@@ -1,0 +1,2548 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>第 6 讲：模型量化数学本质、期望松弛与李群流形优化 | 大模型算法深度讲义</title>
+  <!-- KaTeX CSS with fallback -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"
+        onerror="this.onerror=null;this.href='https://unpkg.com/katex@0.16.11/dist/katex.min.css';" />
+  <style>
+    :root {
+      --bg: #FAF9F5;
+      --surface: #FFFFFF;
+      --surface-2: #F3F1EA;
+      --surface-code: #1E222D;
+      --text: #1B1F27;
+      --text-secondary: #4B5565;
+      --text-muted: #737D8C;
+      --border: #E5E0D5;
+      --border-strong: #D1CBBF;
+      --accent: #E11D48;
+      --accent-soft: #FFF1F2;
+      --accent-text: #9F1239;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.07);
+      --radius: 12px;
+      --radius-sm: 8px;
+      --sidebar-w: 276px;
+      --topbar-h: 58px;
+      /* Semantic callouts */
+      --intuition-bg: #EFF6FF; --intuition-bd: #3B82F6; --intuition-fg: #1E40AF;
+      --correction-bg: #FFFBEB; --correction-bd: #D97706; --correction-fg: #92400E;
+      --math-bg: #F5F3FF; --math-bd: #7C3AED; --math-fg: #5B21B6;
+      --warn-bg: #FFF1F2; --warn-bd: #E11D48; --warn-fg: #9F1239;
+      --ok-bg: #ECFDF5; --ok-bd: #059669; --ok-fg: #065F46;
+    }
+    [data-theme="dark"] {
+      --bg: #0D1117;
+      --surface: #161B22;
+      --surface-2: #1E2530;
+      --surface-code: #0B0E14;
+      --text: #E6EDF3;
+      --text-secondary: #B1BAC4;
+      --text-muted: #8B949E;
+      --border: #2B3340;
+      --border-strong: #3D4756;
+      --accent: #FB7185;
+      --accent-soft: rgba(251, 113, 133, 0.14);
+      --accent-text: #FECDD3;
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.4);
+      --intuition-bg: rgba(59, 130, 246, 0.12); --intuition-bd: #60A5FA; --intuition-fg: #BFDBFE;
+      --correction-bg: rgba(245, 158, 11, 0.12); --correction-bd: #FBBF24; --correction-fg: #FDE68A;
+      --math-bg: rgba(139, 92, 246, 0.13); --math-bd: #A78BFA; --math-fg: #DDD6FE;
+      --warn-bg: rgba(244, 63, 94, 0.12); --warn-bd: #FB7185; --warn-fg: #FECDD3;
+      --ok-bg: rgba(16, 185, 129, 0.12); --ok-bd: #34D399; --ok-fg: #A7F3D0;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: calc(var(--topbar-h) + 20px); }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 16px;
+      line-height: 1.82;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* Top Navigation Bar */
+    .topbar {
+      position: fixed; top: 0; left: 0; right: 0; height: var(--topbar-h);
+      background: color-mix(in srgb, var(--surface) 88%, transparent);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 20px; z-index: 100; gap: 12px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand {
+      font-weight: 700; font-size: 14px; letter-spacing: 0.02em;
+      color: var(--accent); display: flex; align-items: center; gap: 8px;
+      white-space: nowrap; text-decoration: none;
+    }
+    .brand-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+    .chapter-pills { display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+    .chapter-pills::-webkit-scrollbar { display: none; }
+    .chapter-pill {
+      text-decoration: none; font-size: 12.5px; font-weight: 600;
+      padding: 4px 9px; border-radius: 6px; color: var(--text-secondary);
+      border: 1px solid transparent; transition: all 0.15s; white-space: nowrap;
+    }
+    .chapter-pill:hover { background: var(--surface-2); color: var(--text); }
+    .chapter-pill.active { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+    .topbar-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .icon-btn {
+      background: var(--surface-2); color: var(--text-secondary); border: 1px solid var(--border);
+      border-radius: 7px; padding: 5px 10px; font-size: 12.5px; font-weight: 500;
+      cursor: pointer; transition: all 0.15s; display: inline-flex; align-items: center; gap: 5px;
+    }
+    .icon-btn:hover { color: var(--text); border-color: var(--border-strong); }
+    .progress-track { position: fixed; top: var(--topbar-h); left: 0; right: 0; height: 2.5px; background: transparent; z-index: 101; }
+    .progress-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.1s linear; }
+    /* Main Layout */
+    .layout {
+      display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+      max-width: 1280px; margin: var(--topbar-h) auto 0; min-height: calc(100vh - var(--topbar-h));
+    }
+    .sidebar {
+      position: sticky; top: var(--topbar-h); height: calc(100vh - var(--topbar-h));
+      overflow-y: auto; padding: 24px 16px 32px 20px;
+      border-right: 1px solid var(--border); font-size: 13.5px;
+    }
+    .sidebar-section-title {
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--text-muted); margin: 18px 0 8px 8px;
+    }
+    .sidebar-section-title:first-child { margin-top: 0; }
+    .toc-list { list-style: none; padding: 0; margin: 0; }
+    .toc-list li { margin: 2px 0; }
+    .toc-link {
+      display: block; text-decoration: none; color: var(--text-secondary);
+      padding: 5px 10px; border-radius: 6px; border-left: 2px solid transparent;
+      line-height: 1.45; transition: all 0.15s;
+    }
+    .toc-link.toc-h3 { padding-left: 22px; font-size: 12.5px; color: var(--text-muted); }
+    .toc-link:hover { background: var(--surface-2); color: var(--text); }
+    .toc-link.active { color: var(--accent); background: var(--accent-soft); border-left-color: var(--accent); font-weight: 600; }
+    .series-list { list-style: none; padding: 0; margin: 8px 0 0; }
+    .series-list a {
+      display: flex; gap: 7px; text-decoration: none; color: var(--text-muted);
+      padding: 5px 8px; border-radius: 6px; font-size: 12.5px; line-height: 1.4;
+    }
+    .series-list a:hover { background: var(--surface-2); color: var(--text); }
+    .series-list a.current { color: var(--accent); font-weight: 600; background: var(--accent-soft); }
+    /* Article Content */
+    .content { padding: 36px 48px 80px; max-width: 920px; width: 100%; margin: 0 auto; }
+    .hero {
+      background: linear-gradient(135deg, var(--accent-soft) 0%, var(--surface) 72%);
+      border: 1px solid var(--border); border-radius: 16px;
+      padding: 32px 34px; margin-bottom: 36px; box-shadow: var(--shadow-sm);
+    }
+    .hero-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--border); color: var(--text-secondary);
+    }
+    .badge-accent { background: var(--accent); color: #fff; border-color: transparent; }
+    .hero h1 { font-size: 29px; line-height: 1.3; margin: 0 0 12px; letter-spacing: -0.015em; }
+    .hero-sub { font-size: 15.5px; color: var(--text-secondary); margin: 0 0 20px; line-height: 1.7; }
+    .hero-tags { display: flex; flex-wrap: wrap; gap: 7px; }
+    .hero-tag {
+      font-size: 12px; padding: 3px 9px; border-radius: 6px;
+      background: var(--surface-2); color: var(--text-secondary); border: 1px solid var(--border);
+    }
+    h2 {
+      font-size: 22px; line-height: 1.35; margin: 46px 0 16px; padding-bottom: 10px;
+      border-bottom: 1.5px solid var(--border); letter-spacing: -0.01em;
+      display: flex; align-items: baseline; gap: 10px;
+    }
+    h2 .sec-num { font-size: 14px; font-weight: 700; color: var(--accent); font-family: "JetBrains Mono", monospace; }
+    h3 { font-size: 17.5px; line-height: 1.4; margin: 28px 0 12px; color: var(--text); }
+    h4 { font-size: 15.5px; margin: 20px 0 8px; color: var(--text); }
+    p { margin: 0 0 15px; color: var(--text); }
+    ul, ol { margin: 0 0 16px; padding-left: 22px; }
+    li { margin-bottom: 7px; }
+    strong { color: var(--text); font-weight: 650; }
+    code {
+      font-family: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+      font-size: 0.87em; padding: 2px 6px; border-radius: 5px;
+      background: var(--surface-2); color: var(--accent-text); border: 1px solid var(--border);
+    }
+    pre {
+      background: var(--surface-code); color: #E2E8F0; border-radius: var(--radius-sm);
+      padding: 16px 18px; overflow-x: auto; margin: 18px 0; font-size: 13.5px; line-height: 1.65;
+      border: 1px solid var(--border); position: relative;
+    }
+    pre code { background: none; border: none; padding: 0; color: inherit; font-size: inherit; }
+    /* Callout Boxes */
+    .callout {
+      border-radius: var(--radius); padding: 16px 20px; margin: 20px 0;
+      border: 1px solid var(--border); border-left-width: 4px;
+    }
+    .callout-title { font-weight: 700; font-size: 14.5px; margin-bottom: 8px; display: flex; align-items: center; gap: 7px; }
+    .callout p:last-child, .callout ul:last-child { margin-bottom: 0; }
+    .callout-intuition { background: var(--intuition-bg); border-left-color: var(--intuition-bd); }
+    .callout-intuition .callout-title { color: var(--intuition-fg); }
+    .callout-correction { background: var(--correction-bg); border-left-color: var(--correction-bd); }
+    .callout-correction .callout-title { color: var(--correction-fg); }
+    .callout-math { background: var(--math-bg); border-left-color: var(--math-bd); }
+    .callout-math .callout-title { color: var(--math-fg); }
+    .callout-warn { background: var(--warn-bg); border-left-color: var(--warn-bd); }
+    .callout-warn .callout-title { color: var(--warn-fg); }
+    .callout-ok { background: var(--ok-bg); border-left-color: var(--ok-bd); }
+    .callout-ok .callout-title { color: var(--ok-fg); }
+    /* Collapsible Math Derivations */
+    details.derivation {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); margin: 18px 0; overflow: hidden; box-shadow: var(--shadow-sm);
+    }
+    details.derivation summary {
+      cursor: pointer; padding: 13px 18px; font-weight: 600; font-size: 14.5px;
+      color: var(--accent); background: var(--surface-2); list-style: none;
+      display: flex; align-items: center; justify-content: space-between; user-select: none;
+    }
+    details.derivation summary::-webkit-details-marker { display: none; }
+    details.derivation summary::after { content: "展开推导 ▾"; font-size: 12px; color: var(--text-muted); font-weight: 500; }
+    details.derivation[open] summary::after { content: "收起 ▴"; }
+    details.derivation .deriv-body { padding: 18px 20px; border-top: 1px solid var(--border); }
+    /* Tables */
+    .table-wrap { overflow-x: auto; margin: 20px 0; border-radius: var(--radius); border: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--surface); }
+    th, td { padding: 11px 14px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: var(--surface-2); font-weight: 700; color: var(--text); white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: color-mix(in srgb, var(--accent-soft) 35%, transparent); }
+    /* SVG Diagram & Interactive Widget Cards */
+    .diagram-box, .widget-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 20px 22px; margin: 24px 0; box-shadow: var(--shadow-sm);
+    }
+    .diagram-box svg { width: 100%; height: auto; display: block; }
+    .diagram-caption { font-size: 13px; color: var(--text-muted); text-align: center; margin-top: 12px; }
+    .widget-header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 8px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
+    }
+    .widget-title { font-weight: 700; font-size: 15.5px; display: flex; align-items: center; gap: 8px; }
+    .widget-badge { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+    .controls-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin: 14px 0; }
+    .control-item { background: var(--surface-2); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border); }
+    .control-label { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--text-secondary); }
+    .control-val { font-family: "JetBrains Mono", monospace; color: var(--accent); }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+    .w-btn {
+      padding: 6px 12px; font-size: 13px; font-weight: 600; border-radius: 7px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      cursor: pointer; transition: all 0.15s;
+    }
+    .w-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .w-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .metrics-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px; margin-top: 14px; }
+    .metric-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; text-align: center; }
+    .metric-label { font-size: 11.5px; color: var(--text-muted); margin-bottom: 3px; }
+    .metric-num { font-size: 17px; font-weight: 700; font-family: "JetBrains Mono", monospace; color: var(--accent); }
+    canvas.lab-canvas { width: 100%; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); display: block; }
+    /* Two-column Grid Cards */
+    .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin: 18px 0; }
+    .mini-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; }
+    .mini-card h4 { margin: 0 0 8px; font-size: 15px; color: var(--accent); }
+    /* Quiz / Self-Check */
+    .quiz-item { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; margin: 14px 0; }
+    .quiz-q { font-weight: 650; margin-bottom: 10px; }
+    .quiz-item details summary { cursor: pointer; font-size: 13.5px; color: var(--accent); font-weight: 600; }
+    .quiz-item details .quiz-a { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); font-size: 14.5px; color: var(--text-secondary); }
+    /* Footer Chapter Nav */
+    .chapter-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 52px; padding-top: 24px; border-top: 1.5px solid var(--border); }
+    .nav-card {
+      text-decoration: none; background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px 18px; transition: all 0.15s; display: block;
+    }
+    .nav-card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: var(--shadow-md); }
+    .nav-card.next { text-align: right; }
+    .nav-dir { font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
+    .nav-title { font-size: 14.5px; font-weight: 700; color: var(--text); }
+    /* KaTeX overflow protection */
+    .katex-display { overflow-x: auto; overflow-y: hidden; padding: 6px 0; }
+    /* Responsive */
+    .mobile-toc-btn { display: none; }
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar {
+        position: fixed; left: 0; top: var(--topbar-h); bottom: 0; width: 280px;
+        background: var(--surface); z-index: 95; transform: translateX(-105%);
+        transition: transform 0.22s ease; box-shadow: var(--shadow-md);
+      }
+      .sidebar.open { transform: translateX(0); }
+      .mobile-toc-btn { display: inline-flex; }
+      .content { padding: 24px 18px 60px; }
+      .hero { padding: 22px 20px; }
+      .hero h1 { font-size: 23px; }
+      .chapter-nav { grid-template-columns: 1fr; }
+    }
+    @media print {
+      .topbar, .sidebar, .progress-track, .chapter-nav, .widget-card .controls-grid, .widget-card .btn-group { display: none !important; }
+      .layout { display: block; margin-top: 0; }
+      .content { max-width: 100%; padding: 0; }
+      details.derivation { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Top Navigation Bar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="mobileTocBtn" class="icon-btn mobile-toc-btn" aria-label="展开目录">☰ 目录</button>
+      <a class="brand" href="06_模型量化数学本质_期望松弛与李群流形优化.html">
+        <span class="brand-dot"></span>大模型算法深度讲义
+      </a>
+      <nav class="chapter-pills" aria-label="课程章节导航">
+        <a class="chapter-pill" href="01_稀疏表示_压缩感知与模型剪枝稀疏注意力.html">01 稀疏表示</a>
+        <a class="chapter-pill" href="02_强化学习原理_状态估计与最优控制实践.html">02 强化学习</a>
+        <a class="chapter-pill" href="03_后训练SFT_目标检测演进与神经网络建模大统一.html">03 SFT与大统一</a>
+        <a class="chapter-pill" href="04_生成式模型全景_GAN_VAE与扩散模型实战排障.html">04 生成模型</a>
+        <a class="chapter-pill" href="05_视觉表征演进_CNN架构工程与ScalingLaw边界.html">05 视觉与Scaling</a>
+        <a class="chapter-pill active" href="06_模型量化数学本质_期望松弛与李群流形优化.html">06 模型量化</a>
+        <a class="chapter-pill" href="07_GPU微架构_GEMM性能工程与分布式并行本质.html">07 GPU与并行</a>
+        <a class="chapter-pill" href="08_大模型算法数学原理全景与深度学习路线.html">08 数学全景</a>
+      </nav>
+    </div>
+    <div class="topbar-actions">
+      <button id="expandAllBtn" class="icon-btn">展开全部推导</button>
+      <button id="themeToggle" class="icon-btn">🌙 深色</button>
+    </div>
+  </header>
+  <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+
+  <div class="layout">
+    <!-- Left Sidebar -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section-title">本讲目录</div>
+      <ul id="tocList" class="toc-list"></ul>
+
+      <div class="sidebar-section-title">全系列 8 讲导航</div>
+      <ul class="series-list">
+        <li><a href="01_稀疏表示_压缩感知与模型剪枝稀疏注意力.html"><span>01</span><span>稀疏表示、压缩感知与模型剪枝 / 稀疏注意力</span></a></li>
+        <li><a href="02_强化学习原理_状态估计与最优控制实践.html"><span>02</span><span>强化学习原理、状态估计与最优控制实践</span></a></li>
+        <li><a href="03_后训练SFT_目标检测演进与神经网络建模大统一.html"><span>03</span><span>后训练 SFT、目标检测演进与神经网络建模大统一</span></a></li>
+        <li><a href="04_生成式模型全景_GAN_VAE与扩散模型实战排障.html"><span>04</span><span>生成式模型全景：GAN、VAE 与扩散模型实战排障</span></a></li>
+        <li><a href="05_视觉表征演进_CNN架构工程与ScalingLaw边界.html"><span>05</span><span>视觉表征演进、CNN 架构工程与 Scaling Law 边界</span></a></li>
+        <li><a class="current" href="06_模型量化数学本质_期望松弛与李群流形优化.html"><span>06</span><span>模型量化数学本质、期望松弛与李群流形优化</span></a></li>
+        <li><a href="07_GPU微架构_GEMM性能工程与分布式并行本质.html"><span>07</span><span>GPU 微架构、GEMM 性能工程与分布式并行本质</span></a></li>
+        <li><a href="08_大模型算法数学原理全景与深度学习路线.html"><span>08</span><span>大模型算法数学原理全景与深度学习路线</span></a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Article Content -->
+    <main class="content">
+      <section class="hero">
+        <div class="hero-meta">
+          <span class="badge badge-accent">第 6 讲 · 数学硬核篇</span>
+          <span class="badge">PTQ / SmoothQuant / QuaRot / SpinQuant</span>
+          <span class="badge">含 3 处严谨数学纠偏 · 2 个交互实验</span>
+        </div>
+        <h1>模型量化的数学本质：期望松弛、极值理论与李群流形优化</h1>
+        <p class="hero-sub">
+          量化绝不仅仅是“除以一个 scale 再四舍五入”。本讲从离散阶梯函数的不可导困局出发，沿着<strong>度量与矩阵范数 $\to$ 概率期望松弛积分 $\to$ 高斯极值与分组量化 $\to$ 对角等价缩放（DFQ / SmoothQuant） $\to$ 正交旋转群 $SO(n)$ 黎曼流形优化（QuaRot / SpinQuant）</strong>五级台阶，彻底打通现代大模型低比特压缩的完整数学脉络，并给出全部课堂思考题与 $SO(2)$ Procrustes 作业的严格双解。
+        </p>
+        <div class="hero-tags">
+          <span class="hero-tag">Frobenius 范数</span>
+          <span class="hero-tag">次梯度 vs STE</span>
+          <span class="hero-tag">期望 MSE 闭式解</span>
+          <span class="hero-tag">高斯极值理论</span>
+          <span class="hero-tag">SmoothQuant</span>
+          <span class="hero-tag">李群 $SO(n)$ &amp; Cayley 变换</span>
+          <span class="hero-tag">Orthogonal Procrustes</span>
+        </div>
+      </section>
+
+      <!-- ======================== SECTION 1 ======================== -->
+      <h2 id="sec-quant-metric"><span class="sec-num">01</span> 量化的形式化定义与测度 / 度量空间</h2>
+
+      <p>
+        神经网络参数与激活值在训练时通常以 <code>FP32</code>、<code>FP16</code> 或 <code>BF16</code> 浮点格式存储。<strong>模型量化（Quantization）</strong>的核心目标，是将连续高精度浮点张量 $R \in \mathbb{R}^{m \times n}$ 映射到离散低比特集合（如 <code>INT8</code>、<code>INT4</code>、<code>FP8</code>、<code>MXFP4</code>），从而同时削减显存占用、访存带宽（Memory Bandwidth）与矩阵乘算力开销，同时让反量化重建后的张量 $P = Q(R)$ 尽可能贴近原始真值 $R$。
+      </p>
+
+      <h3>1.1 对称与非对称均匀整型量化（RTN）</h3>
+      <p>
+        最基础的量化方法称为<strong>最近邻舍入均匀量化（Round-to-Nearest, RTN）</strong>。在数学分析中，为了将量化后的结果放回与原张量 $R$ 相同的实数空间度量误差，我们把“量化 + 反量化”合并写成一个闭环算子（即训练与校准中常用的 <strong>Fake Quantization</strong>）：
+      </p>
+      <p>
+        对于<strong>对称均匀整型量化（Symmetric Uniform Integer Quantization）</strong>，仅存在唯一自由参数——缩放步长（Scale）$s \gt 0$：
+      </p>
+      $$Q(R; s) = \operatorname{clip}\!\left(\operatorname{round}\!\left(\frac{R}{s}\right),\; q_{\min},\; q_{\max}\right) \cdot s$$
+      <ul>
+        <li>对有符号 <code>INT8</code>：硬件整数范围为 $[-128, 127]$（共 $256$ 个编码），对称量化通常采用截断区间 $[-127, 127]$（令 $q_{\max} = 127$，关于 $0$ 严格对称以防止 $-128$ 取负溢出），或全范围 $[-128, 127]$。对应实数可表示范围为 $[-c, c]$，其中截断阈值 $c = q_{\max} s$。</li>
+        <li>对有符号 <code>INT4</code>：对称截断区间为 $[-7, 7]$（$q_{\max}=7$，仅 $15$ 个离散电平）或 $[-8, 7]$（$16$ 个电平）。</li>
+      </ul>
+
+      <p>
+        当激活值经过 <code>ReLU</code>、<code>SiLU</code> 或 <code>Softmax</code> 呈现出强烈单边偏斜（例如全部非负 $[0, 12]$）时，对称量化会浪费一半负半轴编码位。此时需要引入整型<strong>零点偏移（Zero-Point）</strong> $z \in \mathbb{Z}$，构成<strong>非对称仿射量化（Asymmetric Affine Quantization）</strong>：
+      </p>
+      $$Q_{\text{asym}}(R; s, z) = \left(\operatorname{clip}\!\left(\operatorname{round}\!\left(\frac{R}{s}\right) + z,\; q_{\min},\; q_{\max}\right) - z\right) \cdot s$$
+      <p>
+        其中 $s = \frac{r_{\max} - r_{\min}}{q_{\max} - q_{\min}}$，$z = \operatorname{clip}\!\left(\operatorname{round}\!\left(q_{\min} - \frac{r_{\min}}{s}\right), q_{\min}, q_{\max}\right)$，保证实数 $0$ 精确对应整数 $z$（防止 padding 与零值引入系统性漂移）。代价是矩阵乘法 $(q_X - z_X)(q_W - z_W) = q_X q_W - z_W q_X - z_X q_W + z_X z_W$ 会在推理时引入额外的交叉校正项；因此在 LLM 工程实践中，权重通常优先使用对称量化（$z_W = 0$），或仅在极低比特（如 W4A16 分组量化）中启用权重非对称零点。
+      </p>
+
+      <h3>1.2 均匀整型（INT）vs 非均匀浮点（FP8 / FP4 / NF4 / MXFP4）</h3>
+      <p>
+        整型量化在整个区间 $[-c, c]$ 内使用<strong>恒定步长</strong> $\Delta = s$。然而神经网络的权重与激活大多呈钟形单峰分布：海量参数密集聚集在 $0$ 附近，只有极少数尾部值远离原点。均匀网格面临尖锐矛盾——为了照顾尾部大值拉大 $s$，就会让 $0$ 附近最密集的核心区域变得过于粗糙。
+      </p>
+      <p>
+        现代 AI 加速器（NVIDIA Hopper / Blackwell）大力推广的<strong>低比特浮点量化（FP8 / FP4 / MXFP4）</strong>与 <strong>NormalFloat (NF4)</strong> 从根本上打破了等距网格限制。IEEE 风格低比特浮点数采用 1 位符号位 $S$、$e$ 位指数位 $E$ 与 $m$ 位尾数位 $M$ 编码：
+      </p>
+      $$x = (-1)^S \cdot 2^{E - \text{bias}} \cdot \left(1 + \frac{M}{2^m}\right) \quad (\text{规格化数，} E \gt 0)$$
+      <p>
+        随着指数 $E$ 每加 $1$，相邻两个可表示数的间距自动翻倍（$\Delta \propto 2^E$）。这天然形成了<strong>“0 附近步长极密、两端尾部稀疏”</strong>的指数非均匀网格——它在全动态范围内近似保持恒定的<strong>相对误差</strong> $|\Delta x / x| \le 2^{-(m+1)}$，而非均匀整型的恒定绝对误差！
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>格式名称</th>
+              <th>位宽结构</th>
+              <th>网格分布特性</th>
+              <th>典型动态范围</th>
+              <th>主流 LLM 应用场景</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>INT8</strong></td>
+              <td>1 符号 + 7 整数</td>
+              <td>等距均匀（255 / 256 级）</td>
+              <td>$[-127s, 127s]$</td>
+              <td>W8A8（SmoothQuant）、W8A16 推理</td>
+            </tr>
+            <tr>
+              <td><strong>INT4</strong></td>
+              <td>1 符号 + 3 整数</td>
+              <td>等距均匀（15 / 16 级）</td>
+              <td>$[-7s, 7s]$</td>
+              <td>GPTQ / AWQ 分组权重量化（W4A16）</td>
+            </tr>
+            <tr>
+              <td><strong>FP8 E4M3</strong></td>
+              <td>1S + 4E + 3M</td>
+              <td>分段指数非均匀（高精度优先）</td>
+              <td>$\pm 448$（无 Inf）</td>
+              <td>前向权重与激活（DeepSeek-V3 / Hopper FP8 GEMM）</td>
+            </tr>
+            <tr>
+              <td><strong>FP8 E5M2</strong></td>
+              <td>1S + 5E + 2M</td>
+              <td>更宽指数动态范围</td>
+              <td>$\pm 57344$</td>
+              <td>FP8 混合精度训练中的反向梯度</td>
+            </tr>
+            <tr>
+              <td><strong>MXFP4</strong></td>
+              <td>1S + 2E + 1M + 共享 E8M0</td>
+              <td>每 32 元素共享 8-bit 2 的幂微缩放</td>
+              <td>组内 $\{0, \pm 0.5, \pm 1, \pm 1.5, \pm 2, \pm 3, \pm 4, \pm 6\}$</td>
+              <td>Blackwell 原生微缩放 4-bit 推理与训练</td>
+            </tr>
+            <tr>
+              <td><strong>NF4</strong></td>
+              <td>4-bit 查找表 (LUT)</td>
+              <td>按 $\mathcal{N}(0, 1)$ <strong>等概率分位数</strong>构造</td>
+              <td>归一化到 $[-1, 1]$（16 级）</td>
+              <td>QLoRA 信息论最优权重量化（需反量化到 BF16 算）</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- SVG Diagram 1: Uniform INT4 vs Non-uniform FP4/NF4 + Quantization Noise Distribution -->
+      <div class="diagram-box">
+        <svg viewBox="0 0 840 422" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="均匀整型量化与非均匀浮点量化映射及量化噪声分布对比图">
+          <defs>
+            <linearGradient id="bellGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.24"/>
+              <stop offset="100%" stop-color="var(--accent)" stop-opacity="0.03"/>
+            </linearGradient>
+            <linearGradient id="bellGradBlue" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.24"/>
+              <stop offset="100%" stop-color="#3B82F6" stop-opacity="0.03"/>
+            </linearGradient>
+          </defs>
+
+          <!-- Background panels -->
+          <rect x="12" y="12" width="398" height="398" rx="10" fill="var(--surface-2)" stroke="var(--border)" stroke-width="1.2"/>
+          <rect x="428" y="12" width="398" height="398" rx="10" fill="var(--surface-2)" stroke="var(--border)" stroke-width="1.2"/>
+
+          <!-- Panel Titles -->
+          <text x="211" y="36" text-anchor="middle" font-size="13.5" font-weight="700" fill="var(--text)">A. 均匀整型量化 (INT4: 等距步长 Δ = s)</text>
+          <text x="627" y="36" text-anchor="middle" font-size="13.5" font-weight="700" fill="var(--text)">B. 非均匀浮点量化 (FP4 E2M1: 中心密、尾部疏)</text>
+
+          <!-- Track Labels -->
+          <text x="28" y="59" font-size="11" font-weight="600" fill="var(--text-secondary)">① 权重密度 p(x) ~ N(0, σ²) 与阶梯映射 Q(x)</text>
+          <text x="444" y="59" font-size="11" font-weight="600" fill="var(--text-secondary)">① 权重密度 p(x) ~ N(0, σ²) 与变间距阶梯 Q(x)</text>
+
+          <!-- ===== Left Panel Upper: Uniform INT4 ===== -->
+          <rect x="28" y="68" width="366" height="162" rx="7" fill="var(--surface)" stroke="var(--border)" stroke-width="1"/>
+          <path d="M 45.0 215.8 L 50.5 215.7 L 56.1 215.5 L 61.6 215.3 L 67.1 215.0 L 72.7 214.5 L 78.2 213.9 L 83.7 213.0 L 89.3 211.9 L 94.8 210.4 L 100.3 208.5 L 105.9 206.0 L 111.4 203.0 L 116.9 199.3 L 122.5 194.8 L 128.0 189.5 L 133.5 183.3 L 139.1 176.3 L 144.6 168.5 L 150.1 159.9 L 155.7 150.8 L 161.2 141.2 L 166.7 131.5 L 172.3 121.8 L 177.8 112.6 L 183.3 104.1 L 188.9 96.6 L 194.4 90.4 L 199.9 85.8 L 205.5 83.0 L 211.0 82.0 L 216.5 83.0 L 222.1 85.8 L 227.6 90.4 L 233.1 96.6 L 238.7 104.1 L 244.2 112.6 L 249.7 121.8 L 255.3 131.5 L 260.8 141.2 L 266.3 150.8 L 271.9 159.9 L 277.4 168.5 L 282.9 176.3 L 288.5 183.3 L 294.0 189.5 L 299.5 194.8 L 305.1 199.3 L 310.6 203.0 L 316.1 206.0 L 321.7 208.5 L 327.2 210.4 L 332.7 211.9 L 338.3 213.0 L 343.8 213.9 L 349.3 214.5 L 354.9 215.0 L 360.4 215.3 L 365.9 215.5 L 371.5 215.7 L 377.0 215.8 L 377.0 216.0 L 45.0 216.0 Z"
+                fill="url(#bellGrad)" stroke="var(--accent)" stroke-width="1.3" stroke-dasharray="4,3"/>
+          <line x1="40" y1="216" x2="382" y2="216" stroke="var(--border-strong)" stroke-width="1.3"/>
+          <line x1="211" y1="74" x2="211" y2="222" stroke="var(--border-strong)" stroke-width="1" stroke-dasharray="3,3"/>
+          <!-- Uniform INT4 ticks -->
+          <g stroke="var(--accent)" stroke-width="1.3" opacity="0.8">
+            <line x1="72.7" y1="210" x2="72.7" y2="222"/><line x1="92.4" y1="210" x2="92.4" y2="222"/>
+            <line x1="112.2" y1="210" x2="112.2" y2="222"/><line x1="132.0" y1="210" x2="132.0" y2="222"/>
+            <line x1="151.7" y1="210" x2="151.7" y2="222"/><line x1="171.5" y1="210" x2="171.5" y2="222"/>
+            <line x1="191.2" y1="210" x2="191.2" y2="222"/><line x1="211.0" y1="208" x2="211.0" y2="224" stroke-width="2"/>
+            <line x1="230.8" y1="210" x2="230.8" y2="222"/><line x1="250.5" y1="210" x2="250.5" y2="222"/>
+            <line x1="270.3" y1="210" x2="270.3" y2="222"/><line x1="290.0" y1="210" x2="290.0" y2="222"/>
+            <line x1="309.8" y1="210" x2="309.8" y2="222"/><line x1="329.6" y1="210" x2="329.6" y2="222"/>
+            <line x1="349.3" y1="210" x2="349.3" y2="222"/>
+          </g>
+          <!-- Uniform INT4 Staircase -->
+          <path d="M 45.0 200.0 L 82.5 200.0 L 82.5 191.9 L 102.3 191.9 L 102.3 183.7 L 122.1 183.7 L 122.1 175.6 L 141.8 175.6 L 141.8 167.4 L 161.6 167.4 L 161.6 159.3 L 181.4 159.3 L 181.4 151.1 L 201.1 151.1 L 201.1 143.0 L 220.9 143.0 L 220.9 134.9 L 240.6 134.9 L 240.6 126.7 L 260.4 126.7 L 260.4 118.6 L 280.2 118.6 L 280.2 110.4 L 299.9 110.4 L 299.9 102.3 L 319.7 102.3 L 319.7 94.1 L 339.5 94.1 L 339.5 86.0 L 377.0 86.0"
+                fill="none" stroke="var(--text)" stroke-width="1.9" stroke-linejoin="miter"/>
+          <rect x="278" y="158" width="106" height="24" rx="4" fill="var(--surface-2)" stroke="var(--border)"/>
+          <text x="331" y="174" text-anchor="middle" font-size="10" font-weight="600" fill="var(--accent)">尾部编码闲置浪费</text>
+          <path d="M 331 182 L 331 206" stroke="var(--accent)" stroke-width="1.1" stroke-dasharray="2,2"/>
+          <text x="72.7" y="242" text-anchor="middle" font-size="10" fill="var(--text-muted)">-7s</text>
+          <text x="211" y="242" text-anchor="middle" font-size="10" fill="var(--text-muted)">0</text>
+          <text x="349.3" y="242" text-anchor="middle" font-size="10" fill="var(--text-muted)">+7s</text>
+
+          <!-- ===== Left Panel Lower: INT4 Quantization Noise e(x) = Q(x) - x ===== -->
+          <text x="28" y="264" font-size="11" font-weight="600" fill="var(--text-secondary)">② 量化噪声分布 e(x) = Q(x) - x（恒幅锯齿，方差 s²/12）</text>
+          <rect x="28" y="272" width="366" height="106" rx="7" fill="var(--surface)" stroke="var(--border)" stroke-width="1"/>
+          <!-- ±s/2 band -->
+          <rect x="82.5" y="313" width="257" height="26" fill="var(--accent)" opacity="0.10"/>
+          <line x1="40" y1="326" x2="382" y2="326" stroke="var(--border-strong)" stroke-width="1" stroke-dasharray="3,3"/>
+          <line x1="82.5" y1="313" x2="339.5" y2="313" stroke="var(--accent)" stroke-width="0.9" stroke-dasharray="2,2" opacity="0.7"/>
+          <line x1="82.5" y1="339" x2="339.5" y2="339" stroke="var(--accent)" stroke-width="0.9" stroke-dasharray="2,2" opacity="0.7"/>
+          <path d="M 45.0 289.6 L 82.5 339.0 L 82.5 313.0 L 102.3 339.0 L 102.3 313.0 L 122.1 339.0 L 122.1 313.0 L 141.8 339.0 L 141.8 313.0 L 161.6 339.0 L 161.6 313.0 L 181.4 339.0 L 181.4 313.0 L 201.1 339.0 L 201.1 313.0 L 220.9 339.0 L 220.9 313.0 L 240.6 339.0 L 240.6 313.0 L 260.4 339.0 L 260.4 313.0 L 280.2 339.0 L 280.2 313.0 L 299.9 339.0 L 299.9 313.0 L 319.7 339.0 L 319.7 313.0 L 339.5 339.0 L 339.5 313.0 L 377.0 362.4"
+                fill="none" stroke="var(--accent)" stroke-width="1.65" stroke-linejoin="miter"/>
+          <text x="64" y="286" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--accent)">截断区</text>
+          <text x="360" y="372" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--accent)">截断区</text>
+          <text x="211" y="304" text-anchor="middle" font-size="10" fill="var(--text-muted)">中心与边缘噪声振幅完全相同：|e(x)| ≤ s/2</text>
+          <text x="211" y="398" text-anchor="middle" font-size="11" fill="var(--text-secondary)">高密核心区承受与尾部同等粗糙的步长误差</text>
+
+          <!-- ===== Right Panel Upper: Non-Uniform FP4 E2M1 ===== -->
+          <rect x="444" y="68" width="366" height="162" rx="7" fill="var(--surface)" stroke="var(--border)" stroke-width="1"/>
+          <path d="M 461.0 215.8 L 466.5 215.7 L 472.1 215.5 L 477.6 215.3 L 483.1 215.0 L 488.7 214.5 L 494.2 213.9 L 499.7 213.0 L 505.3 211.9 L 510.8 210.4 L 516.3 208.5 L 521.9 206.0 L 527.4 203.0 L 532.9 199.3 L 538.5 194.8 L 544.0 189.5 L 549.5 183.3 L 555.1 176.3 L 560.6 168.5 L 566.1 159.9 L 571.7 150.8 L 577.2 141.2 L 582.7 131.5 L 588.3 121.8 L 593.8 112.6 L 599.3 104.1 L 604.9 96.6 L 610.4 90.4 L 615.9 85.8 L 621.5 83.0 L 627.0 82.0 L 632.5 83.0 L 638.1 85.8 L 643.6 90.4 L 649.1 96.6 L 654.7 104.1 L 660.2 112.6 L 665.7 121.8 L 671.3 131.5 L 676.8 141.2 L 682.3 150.8 L 687.9 159.9 L 693.4 168.5 L 698.9 176.3 L 704.5 183.3 L 710.0 189.5 L 715.5 194.8 L 721.1 199.3 L 726.6 203.0 L 732.1 206.0 L 737.7 208.5 L 743.2 210.4 L 748.7 211.9 L 754.3 213.0 L 759.8 213.9 L 765.3 214.5 L 770.9 215.0 L 776.4 215.3 L 781.9 215.5 L 787.5 215.7 L 793.0 215.8 L 793.0 216.0 L 461.0 216.0 Z"
+                fill="url(#bellGradBlue)" stroke="#3B82F6" stroke-width="1.3" stroke-dasharray="4,3"/>
+          <line x1="456" y1="216" x2="798" y2="216" stroke="var(--border-strong)" stroke-width="1.3"/>
+          <line x1="627" y1="74" x2="627" y2="222" stroke="var(--border-strong)" stroke-width="1" stroke-dasharray="3,3"/>
+          <!-- FP4 E2M1 non-uniform ticks -->
+          <g stroke="#3B82F6" stroke-width="1.35" opacity="0.85">
+            <line x1="488.7" y1="210" x2="488.7" y2="222"/><line x1="534.8" y1="210" x2="534.8" y2="222"/>
+            <line x1="557.8" y1="210" x2="557.8" y2="222"/><line x1="580.9" y1="210" x2="580.9" y2="222"/>
+            <line x1="592.4" y1="210" x2="592.4" y2="222"/><line x1="603.9" y1="210" x2="603.9" y2="222"/>
+            <line x1="615.5" y1="210" x2="615.5" y2="222"/><line x1="627.0" y1="208" x2="627.0" y2="224" stroke-width="2"/>
+            <line x1="638.5" y1="210" x2="638.5" y2="222"/><line x1="650.1" y1="210" x2="650.1" y2="222"/>
+            <line x1="661.6" y1="210" x2="661.6" y2="222"/><line x1="673.1" y1="210" x2="673.1" y2="222"/>
+            <line x1="696.2" y1="210" x2="696.2" y2="222"/><line x1="719.2" y1="210" x2="719.2" y2="222"/>
+            <line x1="765.3" y1="210" x2="765.3" y2="222"/>
+          </g>
+          <!-- FP4 E2M1 Non-uniform Staircase -->
+          <path d="M 461.0 200.0 L 511.7 200.0 L 511.7 181.0 L 546.3 181.0 L 546.3 171.5 L 569.4 171.5 L 569.4 162.0 L 586.7 162.0 L 586.7 157.2 L 598.2 157.2 L 598.2 152.5 L 609.7 152.5 L 609.7 147.8 L 621.2 147.8 L 621.2 143.0 L 632.8 143.0 L 632.8 138.2 L 644.3 138.2 L 644.3 133.5 L 655.8 133.5 L 655.8 128.8 L 667.3 128.8 L 667.3 124.0 L 684.6 124.0 L 684.6 114.5 L 707.7 114.5 L 707.7 105.0 L 742.3 105.0 L 742.3 86.0 L 793.0 86.0"
+                fill="none" stroke="var(--text)" stroke-width="1.9" stroke-linejoin="miter"/>
+          <!-- Dense center highlight -->
+          <rect x="577" y="203" width="100" height="23" rx="4" fill="none" stroke="#10B981" stroke-width="1.5" stroke-dasharray="3,2"/>
+          <rect x="692" y="158" width="110" height="24" rx="4" fill="var(--surface-2)" stroke="var(--border)"/>
+          <text x="747" y="174" text-anchor="middle" font-size="10" font-weight="600" fill="#10B981">0 附近步长密 2~4×</text>
+          <path d="M 692 174 L 675 202" stroke="#10B981" stroke-width="1.1" stroke-dasharray="2,2"/>
+          <text x="488.7" y="242" text-anchor="middle" font-size="10" fill="var(--text-muted)">-6.0</text>
+          <text x="627" y="242" text-anchor="middle" font-size="10" fill="var(--text-muted)">0</text>
+          <text x="765.3" y="242" text-anchor="middle" font-size="10" fill="var(--text-muted)">+6.0</text>
+
+          <!-- ===== Right Panel Lower: FP4 Adaptive Sawtooth Noise ===== -->
+          <text x="444" y="264" font-size="11" font-weight="600" fill="var(--text-secondary)">② 量化噪声分布 e(x) = Q(x) - x（核心极小、尾部放宽）</text>
+          <rect x="444" y="272" width="366" height="106" rx="7" fill="var(--surface)" stroke="var(--border)" stroke-width="1"/>
+          <!-- Narrow core band -->
+          <rect x="586.7" y="319.5" width="80.6" height="13" fill="#10B981" opacity="0.18"/>
+          <line x1="456" y1="326" x2="798" y2="326" stroke="var(--border-strong)" stroke-width="1" stroke-dasharray="3,3"/>
+          <path d="M 461.0 294.8 L 511.7 352.0 L 511.7 300.0 L 546.3 339.0 L 546.3 313.0 L 569.4 339.0 L 569.4 313.0 L 586.7 332.5 L 586.7 319.5 L 598.2 332.5 L 598.2 319.5 L 609.7 332.5 L 609.7 319.5 L 621.2 332.5 L 621.2 319.5 L 632.8 332.5 L 632.8 319.5 L 644.3 332.5 L 644.3 319.5 L 655.8 332.5 L 655.8 319.5 L 667.3 332.5 L 667.3 319.5 L 684.6 339.0 L 684.6 313.0 L 707.7 339.0 L 707.7 313.0 L 742.3 352.0 L 742.3 300.0 L 793.0 357.2"
+                fill="none" stroke="#3B82F6" stroke-width="1.65" stroke-linejoin="miter"/>
+          <text x="627" y="304" text-anchor="middle" font-size="10" font-weight="600" fill="#10B981">高密区振幅减半 → 平方误差降 4×</text>
+          <text x="514" y="368" text-anchor="middle" font-size="9.5" fill="var(--text-muted)">低概率尾部宽步长</text>
+          <text x="742" y="368" text-anchor="middle" font-size="9.5" fill="var(--text-muted)">低概率尾部宽步长</text>
+          <text x="627" y="398" text-anchor="middle" font-size="11" fill="var(--text-secondary)">将噪声压在概率密度最低的尾部，总期望 MSE 大幅下降</text>
+        </svg>
+        <div class="diagram-caption">图 1：均匀整型量化（INT4 等距阶梯）与非均匀浮点量化（FP4 E2M1 指数阶梯）在标准正态权重分布上的网格映射（上）与逐点量化噪声锯齿波 $e(x) = Q(x)-x$（下）对比。</div>
+      </div>
+
+      <h3>1.3 严谨解答课堂思考题：测度空间、度量空间与矩阵范数</h3>
+      <p>
+        如何严格衡量量化前张量 $R$ 与反量化重建张量 $P = Q(R; s)$ 之间的差异？课堂上提出了一个经典数学概念辨析题：<strong>“测度（Measure）”、“度量（Metric）”与“矩阵范数（Matrix Norm）”到底是什么关系？</strong>
+      </p>
+
+      <div class="callout callout-intuition">
+        <div class="callout-title">概念厘清：测度空间（Measure）≠ 度量空间（Metric）！</div>
+        <p>
+          中文口语常把“衡量距离的方式”笼统叫作“测度”，但在现代实分析与泛函分析中，这三个空间层级分明、分工不同：
+        </p>
+        <ul>
+          <li><strong>测度空间（Measure Space）$(X, \Sigma, \mu)$</strong>：回答“一个集合有多大（长度、面积、体积、概率质量）”。测度 $\mu: \Sigma \to [0, +\infty]$ 满足非负性、$\mu(\varnothing)=0$ 与可数可加性。<strong>概率空间 $(\Omega, \mathcal{F}, \mathbb{P})$</strong> 就是总测度为 $1$ 的测度空间——它正是第 3 节引入“概率期望积分 $\int (x-Q(x))^2 d\mathbb{P}$”的严格基础！</li>
+          <li><strong>度量空间（Metric Space）$(X, d)$</strong>：回答“两个点 $x, y$ 之间有多远”。距离函数 $d: X \times X \to [0, \infty)$ 必须满足三条公理：① 正定性（$d(x,y) \ge 0$ 且 $d(x,y)=0 \iff x=y$）；② 对称性（$d(x,y)=d(y,x)$）；③ 三角不等式（$d(x,z) \le d(x,y) + d(y,z)$）。</li>
+          <li><strong>赋范线性空间（Normed Space）$(V, \|\cdot\|)$</strong>：在线性空间上定义“向量/矩阵长度” $\|\cdot\|$，需满足正定性、三角不等式与<strong>绝对齐次性</strong> $\|\alpha x\| = |\alpha|\|x\|$。任何范数都自然诱导一个平移不变的度量：$d(x, y) = \|x - y\|$。</li>
+        </ul>
+      </div>
+
+      <p>
+        在矩阵空间 $\mathbb{R}^{m \times n}$ 中，最常用的量化误差度量方式对比如下（顺带纠正课堂录音中把德裔数学家 <strong>Ferdinand Georg Frobenius</strong> 音译成 "fraudness" 的口误）：
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>误差指标</th>
+              <th>严格数学定义</th>
+              <th>性质与工程解读</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>向量 $L_p$ 范数</strong></td>
+              <td>$\|x\|_p = \left(\sum_{i=1}^d |x_i|^p\right)^{1/p}$</td>
+              <td>$p=1$ 为曼哈顿距离（MAE）；$p=2$ 为欧氏距离；$p \to \infty$ 为最大绝对误差 $\max_i |x_i|$（切比雪夫范数）。</td>
+            </tr>
+            <tr>
+              <td><strong>矩阵 Frobenius 范数</strong></td>
+              <td>$\|R - P\|_F = \sqrt{\sum_{i=1}^m \sum_{j=1}^n (R_{ij} - P_{ij})^2} = \sqrt{\operatorname{Tr}\!\big((R-P)^\top (R-P)\big)}$</td>
+              <td>将矩阵拉直为向量后的 $L_2$ 范数，其平方除以元素数 $mn$ 恰好等于<strong>元素级均方误差（MSE）</strong>；它具有极佳的<strong>正交旋转不变性</strong>（$\|Q A\|_F = \|A Q\|_F = \|A\|_F$），是第 5 节 Procrustes 问题的基石！</td>
+            </tr>
+            <tr>
+              <td><strong>相对 Frobenius 误差</strong></td>
+              <td>$\mathcal{E}_{\text{rel}}(R, P) = \dfrac{\|R - P\|_F}{\|R\|_F}$</td>
+              <td>如课堂讨论所述，直接做差受不同层权重绝对量级影响；除以 $\|R\|_F$ 进行尺度归一化后可跨层横向比较（注：它不再满足对称性，属于相对误差指标而非严格度量）。</td>
+            </tr>
+            <tr>
+              <td><strong>余弦相似度</strong></td>
+              <td>$\cos(R, P) = \dfrac{\langle R, P\rangle_F}{\|R\|_F \|P\|_F} = \dfrac{\operatorname{Tr}(R^\top P)}{\|R\|_F \|P\|_F}$</td>
+              <td>仅衡量方向一致性，对全局常数倍缩放不敏感（$P = 2R$ 时余弦仍为 $1$），单独使用可能遗漏幅值漂移，常与 MSE 配合诊断量化崩塌。</td>
+            </tr>
+            <tr>
+              <td><strong>信噪比 SQNR (dB)</strong></td>
+              <td>$\text{SQNR} = 10 \log_{10}\!\left(\dfrac{\|R\|_F^2}{\|R - P\|_F^2}\right) = -20\log_{10}\mathcal{E}_{\text{rel}}$</td>
+              <td>信号处理黄金标准：每增加 1 bit 均匀量化位宽，理论 SQNR 提升 $20\log_{10}(2) \approx 6.02\text{ dB}$。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        选定 Frobenius 范数平方后，单张张量 RTN 量化的最优化问题可以凝练为一个看似极其简洁的一维优化式：
+      </p>
+      $$\min_{s \gt 0}\; \mathcal{L}(s) = \left\| R - Q(R; s) \right\|_F^2 = \sum_{i,j} \left( R_{ij} - \operatorname{clip}\!\left(\operatorname{round}\!\left(\frac{R_{ij}}{s}\right), -q_{\max}, q_{\max}\right) \cdot s \right)^2$$
+
+      <!-- ======================== SECTION 2 ======================== -->
+      <h2 id="sec-nondiff"><span class="sec-num">02</span> 不可导阶梯函数的优化困境与严格数学纠偏</h2>
+
+      <h3>2.1 <code>round</code> 与 <code>clip</code> 复合函数的微积分病态性</h3>
+      <p>
+        上面这个目标函数只有一个标量变量 $s$，为何无法像普通神经网络训练一样直接对其求导并执行梯度下降？考察标量映射 $x \mapsto Q(x; s)$ 的几何形态：
+      </p>
+      <ul>
+        <li><strong>区间内部几乎处处梯度为零</strong>：在每一个开放量化区间 $x \in \big((k - \frac{1}{2})s,\; (k + \frac{1}{2})s\big)$ 内，$\operatorname{round}(x/s) \equiv k$ 是常值函数，因此 $\frac{\partial Q(x; s)}{\partial x} = 0$ 几乎处处（almost everywhere）成立——反向传播到这里瞬间清零（Gradient Vanishing）。</li>
+        <li><strong>半整数跳变点为第一类跳跃间断点</strong>：在所有取整边界 $x = (k + \frac{1}{2})s$（$|k| \lt q_{\max}$）处，左极限 $k s$ 与右极限 $(k+1)s$ 均有限存在但互不相等。按微积分严格分类，它们属于<strong>第一类间断点中的跳跃间断点（Jump Discontinuity）</strong>（顺带解答课堂上关于“第一类还是第二类间断点”的疑问；而在截断边界 $|x| = (q_{\max} + \frac{1}{2})s$ 之外进入饱和平顶，$\operatorname{clip}$ 处的分段拼接点则是连续不可微的角点）。</li>
+        <li><strong>有限差分（Finite Difference）同样失效</strong>：若企图用数值差分 $\frac{\mathcal{L}(s + \epsilon) - \mathcal{L}(s)}{\epsilon}$ 近似梯度，当步长 $\epsilon$ 过小时，没有任何元素跨过取整边界，得到的梯度仅反映了局部光滑区间的片面斜率；一旦 $\epsilon$ 跨过任一元素 $R_{ij}$ 的半整数临界点，目标函数就会发生剧烈的锯齿状跃变，梯度估计方差爆炸。</li>
+      </ul>
+
+      <h3>2.2 关键数学纠偏 1：次梯度（Subgradient）的严格定义 vs STE</h3>
+      <p>
+        面对不可导函数，工程界最熟悉的工具是 QAT（Quantization-Aware Training）中的<strong>直通估计器（Straight-Through Estimator, STE）</strong>，而数学优化界则有<strong>次梯度法（Subgradient Method）</strong>。课堂上容易将两者混为一谈，这里必须做一次彻底的严格纠偏。
+      </p>
+
+      <div class="callout callout-correction">
+        <div class="callout-title">关键数学纠偏 1：次梯度 ≠ “与梯度夹角在 90° 以内的方向”，STE 也并非严格次梯度！</div>
+        <p>
+          <strong>课堂口误</strong>：录音中凭记忆将“次梯度”描述为“与梯度夹角在 $90^\circ$ 以内的方向”，并把量化中的 STE 直接归类为次梯度法。
+        </p>
+        <p>
+          <strong>严格数学修正</strong>：
+        </p>
+        <ol>
+          <li><strong>与负梯度夹角小于 $90^\circ$ 的方向叫“下降方向（Descent Direction）”</strong>：对于<strong>可微函数</strong> $f$，满足 $d^\top \nabla f(x) \lt 0$ 的方向 $d$ 保证沿其走足够小步长必使函数值下降。它要求梯度 $\nabla f(x)$ 本身存在，与不可微点的次梯度完全不是一回事。</li>
+          <li><strong>次梯度（Subgradient）的严格定义（凸分析）</strong>：设 $f: \mathbb{R}^n \to \mathbb{R}$ 为<strong>凸函数</strong>。向量 $g \in \mathbb{R}^n$ 被称为 $f$ 在点 $x_0$ 处的次梯度（记作 $g \in \partial f(x_0)$），当且仅当通过点 $(x_0, f(x_0))$ 且斜率为 $g$ 的仿射超平面在全局范围内始终托在函数图像下方：
+          $$f(x) \ge f(x_0) + g^\top (x - x_0), \qquad \forall x \in \operatorname{dom}(f)$$
+          典型例子是 $f(x) = |x|$ 在尖点 $x_0 = 0$ 处不可导，但其所有合法支撑斜率构成<strong>次微分（Subdifferential）</strong>集合 $\partial |0| = [-1, 1]$。</li>
+          <li><strong>次梯度法的收敛速率极慢</strong>：对 $G$-Lipschitz 连续的凸非光滑函数，采用递减步长 $\eta_t = \frac{R}{G\sqrt{t}}$ 的次梯度法（注意：次梯度步甚至<strong>不保证每一步都单调下降</strong>！），迭代 $T$ 步后的最优次优差距仅以 <strong>$O(1/\sqrt{T})$</strong> 收敛——想要把误差降低到 $\epsilon$ 需要 $O(1/\epsilon^2)$ 次迭代！对比 $L$-光滑凸函数的标准梯度下降速率 $O(1/T)$（强凸甚至达到指数级线性收敛 $O(\rho^T)$），整整慢了一个数量级。</li>
+          <li><strong>量化中的 STE 是启发式代理梯度，而非次梯度</strong>：阶梯量化函数 $Q(x; s)$ 既<strong>不连续</strong>也<strong>非凸</strong>，在任意点根本不存在全局下界支撑超平面，因此严格意义上没有次梯度。QAT（Bengio et al., 2013）中使用的 <strong>STE（Straight-Through Estimator）</strong> 是一种工程启发式技巧——前向传播执行真实阶梯函数 $Q(x;s)$，反向传播时人为覆盖导数为截断恒等导数：
+          $$\frac{\partial Q(x; s)}{\partial x} \;\triangleq\; \mathbb{I}\!\left(|x| \le c\right)$$
+          它本质上是用一条斜率为 $1$ 的平滑直线代理了锯齿阶梯的平均趋势（Surrogate Gradient），在大规模随机梯度平均下经验有效，但缺乏严格的凸优化收敛保证（进一步如 LSQ 对 scale $s$ 也手工设计了分段 STE 梯度）。</li>
+        </ol>
+      </div>
+
+      <h3>2.3 无梯度黑盒与启发式搜索的适用边界</h3>
+      <p>
+        如果不依赖梯度，能否直接把 $\mathcal{L}(s)$ 当作黑盒函数求解？答案取决于<strong>优化变量的维度</strong>：
+      </p>
+      <ul>
+        <li><strong>一维单变量搜索（极为实用）</strong>：当待求量仅是一个标量 scale $s$（如 per-tensor / per-channel 校准）时，一维网格搜索（Grid Search MinMSE，例如在 $[0.5 s_{\max}, 1.0 s_{\max}]$ 均匀采 100 个点）或黄金分割 / Brent 搜索只需毫秒级即可找到接近全局最优的截断阈值，被广泛用于 GPTQ、AWQ、TensorRT 等工业 PTQ 工具链。</li>
+        <li><strong>高维启发式搜索（遗传算法、模拟退火、蚁群算法）</strong>：一旦拓展到整网成千上万个通道的联合 scale、混合精度分配或变换矩阵 $T \in \mathbb{R}^{4096 \times 4096}$，黑盒搜索立刻撞上维度灾难——虽然理论上在无限时间下具备概率收敛性，但搜索代价完全不可接受。</li>
+      </ul>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>优化方法</th>
+              <th>适用函数类</th>
+              <th>理论收敛速率 / 保证</th>
+              <th>在模型量化中的真实定位</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>光滑梯度下降（GD）</strong></td>
+              <td>$L$-光滑凸函数</td>
+              <td>$O(1/T)$（强凸达线性 $O(\rho^T)$）</td>
+              <td>无法直接用于含 <code>round</code> 的单点量化函数；仅适用于第 3 节期望松弛后的连续积分目标。</td>
+            </tr>
+            <tr>
+              <td><strong>次梯度法（Subgradient）</strong></td>
+              <td>凸但非光滑（如 $|x|$）</td>
+              <td><strong>$O(1/\sqrt{T})$</strong>（慢一个量级）</td>
+              <td>严格要求凸性（支撑超平面存在）；对非凸不连续阶梯量化函数不适用。</td>
+            </tr>
+            <tr>
+              <td><strong>直通估计器（STE）</strong></td>
+              <td>非凸阶梯（QAT 启发式）</td>
+              <td>无严格凸收敛保证（经验有效）</td>
+              <td>反向传播覆盖导数为 $\mathbb{I}(|x| \le c)$，是 QAT / LSQ 端到端微调的工程基石。</td>
+            </tr>
+            <tr>
+              <td><strong>无梯度搜索（网格 / GA / SA）</strong></td>
+              <td>任意黑盒函数</td>
+              <td>1D 极快；高维指数爆炸</td>
+              <td>1D 网格 MinMSE 是 PTQ 逐层校准利器；高维 GA/SA 仅能用于离线超参搜索。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        由此引出整堂课最核心的方法论转折：<strong>直接对单张离散矩阵硬解是死路一条；我们必须借助概率论，把不可导的离散单点问题“松弛”为可导的连续积分问题！</strong>
+      </p>
+
+      <!-- ======================== SECTION 3 ======================== -->
+      <h2 id="sec-expectation"><span class="sec-num">03</span> 核心方法论：概率期望松弛与最优 Scale 闭式推导</h2>
+
+      <h3>3.1 从单点锯齿到光滑连续：概率期望松弛（Expectation Relaxation）</h3>
+      <p>
+        为什么面对具体矩阵 $R$ 时，$\sum_{i,j} (R_{ij} - Q(R_{ij}; s))^2$ 处处锯齿？因为求和是在有限个离散狄拉克脉冲点 $\sum \delta(x - R_{ij})$ 上进行的；每当某个 $R_{ij}$ 越过取整阈值，函数值就跳变一次。
+      </p>
+      <p>
+        现在我们做一次极具威力的数学抽象：不再死盯某个具体矩阵的固定数值，而是把矩阵中的元素视为从某个连续概率密度函数 $p(x)$ 中独立采样的随机变量 $X \sim p(x)$，转而最小化<strong>期望量化均方误差（Expected Quantization MSE）</strong>：
+      </p>
+      $$\min_{s \gt 0}\; \mathcal{L}(s) = \mathbb{E}_{X \sim p}\!\left[(X - Q(X; s))^2\right] = \int_{-\infty}^{+\infty} (x - Q(x; s))^2\, p(x)\,dx$$
+      <p>
+        奇迹就在这一步发生：尽管被积函数内部的 $Q(x; s)$ 依然是阶梯状间断的，但当我们在连续测度 $p(x)\,dx$ 下对整个实轴积分时，单个间断点测度为零，积分限随参数 $s$ 连续平滑移动——<strong>$\mathcal{L}(s)$ 瞬间变成了一个关于 $s$ 无限次可微的光滑连续函数！</strong>我们可以畅通无阻地求导、求驻点，甚至解出闭式近似公式。
+      </p>
+
+      <div class="callout callout-math">
+        <div class="callout-title">解答课堂追问：期望意义下的最优 $s^*$ 对单张具体矩阵等价最优吗？</div>
+        <p>
+          <strong>并不严格等价，但具有决定性的统计指导意义。</strong>这正是统计学中<strong>总体风险（Population Risk）</strong>与<strong>经验风险（Empirical Risk）</strong>的关系：单张具体矩阵可能因为有限样本涨落或极端异常值，其经验最优 scale 偏离理论值；但理论解 $c^* \approx 3.92\sigma$（INT8）揭示了量化误差随位宽、方差和截断阈值演化的普适解析规律，并在工程中为单张矩阵的局部搜索提供了极佳的初始锚点。
+        </p>
+      </div>
+
+      <h3>3.2 为什么激活值趋近正态分布？中心极限定理与 LLM 离群值危机</h3>
+      <p>
+        为了算出上述积分，我们必须知道 $p(x)$ 长什么样。神经网络的核心计算是通用矩阵乘法（GEMM）$Y = A B$，其中输出激活矩阵 $Y$ 的任意一个元素为：
+      </p>
+      $$Y_{ij} = \sum_{k=1}^{K} A_{ik} B_{kj}$$
+      <p>
+        在大语言模型中，内积维度 $K$ 通常高达 $4096 \sim 16384$。在经过非线性激活函数（ReLU / SiLU / GELU）之前，各项乘积 $Z_k = A_{ik} B_{kj}$ 满足近似弱相关、均值与方差有限且无单项占据绝对主导（Lindeberg-Feller 条件）。根据<strong>中心极限定理（Central Limit Theorem, CLT）</strong>，大量近似独立随机变量之和标准化后必然依分布收敛于<strong>高斯（正态）分布</strong>：
+      </p>
+      $$Y_{ij} \;\xrightarrow{\;d\;}\; \mathcal{N}(\mu, \sigma^2)$$
+      <p>
+        至于神经网络的<strong>静态权重 $W$</strong>，尽管初始化（如 Kaiming / Xavier）常采用均匀分布或截断正态分布，且权重并非矩阵乘输出，但在大规模 SGD / AdamW 加上 Weight Decay（$L_2$ 正则化，对应高斯先验最大后验估计）训练收敛后，绝大多数层的权重经验分布同样呈现出零均值对称钟形（接近正态分布或尾部略重的拉普拉斯 / Student-$t$ 分布）。
+      </p>
+
+      <div class="callout callout-warn">
+        <div class="callout-title">业界重要补充：LLM 的通道级离群值（Channel-wise Outliers）打破了纯高斯假设！</div>
+        <p>
+          上述 CLT 推导在 CNN 和早期中小模型（如 ResNet、BERT）上极其吻合。然而 Dettmers et al.（<em>LLM.int8()</em>, NeurIPS 2022）与 Xiao et al.（<em>SmoothQuant</em>, ICML 2023）发现了一个颠覆性现象：<strong>一旦 Transformer 参数规模突破约 6.7B，激活张量中仅占 $0.1\% \sim 1\%$ 的少数固定特征通道，会在几乎所有 Token 上系统性涌现出幅度高达 $6.0 \sim 100\times \sigma$ 的极端离群尖峰（Emergent Outliers）！</strong>
+        </p>
+        <p>
+          其根本原因在于残差流（Residual Stream）跨层累积、Attention Sink 现象以及 LayerNorm/RMSNorm 缩放权重 $\gamma$ 的逐通道放大，使得不同通道的方差相差上百倍——各通道之间不再同分布（Non-i.i.d.）。若直接对整个激活矩阵套用单高斯公式 $c^* \approx 3.92\sigma$，这些携带着关键语义信息的离群通道会被暴力剪断，导致模型困惑度（PPL）瞬间崩塌。<strong>这正是第 5 节 SmoothQuant 与 QuaRot / SpinQuant 旋转量化诞生的根本动机！</strong>
+        </p>
+      </div>
+
+      <h3>3.3 期望量化误差的精确闭式推导与最优截断阈值 $c^*$</h3>
+      <p>
+        现在假设零均值正态随机变量 $X \sim \mathcal{N}(0, \sigma^2)$，采用对称 $b$-bit 均匀量化，整数峰值 $q_{\max} = 2^{b-1} - 1$，截断阈值 $c = q_{\max} s$（即步长 $s = c / q_{\max}$）。将实轴切分为内部的<strong>量化区 $[-c, c]$</strong> 与两侧的<strong>饱和截断区 $(-\infty, -c) \cup (c, +\infty)$</strong>，利用偶函数对称性，期望 MSE 精确分解为两项之和：
+      </p>
+      $$\mathcal{L}(c) = \mathbb{E}\!\left[(X - Q(X; s))^2\right] = \underbrace{\int_{-c}^{c} (x - Q(x; s))^2\, p(x)\,dx}_{\text{舍入误差 (Rounding Error)} \;\approx\; \frac{s^2}{12}\operatorname{erf}\left(\frac{c}{\sqrt{2}\sigma}\right)} \;+\; \underbrace{2\int_{c}^{\infty} (x - c)^2\, p(x)\,dx}_{\text{截断误差 (Clipping Error)}}$$
+      <p>
+        这里呈现出一个极其优美的物理权衡（Trade-off）：
+      </p>
+      <ul>
+        <li>若把截断阈值 $c$ 设得<strong>太大</strong>，几乎没有元素会被截断（第二项趋近 $0$），但步长 $s = c/q_{\max}$ 随之变宽，所有落在区间内的海量数据都要承受按 $c^2$ 二次方增长的<strong>舍入误差</strong> $\frac{c^2}{12 q_{\max}^2}$；</li>
+        <li>若把截断阈值 $c$ 设得<strong>太小</strong>，核心区步长很细密，但大量尾部数据被硬截断在 $\pm c$，<strong>截断误差</strong>随高斯尾部急剧飙升！</li>
+      </ul>
+
+      <details class="derivation">
+        <summary>完整数学推导：舍入方差 $s^2/12$、高斯尾部 $\operatorname{erfc}$ 闭式积分与最优 $c^*$ 超越方程</summary>
+        <div class="deriv-body">
+          <p><strong>第一步：推导内部舍入误差 $\mathcal{E}_{\text{round}}(c)$（高分辨率假设）</strong></p>
+          <p>
+            将区间 $[-c, c]$ 拆分为 $2q_{\max} + 1$ 个宽度为 $s$ 的量化格 $I_k = [ks - \frac{s}{2}, ks + \frac{s}{2}]$。当步长 $s$ 相对分布尺度 $\sigma$ 较小时，概率密度 $p(x)$ 在单个窄区间 $I_k$ 内近似恒等于 $p(ks)$。记局部舍入误差 $e = x - ks \in [-\frac{s}{2}, \frac{s}{2}]$，则该格贡献的积分近似为：
+          </p>
+          $$\int_{ks - s/2}^{ks + s/2} (x - ks)^2 p(x)\,dx \;\approx\; p(ks) \int_{-s/2}^{s/2} e^2\,de = p(ks) \cdot \left[\frac{e^3}{3}\right]_{-s/2}^{s/2} = p(ks) \cdot \frac{s^3}{12} = \frac{s^2}{12} \cdot \big(p(ks) s\big)$$
+          <p>
+            对所有内部格求和，黎曼和 $\sum_k p(ks) s \approx \int_{-c}^{c} p(x)\,dx = \operatorname{erf}\!\left(\frac{c}{\sqrt{2}\sigma}\right)$，故得：
+          </p>
+          $$\mathcal{E}_{\text{round}}(c) \approx \frac{s^2}{12}\operatorname{erf}\!\left(\frac{c}{\sqrt{2}\sigma}\right) = \frac{c^2}{12\,q_{\max}^2}\operatorname{erf}\!\left(\frac{c}{\sqrt{2}\sigma}\right)$$
+          <p>（注：当 $c \ge 3\sigma$ 时，$\operatorname{erf}(c/\sqrt{2}\sigma) \gt 0.997$，因此工程上常简写为 $\mathcal{E}_{\text{round}} \approx \frac{s^2}{12}$。）</p>
+
+          <p><strong>第二步：推导高斯尾部截断误差 $\mathcal{E}_{\text{clip}}(c)$ 的精确闭式解</strong></p>
+          <p>
+            做无量纲变量代换 $z = x / \sigma$，令归一化截断阈值 $\alpha = c / \sigma \gt 0$，标准正态密度 $\phi(z) = \frac{1}{\sqrt{2\pi}} e^{-z^2/2}$。利用关键微分恒等式 $\phi'(z) = -z\phi(z)$ 与互补误差函数定义 $\operatorname{erfc}(u) = \frac{2}{\sqrt{\pi}}\int_u^{\infty} e^{-t^2}\,dt$，分别计算三个标准高斯尾部积分：
+          </p>
+          $$\int_{\alpha}^{\infty} \phi(z)\,dz = \frac{1}{2}\operatorname{erfc}\!\left(\frac{\alpha}{\sqrt{2}}\right)$$
+          $$\int_{\alpha}^{\infty} z\,\phi(z)\,dz = \Big[-\phi(z)\Big]_{\alpha}^{\infty} = \phi(\alpha)$$
+          $$\int_{\alpha}^{\infty} z^2\phi(z)\,dz = \Big[-z\,\phi(z)\Big]_{\alpha}^{\infty} + \int_{\alpha}^{\infty} \phi(z)\,dz = \alpha\,\phi(\alpha) + \frac{1}{2}\operatorname{erfc}\!\left(\frac{\alpha}{\sqrt{2}}\right)$$
+          <p>展开两侧尾部截断积分 $\mathcal{E}_{\text{clip}}(\alpha) = 2\sigma^2 \int_{\alpha}^{\infty} (z^2 - 2\alpha z + \alpha^2)\,\phi(z)\,dz$，将上述三式代入并合并同类项：</p>
+          $$\begin{aligned}
+          \mathcal{E}_{\text{clip}}(\alpha) &= 2\sigma^2 \left[\alpha\phi(\alpha) + \frac{1}{2}\operatorname{erfc}\!\left(\frac{\alpha}{\sqrt{2}}\right) - 2\alpha\phi(\alpha) + \frac{\alpha^2}{2}\operatorname{erfc}\!\left(\frac{\alpha}{\sqrt{2}}\right)\right] \\
+          &= \sigma^2 \left[(1 + \alpha^2)\operatorname{erfc}\!\left(\frac{\alpha}{\sqrt{2}}\right) - 2\alpha\,\phi(\alpha)\right]
+          \end{aligned}$$
+          <p>这就是课堂上提到“形式有点长、含超越函数 $\operatorname{erfc}$”的<strong>完全精确闭式截断误差公式</strong>！</p>
+
+          <p><strong>第三步：对 $\alpha$ 求一阶导数，建立最优阈值超越方程</strong></p>
+          <p>
+            利用 $\frac{d}{d\alpha}\operatorname{erfc}\!\left(\frac{\alpha}{\sqrt{2}}\right) = -2\phi(\alpha)$ 与 $\phi'(\alpha) = -\alpha\phi(\alpha)$，化简截断项导数（所有高阶项神奇消去！）：
+          </p>
+          $$\frac{d}{d\alpha}\mathcal{E}_{\text{clip}}(\alpha) = \sigma^2 \Big[2\alpha\operatorname{erfc}\!\left(\frac{\alpha}{\sqrt{2}}\right) - 2(1+\alpha^2)\phi(\alpha) - 2\phi(\alpha) + 2\alpha^2\phi(\alpha)\Big] = 2\sigma^2 \left[\alpha\operatorname{erfc}\!\left(\frac{\alpha}{\sqrt{2}}\right) - 2\phi(\alpha)\right]$$
+          <p>
+            将其与舍入项导数 $\frac{d}{d\alpha}\mathcal{E}_{\text{round}}(\alpha) = \frac{\sigma^2}{6 q_{\max}^2}\big[\alpha\operatorname{erf}\!\left(\frac{\alpha}{\sqrt{2}}\right) + \alpha^2\phi(\alpha)\big]$ 相加令其等于 $0$，即得决定最优归一化截断阈值 $\alpha^* = c^*/\sigma$ 的驻点超越方程：
+          </p>
+          $$\frac{\alpha}{6\,q_{\max}^2}\left[\operatorname{erf}\!\left(\frac{\alpha}{\sqrt{2}}\right) + \alpha\,\phi(\alpha)\right] = 4\phi(\alpha) - 2\alpha\operatorname{erfc}\!\left(\frac{\alpha}{\sqrt{2}}\right)$$
+          <p>
+            用牛顿法或二分法求解该单调超越方程（亦可用渐近展开近似，如 Banner et al. <em>ACIQ</em>, NeurIPS 2019），即可一步锁定任意位宽下的全局最优 $c^*$ 与 $s^* = c^*/q_{\max}$！
+          </p>
+        </div>
+      </details>
+
+      <p>
+        求解上述超越方程（并与离散阶梯直接数值积分交叉校验，精度一致至小数点后两位），得到标准正态分布 $X \sim \mathcal{N}(0, \sigma^2)$ 在各常用对称位宽下的全局最优截断阈值与性能指标：
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>量化位宽</th>
+              <th>整数峰值 $q_{\max}$</th>
+              <th>最优截断阈值 $c^*/\sigma$</th>
+              <th>最优步长 $s^*/\sigma$</th>
+              <th>最小归一化 MSE ($\mathcal{L}/\sigma^2$)</th>
+              <th>理论最优 SQNR</th>
+              <th>尾部截断概率 $P(|X|\gt c^*)$</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>INT8</strong>（对称 255 级）</td>
+              <td>$127$</td>
+              <td><strong>$3.92\sigma$</strong><br/><span style="font-size:12px;color:var(--text-muted)">(ACIQ 渐近 $\approx 3.89\sigma$，口诀 $4\sigma$)</span></td>
+              <td>$0.03087$</td>
+              <td>$8.83 \times 10^{-5}$</td>
+              <td><strong>$40.54\text{ dB}$</strong></td>
+              <td>$0.0088\%$（万分之 0.9）</td>
+            </tr>
+            <tr>
+              <td><strong>INT6</strong>（对称 63 级）</td>
+              <td>$31$</td>
+              <td><strong>$3.27\sigma$</strong></td>
+              <td>$0.10549$</td>
+              <td>$1.07 \times 10^{-3}$</td>
+              <td><strong>$29.71\text{ dB}$</strong></td>
+              <td>$0.1075\%$（千分之 1.1）</td>
+            </tr>
+            <tr>
+              <td><strong>INT4</strong>（对称 15 级）</td>
+              <td>$7$</td>
+              <td><strong>$2.47\sigma$</strong><br/><span style="font-size:12px;color:var(--text-muted)">(16 级非对称约 $2.51\sigma$)</span></td>
+              <td>$0.35340$</td>
+              <td>$1.29 \times 10^{-2}$</td>
+              <td><strong>$18.90\text{ dB}$</strong></td>
+              <td><strong>$1.34\%$</strong>（必须主动弃尾！）</td>
+            </tr>
+            <tr>
+              <td><strong>INT3</strong>（对称 7 级）</td>
+              <td>$3$</td>
+              <td><strong>$1.95\sigma$</strong></td>
+              <td>$0.65092$</td>
+              <td>$4.68 \times 10^{-2}$</td>
+              <td><strong>$13.30\text{ dB}$</strong></td>
+              <td><strong>$5.08\%$</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout callout-ok">
+        <div class="callout-title">直觉升华：为什么低比特量化必须“更狠心地剪掉尾部”？</div>
+        <p>
+          对比 INT8（$c^* \approx 3.92\sigma$）与 INT4（$c^* \approx 2.47\sigma$）：位宽每减少 $1$ bit，刻度总数减半，舍入误差系数 $\frac{1}{12 q_{\max}^2}$ 暴涨约 $4\times$！在 INT4 仅有 $15$ 个离散电平的极端稀缺预算下，如果仍然执着于覆盖 $4\sigma$ 尾部，主体区间就会稀疏到崩溃（总 MSE 恶化 $2.11\times$）。<strong>因此低比特量化的核心智慧是主动牺牲 $1\% \sim 5\%$ 的尾部截断误差，换取中心高密区域更精细的舍入分辨率！</strong>
+        </p>
+      </div>
+
+      <!-- Interactive Lab 1: Gaussian Quantization MSE Optimal Scale Explorer -->
+      <div class="widget-card" id="lab1">
+        <div class="widget-header">
+          <div class="widget-title">交互实验 1：高斯分布量化误差（舍入 + 截断）最优 Scale 探索器</div>
+          <span class="widget-badge">实时闭式积分 · Retina Canvas</span>
+        </div>
+        <p style="font-size:14px;color:var(--text-secondary);margin-bottom:10px;">
+          切换对称量化位宽并拖动截断阈值 $c/\sigma$，直观观察<strong>总 MSE = 舍入误差 + 截断误差</strong>的对数 U 形曲线，以及下方正态分布被截断的尾部阴影与网格密度如何联动变化。
+        </p>
+        <div class="btn-group" id="lab1Bits">
+          <button class="w-btn" data-qmax="7" data-label="INT4">INT4 (qmax=7)</button>
+          <button class="w-btn" data-qmax="31" data-label="INT6">INT6 (qmax=31)</button>
+          <button class="w-btn active" data-qmax="127" data-label="INT8">INT8 (qmax=127)</button>
+          <button class="w-btn" id="lab1SnapOpt" style="margin-left:auto;">🎯 一键跳至理论最优 c*</button>
+        </div>
+        <div class="controls-grid">
+          <div class="control-item">
+            <div class="control-label">
+              <span>截断阈值 c / σ（对应步长 s = c / qmax）</span>
+              <span class="control-val" id="lab1CVal">3.92 σ</span>
+            </div>
+            <input type="range" id="lab1CSlider" min="1.00" max="6.00" step="0.01" value="3.92" />
+          </div>
+        </div>
+        <canvas id="lab1Canvas" class="lab-canvas" height="340"></canvas>
+        <div class="metrics-row">
+          <div class="metric-box"><div class="metric-label">总归一化 MSE</div><div class="metric-num" id="lab1Mse">-</div></div>
+          <div class="metric-box"><div class="metric-label">舍入 / 截断占比</div><div class="metric-num" id="lab1Split" style="font-size:14.5px;">-</div></div>
+          <div class="metric-box"><div class="metric-label">理论 SQNR</div><div class="metric-num" id="lab1Sqnr">-</div></div>
+          <div class="metric-box"><div class="metric-label">尾部截断概率</div><div class="metric-num" id="lab1Tail">-</div></div>
+        </div>
+      </div>
+
+      <!-- ======================== SECTION 4 ======================== -->
+      <h2 id="sec-group-evt"><span class="sec-num">04</span> 分组量化与高斯极值期望——重大数学纠偏</h2>
+
+      <h3>4.1 从 Per-Tensor 到 Per-Group（分组量化）的工程演进</h3>
+      <p>
+        在真实大模型推理中，针对每个矩阵精确搜索最优截断阈值仍有额外校准成本；许多在线动态量化或超低比特权重量化方案（如 GPTQ、AWQ、GGUF、MXFP4）选择更直接的 <strong>Min-Max 缩放</strong>：$s = \frac{\max_i |X_i|}{q_{\max}}$（不丢弃任何元素，截断误差恒为 $0$）。
+      </p>
+      <p>
+        但若对一整张 $4096 \times 4096$ 的大矩阵只用一个全局 scale，哪怕只有寥寥几个离群大值，就会把整个矩阵的步长 $s$ 拉得极大。解决方案便是<strong>分组量化（Per-Group / Per-Block Quantization）</strong>：沿着归约维度（输入通道维度）将一行权重切分成长度为 $G$（<code>group_size</code>，典型取 $32, 64, 128$）的连续小组，每组各自计算并存储独立的 Min-Max scale $s_g$。
+      </p>
+      <p>
+        这立刻引出了一个极美的概率统计问题：<strong>给定 $G$ 个独立同分布正态随机变量 $X_1, \dots, X_G \stackrel{\text{i.i.d.}}{\sim} \mathcal{N}(0, \sigma^2)$，该分组最大绝对值 $M_G = \max_{1 \le i \le G} |X_i|$ 的数学期望随组大小 $G$ 如何增长？</strong>
+      </p>
+
+      <h3>4.2 关键数学纠偏 2：高斯极值期望是 $\sqrt{2\ln(2G)}$，绝非 $\sqrt{G}$！</h3>
+
+      <div class="callout callout-correction">
+        <div class="callout-title">关键数学纠偏 2：$\mathbb{E}\!\left[\max_{1 \le i \le G} |X_i|\right]$ 随 $\sqrt{2\ln(2G)}$ 极缓慢增长，而非 $\sqrt{G}$！</div>
+        <p>
+          <strong>课堂口误</strong>：老师在课堂上凭记忆表示 $G$ 个正态变量最大值的数学期望“正比于 $\sqrt{\text{group\_size}}$（即 $G^{1/2}$ 量级）”。
+        </p>
+        <p>
+          <strong>为什么 $\sqrt{G}$ 必然错误？</strong>做一次量级直觉检验即可立判：若按 $\sigma\sqrt{G}$ 增长，一个长度为 $G = 4096$ 的标准正态向量的期望最大值将是 $\sqrt{4096}\,\sigma = 64\sigma$！然而单个标准正态变量超过 $64\sigma$ 的概率低至 $\sim e^{-64^2/2} = e^{-2048} \approx 10^{-890}$，在全宇宙粒子总数内都绝无可能出现！实际上，$\sqrt{G}$ 是 $G$ 个独立变量<strong>之和的标准差（或向量的 $L_2$ 范数）</strong>量级，而不是<strong>最大值（$L_\infty$ 范数）</strong>的量级！
+        </p>
+        <p>
+          <strong>极值理论（Extreme Value Theory）的严格答案</strong>：对于独立同分布高斯变量 $X_1, \dots, X_G \sim \mathcal{N}(0, \sigma^2)$，最大幅值的精确期望与非渐近上界为：
+        </p>
+        $$\mathbb{E}\!\left[\max_{1 \le i \le G} |X_i|\right] = \int_{0}^{\infty} \left(1 - \left[\operatorname{erf}\!\left(\frac{x}{\sqrt{2}\sigma}\right)\right]^G\right) dx \;\le\; \sigma\sqrt{2\ln(2G)}$$
+        <p>
+          且当 $G \to \infty$ 时，精确期望与 $\sigma\sqrt{2\ln(2G)}$ 的比值渐近趋近于 $1$——它是极其缓慢的<strong>对数平方根增长</strong>！
+        </p>
+      </div>
+
+      <details class="derivation">
+        <summary>严格双路径推导：精确生存函数积分 + 三行 Jensen 不等式直出 $\sigma\sqrt{2\ln(2G)}$ 上界</summary>
+        <div class="deriv-body">
+          <p><strong>路径一：次序统计量与非负随机变量生存函数恒等式（精确公式）</strong></p>
+          <p>
+            记 $Y_i = |X_i| \ge 0$，$M_G = \max_{1 \le i \le G} Y_i$。单个折叠正态变量的累计分布函数（CDF）为：
+          </p>
+          $$F_{|X|}(x) = \mathbb{P}(|X_i| \le x) = \int_{-x}^{x} \frac{1}{\sqrt{2\pi}\sigma} e^{-t^2/(2\sigma^2)}\,dt = \operatorname{erf}\!\left(\frac{x}{\sqrt{2}\sigma}\right), \quad x \ge 0$$
+          <p>
+            由独立性，$M_G \le x$ 当且仅当全部 $G$ 个变量同时 $\le x$，因此 $M_G$ 的精确 CDF 为 $F_{M_G}(x) = \big[\operatorname{erf}\!\left(\frac{x}{\sqrt{2}\sigma}\right)\big]^G$，其密度函数（即课堂上写的“一个取最大、其余 $G-1$ 个更小”）为 $f_{M_G}(x) = G \cdot \big[F_{|X|}(x)\big]^{G-1} f_{|X|}(x)$。利用非负随机变量期望的尾部积分恒等式（分部积分即得）：
+          </p>
+          $$\mathbb{E}[M_G] = \int_0^{\infty} x\, f_{M_G}(x)\,dx = \int_0^{\infty} \big(1 - F_{M_G}(x)\big)\,dx = \int_0^{\infty} \left(1 - \left[\operatorname{erf}\!\left(\frac{x}{\sqrt{2}\sigma}\right)\right]^G\right) dx$$
+
+          <p><strong>路径二：三行神级证明——Jensen 不等式 + 高斯矩母函数（MGF）直接推得闭式上界</strong></p>
+          <p>
+            对于任意参数 $t \gt 0$，函数 $u \mapsto e^{tu}$ 严格凸，应用 Jensen 不等式与最大值不超过总和的放缩：
+          </p>
+          $$\exp\!\big(t\,\mathbb{E}[M_G]\big) \;\le\; \mathbb{E}\!\left[e^{t M_G}\right] = \mathbb{E}\!\left[\max_{1 \le i \le G} e^{t|X_i|}\right] \;\le\; \sum_{i=1}^G \mathbb{E}\!\left[e^{t|X_i|}\right]$$
+          <p>
+            注意到 $e^{t|X_i|} \le e^{tX_i} + e^{-tX_i}$，而高斯随机变量的矩母函数精确等于 $\mathbb{E}[e^{\pm t X_i}] = e^{t^2 \sigma^2 / 2}$，故：
+          </p>
+          $$\exp\!\big(t\,\mathbb{E}[M_G]\big) \;\le\; 2G\, e^{t^2 \sigma^2 / 2} \;\implies\; \mathbb{E}[M_G] \;\le\; \frac{\ln(2G)}{t} + \frac{t\sigma^2}{2}, \quad \forall t \gt 0$$
+          <p>
+            对右侧关于 $t \gt 0$ 求最小值（由均值不等式，取 $t^* = \frac{\sqrt{2\ln(2G)}}{\sigma}$ 使两项相等），立即证毕：
+          </p>
+          $$\mathbb{E}\!\left[\max_{1 \le i \le G} |X_i|\right] \;\le\; \sigma\sqrt{2\ln(2G)}$$
+          <p>（注：该上界甚至<strong>不要求 $X_1, \dots, X_G$ 相互独立</strong>！只要每个边缘分布是 $\sigma$-亚高斯的，不等式依然无条件成立，因此对相关性较强的神经网络权重通道同样有效！）</p>
+        </div>
+      </details>
+
+      <h3>4.3 为什么 <code>group_size = 128</code> 是 W4A16 的工业界黄金折中点？</h3>
+      <p>
+        下面将精确数值积分结果、Jensen 上界与课堂误记的 $\sqrt{G}$ 列在同一张表里，并同时统计 W4A16 权重量化中每组存储一个 <code>FP16</code> scale 所带来的均摊比特开销（$16 / G\text{ bit/weight}$）：
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>分组大小 $G$</th>
+              <th>精确 $\mathbb{E}[\max |X_i|]$</th>
+              <th>Jensen 上界 $\sigma\sqrt{2\ln(2G)}$</th>
+              <th>错误估计 $\sigma\sqrt{G}$</th>
+              <th>相比 $G=4096$ 舍入 MSE 缩减</th>
+              <th>W4A16 额外 Scale 开销（FP16）</th>
+              <th>有效位宽 (bpw)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>$G = 32$</strong></td>
+              <td><strong>$2.35\sigma$</strong></td>
+              <td>$2.88\sigma$</td>
+              <td><span style="color:var(--accent);text-decoration:line-through;">$5.66\sigma$</span></td>
+              <td>$2.62\times$</td>
+              <td>$+0.500\text{ bit}$</td>
+              <td>$4.50\text{ bit}$</td>
+            </tr>
+            <tr>
+              <td><strong>$G = 64$</strong></td>
+              <td><strong>$2.60\sigma$</strong></td>
+              <td>$3.12\sigma$</td>
+              <td><span style="color:var(--accent);text-decoration:line-through;">$8.00\sigma$</span></td>
+              <td>$2.14\times$</td>
+              <td>$+0.250\text{ bit}$</td>
+              <td>$4.25\text{ bit}$</td>
+            </tr>
+            <tr style="background:color-mix(in srgb, var(--accent-soft) 55%, transparent);">
+              <td><strong>$G = 128$ ★</strong></td>
+              <td><strong>$2.83\sigma$</strong></td>
+              <td>$3.33\sigma$</td>
+              <td><span style="color:var(--accent);text-decoration:line-through;">$11.31\sigma$</span></td>
+              <td><strong>$1.81\times$</strong></td>
+              <td><strong>$+0.125\text{ bit}$</strong></td>
+              <td><strong>$4.125\text{ bit}$</strong></td>
+            </tr>
+            <tr>
+              <td>$G = 256$</td>
+              <td>$3.04\sigma$</td>
+              <td>$3.53\sigma$</td>
+              <td><span style="color:var(--accent);text-decoration:line-through;">$16.00\sigma$</span></td>
+              <td>$1.56\times$</td>
+              <td>$+0.0625\text{ bit}$</td>
+              <td>$4.06\text{ bit}$</td>
+            </tr>
+            <tr>
+              <td>$G = 1024$</td>
+              <td>$3.44\sigma$</td>
+              <td>$3.91\sigma$</td>
+              <td><span style="color:var(--accent);text-decoration:line-through;">$32.00\sigma$</span></td>
+              <td>$1.22\times$</td>
+              <td>$+0.0156\text{ bit}$</td>
+              <td>$4.02\text{ bit}$</td>
+            </tr>
+            <tr>
+              <td>$G = 4096$ (Per-Ch)</td>
+              <td>$3.80\sigma$</td>
+              <td>$4.25\sigma$</td>
+              <td><span style="color:var(--accent);text-decoration:line-through;">$64.00\sigma$</span></td>
+              <td>$1.00\times$ (基准)</td>
+              <td>$+0.0039\text{ bit}$</td>
+              <td>$4.00\text{ bit}$</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p style="font-size:13.5px;color:var(--text-muted);margin-top:-10px;">
+        注：由于期望舍入均方误差 $\mathbb{E}[s^2]/12 \propto \mathbb{E}[M_G^2]$，若严格按均方根 $\sqrt{\mathbb{E}[M_G^2]} = \sqrt{\int_0^\infty 2x(1 - [\operatorname{erf}(x/\sqrt{2}\sigma)]^G)\,dx}$ 计算，$G=32, 128, 4096$ 分别对应 $2.39\sigma, 2.85\sigma, 3.81\sigma$，舍入 MSE 缩减比（$G=4096 \to 128$）为 $(3.815/2.855)^2 = 1.79\times$，与上表基于 $\mathbb{E}[M_G]$ 估算的 $1.81\times$ 高度吻合。
+      </p>
+
+      <div class="callout callout-intuition">
+        <div class="callout-title">跨节串联：极值理论与第 3 节最优截断阈值 $c^*$ 的惊人巧合！</div>
+        <p>
+          回头看第 3 节的结论：INT4 对称量化的理论 MSE 最优截断阈值是 <strong>$c^* \approx 2.47\sigma$</strong>！
+        </p>
+        <ul>
+          <li>当采用 Per-Channel（$G = 4096$）做 Min-Max 时，期望峰值高达 $3.80\sigma$，远超 $2.47\sigma$，导致舍入方差被平白放大 $(3.80/2.47)^2 \approx 2.37\times$；</li>
+          <li>把矩阵切分到 <strong><code>group_size = 128</code></strong> 时，哪怕完全不做复杂的截断搜索，朴素 Min-Max 的期望峰值就自然回落到 <strong>$2.83\sigma$</strong>（极度贴近 INT4 理论最优点），舍入误差直接下降近一半，且额外存储开销仅 $0.125\text{ bit/weight}$（几乎白嫖），反量化 Kernel 也完美对齐 GPU Warp 访存粒度！</li>
+          <li>如果继续压到 $G = 32$，期望峰值仅从 $2.83\sigma$ 微降至 $2.35\sigma$（边际收益极小），但 <code>FP16</code> scale 元数据却暴涨 $4\times$ 到 $+0.5\text{ bpw}$——除非像 <strong>MXFP4</strong> 那样将组 scale 压缩成 8-bit 纯指数 <code>E8M0</code>（开销降回 $8/32 = 0.25\text{ bpw}$），否则 $G = 128$ 就是不可撼动的帕累托甜点！</li>
+        </ul>
+      </div>
+
+      <!-- ======================== SECTION 5 ======================== -->
+      <h2 id="sec-lie-group"><span class="sec-num">05</span> 等价变换降误差：从 SmoothQuant 到正交旋转与李群流形优化</h2>
+
+      <h3>5.1 恒等变换插入与一般可逆矩阵约束之困</h3>
+      <p>
+        除了被动地调优 scale 与切分组，量化界还有一套更具想象力的“主动改命”哲学：<strong>在不改变神经网络全精度数学输出的前提下，对相邻矩阵施加一对互逆的线性变换，把难以量化的病态分布塑造成易于量化的平滑分布！</strong>
+      </p>
+      <p>
+        考虑线性层乘积（或忽略非线性时的连续两层）$Y = X W_1 W_2$。插入任意可逆矩阵 $T \in GL(n, \mathbb{R})$ 及其逆矩阵 $T^{-1}$：
+      </p>
+      $$Y = X W_1 W_2 = (X T)(T^{-1} W_1) W_2 \qquad \text{或相邻权重}\qquad W_2 W_1 = (W_2 T)(T^{-1} W_1)$$
+      <p>
+        全精度下结果分毫不差，但量化算子 $Q(\cdot)$ 是非线性的，因此一般有 $Q(X T)\,Q(T^{-1} W_1) \ne Q(X)\,Q(W_1)$！我们梦想求解：
+      </p>
+      $$\min_{T \in GL(n, \mathbb{R})}\; \big\| Q(X T)\,Q(T^{-1} W_1) - X W_1 \big\|_F^2$$
+      <p>
+        然而，如何约束一个无限制矩阵 $T$ 在优化过程中“始终可逆且数值稳定”？一般线性群 $GL(n, \mathbb{R}) = \{T \mid \det T \ne 0\}$ 是一个<strong>非紧开集</strong>，没有任何自带边界防止梯度把 $T$ 推向奇异面 $\det T = 0$；一旦 $T$ 的最小奇异值趋近于 $0$（条件数 $\kappa(T) \to \infty$），$T^{-1}$ 就会数值爆炸，彻底摧毁另一侧的量化精度。
+      </p>
+      <p>
+        现代大模型量化算法的演进史，本质上就是人类不断寻找<strong>“天生可逆、求逆极廉价、且能最大程度削平离群值”的子矩阵群</strong>的历史：从<strong>正对角群（DFQ / SmoothQuant）</strong>跃迁至<strong>正交旋转群 $SO(n)$（QuaRot / SpinQuant）</strong>！
+      </p>
+
+      <h3>5.2 关键厘清：DFQ（跨层均衡）vs SmoothQuant &amp; 浴盆损失曲线</h3>
+      <p>
+        课堂讨论中，同学敏锐地追问了一个核心问题：<em>“既然激活 $X$ 在推理前是动态未知的，SmoothQuant 究竟是在均衡两层静态权重 $W_1, W_2$，还是在均衡激活 $X$ 与权重 $W$？”</em> 这里给出彻底厘清：
+      </p>
+
+      <div class="card-grid">
+        <div class="mini-card">
+          <h4>1. DFQ / Cross-Layer Equalization (ICCV 2019)</h4>
+          <p style="font-size:14px;color:var(--text-secondary);">
+            作用于相邻两层<strong>静态权重之间</strong>：$W_2 \operatorname{diag}(d) \cdot \operatorname{diag}(d)^{-1} W_1$（借助 ReLU 的正齐次性 $\operatorname{ReLU}(D^{-1}z) = D^{-1}\operatorname{ReLU}(z)$ 穿透激活函数）。无需任何校准数据（Data-Free），但对 LLM 中带有残差连接与 SiLU/GELU、且主要矛盾在<strong>激活离群值</strong>的 Transformer 收效甚微。
+          </p>
+        </div>
+        <div class="mini-card">
+          <h4>2. SmoothQuant (Xiao et al., ICML 2023)</h4>
+          <p style="font-size:14px;color:var(--text-secondary);">
+            直接作用于<strong>动态激活 $X$ 与静态权重 $W$ 之间</strong>：$Y = (X \operatorname{diag}(s)^{-1})(\operatorname{diag}(s) W)$！借助少量校准集统计各通道峰值 $\max(|X_j|)$，而推理时 $\operatorname{diag}(s)^{-1}$ 会被<strong>离线融合（Fuse）进前一层 RMSNorm / LayerNorm 的逐通道缩放权重 $\gamma$</strong> 中，实现零额外算子开销！
+          </p>
+        </div>
+      </div>
+
+      <p>
+        SmoothQuant 给出了简洁优雅的逐通道迁移解析式（迁移强度超参 $\alpha \in [0, 1]$，LLM 经典取 $\alpha = 0.5$）：
+      </p>
+      $$s_j = \frac{\max(|X_j|)^{\alpha}}{\max(|W_j|)^{1-\alpha}}, \qquad \hat{X} = X \operatorname{diag}(s)^{-1}, \qquad \hat{W} = \operatorname{diag}(s) W$$
+      <p>
+        <strong>直观算例</strong>：假设通道 $j$ 是激活离群通道，$\max(|X_j|) = 60$，而对应权重行非常平滑，$\max(|W_j|) = 0.5$。取 $\alpha = 0.5$ 得 $s_j = \sqrt{60 / 0.5} \approx 10.95$。变换后激活峰值骤降至 $60 / 10.95 \approx 5.48$，权重峰值温和升至 $0.5 \times 10.95 \approx 5.48$——激活和权重瞬间都变得温顺易量化，成功开启了无损 <strong>W8A8</strong> 时代！
+      </p>
+
+      <p>
+        <strong>为什么单通道缩放因子 $d_j$ 的量化损失曲线呈现“中间平坦、两侧陡峭发散”的浴盆（U 形）特征？</strong>
+        设张量采用整体（或按行）统一 scale，其取决于所有通道中的最大幅值：
+      </p>
+      <ul>
+        <li><strong>中间平底区</strong>：只要缩放后的第 $j$ 通道幅值 $d_j^{-1}|X_j|$ 与 $d_j|W_j|$ 都没有超过其他通道决定的全局最大峰值，变动 $d_j$ 几乎不改变两张矩阵的量化 scale，总误差曲线呈现平缓的“盆底平台”。</li>
+        <li><strong>右侧发散壁（$d_j \to \infty$）</strong>：$d_j |W_j|$ 冲破天花板成为权重矩阵的新主导峰值，强行拉大整张权重的步长 $s_W \propto d_j$（令舍入误差按 $d_j^2$ 飙升；而若保持 scale 固定，第 3.3 节已证截断尾部满足渐近关系 $\mathcal{E}_{\text{clip}}(\alpha) \sim \frac{4\sigma^2}{\alpha^3}\phi(\alpha) \propto e^{-\alpha^2/2}$，一旦通道方差放大，截断误差会随高斯尾部按超指数级剧烈引爆！）。</li>
+        <li><strong>左侧发散壁（$d_j \to 0^+$）</strong>：$d_j^{-1} |X_j|$ 反向冲破激活天花板，激活量化误差同样呈 $d_j^{-2}$ 或尾部超指数级发散。</li>
+      </ul>
+
+      <h3>5.3 从对角阵到正交旋转群 $SO(n)$：QuaRot 与 SpinQuant</h3>
+      <p>
+        对角矩阵 $\operatorname{diag}(s)$ 的本质只是“此消彼长的搬运工”：如果通道 $j$ 在激活和权重两头都极大，或者在多头注意力的 $Q K^\top$ 乘积中两边都有离群值，对角缩放便束手无策；即便把离群值缩到 $5.48$，对于仅有 15 个电平的 <strong>W4A4</strong> 而言仍嫌过高。
+      </p>
+      <p>
+        如何把集中在某单一坐标轴上的极端尖峰“凭空熨平”？答案是把变换矩阵 $T$ 从对角阵升级为<strong>正交矩阵 $Q \in O(n)$（或其连通子群——特殊正交旋转群 $SO(n)$）</strong>！正交矩阵满足 $Q^\top Q = I$，拥有三大无敌神性：
+      </p>
+      <ol>
+        <li><strong>天生绝对可逆、零求逆开销</strong>：$Q^{-1} = Q^\top$，条件数恒为 $\kappa(Q) = 1$，永不奇异崩溃！</li>
+        <li><strong>严格保欧氏范数与旋转不变性</strong>：$\|Qx\|_2 = \|x\|_2$，甚至可以无损穿透 Transformer 的 <code>RMSNorm</code> 层（因为 $\text{RMSNorm}(x Q) = \text{RMSNorm}(x) Q$，只要把原有的 $\gamma$ 先并入后续权重），从而把一个全局旋转矩阵 $Q$ 一路贯穿整个残差流并离线折叠进全部投影权重！</li>
+        <li><strong>高维离群值能量均摊（Incoherence Processing）</strong>：假设 $d$ 维激活向量 $x = (M, 0, \dots, 0)^\top$ 的全部能量集中在第 1 个离群通道（$L_\infty$ 峰值 $= M$）。将其乘以归一化 <strong>Walsh-Hadamard 正交矩阵</strong> $H_d$（每个元素都是 $\pm 1/\sqrt{d}$），旋转后变为：
+        $$H_d x = \left(\pm\frac{M}{\sqrt{d}},\; \pm\frac{M}{\sqrt{d}},\; \dots,\; \pm\frac{M}{\sqrt{d}}\right)^\top$$
+        总能量 $\|H_d x\|_2^2 = M^2$ 一分未少，但最大坐标幅值骤降 <strong>$\sqrt{d}$ 倍</strong>！对于隐藏维度 $d = 4096$ 的 LLM，理论单轴尖峰最高可被削平 $\sqrt{4096} = 64$ 倍！这就是 <strong>QuaRot</strong>（Ashkboos et al., NeurIPS 2024，采用免训练随机 Hadamard 旋转）与 <strong>SpinQuant</strong>（Liu et al., ICLR 2025，通过流形梯度优化学习最优旋转矩阵）攻克 <strong>W4A4 + 4-bit KV Cache</strong> 的底层数学核心！</li>
+      </ol>
+
+      <!-- SVG Diagram 2: SmoothQuant vs Orthogonal Rotation & SO(n) Manifold Optimization -->
+      <div class="diagram-box">
+        <svg viewBox="0 0 840 368" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="SmoothQuant对角缩放与正交旋转消除离群值及SO(n)李群流形优化示意图">
+          <defs>
+            <marker id="arrAccent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)"/>
+            </marker>
+            <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#3B82F6"/>
+            </marker>
+            <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#10B981"/>
+            </marker>
+            <marker id="arrMuted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--text-muted)"/>
+            </marker>
+          </defs>
+
+          <!-- Panel 1: Outlier Elimination Comparison -->
+          <rect x="10" y="12" width="405" height="344" rx="10" fill="var(--surface-2)" stroke="var(--border)" stroke-width="1.2"/>
+          <text x="212" y="36" text-anchor="middle" font-size="13.5" font-weight="700" fill="var(--text)">A. 离群值消除：SmoothQuant vs 正交旋转</text>
+
+          <!-- Top sub-box: Original Activations with Outlier (cleanly separated header & peak label) -->
+          <text x="28" y="58" font-size="11.5" font-weight="600" fill="var(--text-secondary)">原始激活通道 X（少数固定通道含极端尖峰）</text>
+          <line x1="28" y1="152" x2="395" y2="152" stroke="var(--border-strong)" stroke-width="1.2"/>
+          <!-- Bars -->
+          <rect x="42" y="134" width="22" height="18" rx="2" fill="var(--text-muted)" opacity="0.55"/>
+          <rect x="76" y="138" width="22" height="14" rx="2" fill="var(--text-muted)" opacity="0.55"/>
+          <rect x="110" y="84" width="22" height="68" rx="2" fill="var(--accent)"/>
+          <text x="121" y="77" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--accent)">60.0!</text>
+          <rect x="144" y="132" width="22" height="20" rx="2" fill="var(--text-muted)" opacity="0.55"/>
+          <rect x="178" y="136" width="22" height="16" rx="2" fill="var(--text-muted)" opacity="0.55"/>
+          <rect x="212" y="130" width="22" height="22" rx="2" fill="var(--text-muted)" opacity="0.55"/>
+          <rect x="246" y="137" width="22" height="15" rx="2" fill="var(--text-muted)" opacity="0.55"/>
+          <rect x="280" y="135" width="22" height="17" rx="2" fill="var(--text-muted)" opacity="0.55"/>
+          <text x="352" y="114" text-anchor="middle" font-size="10.5" fill="var(--accent)">其余通道被</text>
+          <text x="352" y="129" text-anchor="middle" font-size="10.5" fill="var(--accent)">压扁成 0/1</text>
+
+          <!-- Arrows split down -->
+          <path d="M 115 162 L 100 186" stroke="#3B82F6" stroke-width="1.6" marker-end="url(#arrBlue)"/>
+          <path d="M 295 162 L 310 186" stroke="#10B981" stroke-width="1.6" marker-end="url(#arrGreen)"/>
+
+          <!-- Bottom-left: SmoothQuant -->
+          <rect x="22" y="194" width="184" height="148" rx="8" fill="var(--surface)" stroke="var(--border)"/>
+          <text x="114" y="213" text-anchor="middle" font-size="11.5" font-weight="700" fill="#3B82F6">SmoothQuant: X diag(s)<tspan dy="-4" font-size="8.5">-1</tspan><tspan dy="4"></tspan></text>
+          <line x1="34" y1="288" x2="194" y2="288" stroke="var(--border-strong)" stroke-width="1"/>
+          <rect x="40" y="272" width="14" height="16" rx="1.5" fill="#3B82F6" opacity="0.5"/>
+          <rect x="60" y="275" width="14" height="13" rx="1.5" fill="#3B82F6" opacity="0.5"/>
+          <rect x="80" y="252" width="14" height="36" rx="1.5" fill="#3B82F6"/>
+          <rect x="100" y="270" width="14" height="18" rx="1.5" fill="#3B82F6" opacity="0.5"/>
+          <rect x="120" y="273" width="14" height="15" rx="1.5" fill="#3B82F6" opacity="0.5"/>
+          <rect x="140" y="269" width="14" height="19" rx="1.5" fill="#3B82F6" opacity="0.5"/>
+          <rect x="160" y="274" width="14" height="14" rx="1.5" fill="#3B82F6" opacity="0.5"/>
+          <text x="87" y="245" text-anchor="middle" font-size="9.5" fill="#3B82F6">按通道缩低</text>
+          <text x="114" y="308" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">单通道难度搬给权重 W</text>
+          <text x="114" y="325" text-anchor="middle" font-size="10" fill="var(--text-muted)">（对角均衡，W8A8 利器）</text>
+
+          <!-- Bottom-right: QuaRot / SpinQuant -->
+          <rect x="218" y="194" width="185" height="148" rx="8" fill="var(--surface)" stroke="var(--border)"/>
+          <text x="310" y="213" text-anchor="middle" font-size="11.5" font-weight="700" fill="#10B981">QuaRot / SpinQuant: X Q</text>
+          <line x1="230" y1="288" x2="390" y2="288" stroke="var(--border-strong)" stroke-width="1"/>
+          <rect x="236" y="262" width="14" height="26" rx="1.5" fill="#10B981" opacity="0.85"/>
+          <rect x="256" y="260" width="14" height="28" rx="1.5" fill="#10B981" opacity="0.85"/>
+          <rect x="276" y="263" width="14" height="25" rx="1.5" fill="#10B981" opacity="0.85"/>
+          <rect x="296" y="259" width="14" height="29" rx="1.5" fill="#10B981" opacity="0.85"/>
+          <rect x="316" y="261" width="14" height="27" rx="1.5" fill="#10B981" opacity="0.85"/>
+          <rect x="336" y="264" width="14" height="24" rx="1.5" fill="#10B981" opacity="0.85"/>
+          <rect x="356" y="260" width="14" height="28" rx="1.5" fill="#10B981" opacity="0.85"/>
+          <text x="310" y="245" text-anchor="middle" font-size="9.5" fill="#10B981">能量均摊，峰值降 √d 倍</text>
+          <text x="310" y="308" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">正交旋转打散全部通道</text>
+          <text x="310" y="325" text-anchor="middle" font-size="10" fill="var(--text-muted)">（各向同性，W4A4 核心）</text>
+
+          <!-- Panel 2: Lie Group SO(n) Manifold Optimization -->
+          <rect x="427" y="12" width="403" height="344" rx="10" fill="var(--surface-2)" stroke="var(--border)" stroke-width="1.2"/>
+          <text x="628" y="36" text-anchor="middle" font-size="13.5" font-weight="700" fill="var(--text)">B. 李群流形 SO(n) 上的黎曼梯度优化</text>
+
+          <!-- Curved Manifold Surface M = SO(n) -->
+          <path d="M 455 278 Q 615 170, 795 268 L 765 328 Q 605 242, 480 330 Z"
+                fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.8" opacity="0.9"/>
+          <text x="488" y="314" font-size="12" font-weight="700" fill="var(--accent)">光滑紧致流形 SO(n)</text>
+          <text x="488" y="331" font-size="10.5" fill="var(--text-secondary)">Q<tspan dy="-4" font-size="8">T</tspan><tspan dy="4">Q = I, det(Q) = +1</tspan></text>
+
+          <!-- Tangent Space Plane at Q_t -->
+          <polygon points="484,172 676,112 754,162 562,222"
+                   fill="var(--surface)" fill-opacity="0.82" stroke="#3B82F6" stroke-width="1.3" stroke-dasharray="5,3"/>
+          <text x="676" y="130" font-size="11" font-weight="700" fill="#3B82F6">切空间 T<tspan dy="3" font-size="8.5">Q</tspan><tspan dy="-3">SO(n) = Q·so(n)</tspan></text>
+          <text x="688" y="146" font-size="10" fill="var(--text-muted)">(反对称阵 A<tspan dy="-3.5" font-size="7.5">T</tspan><tspan dy="3.5"> = -A)</tspan></text>
+
+          <!-- Point Q_t on manifold & tangent plane -->
+          <circle cx="574" cy="192" r="5.5" fill="var(--text)"/>
+          <text x="546" y="209" font-size="12.5" font-weight="700" fill="var(--text)">Q<tspan dy="3" font-size="9">t</tspan></text>
+
+          <!-- Ambient Euclidean negative gradient -eta G -->
+          <line x1="574" y1="192" x2="644" y2="88" stroke="var(--text-muted)" stroke-width="2" stroke-dasharray="4,3" marker-end="url(#arrMuted)"/>
+          <text x="612" y="76" text-anchor="middle" font-size="11" font-weight="600" fill="var(--text-muted)">欧氏负梯度 -ηG（脱离流形！）</text>
+
+          <!-- Projection drop line from Euclidean step to Tangent plane -->
+          <line x1="644" y1="88" x2="680" y2="158" stroke="var(--text-muted)" stroke-width="1.2" stroke-dasharray="2,3"/>
+          <text x="676" y="102" font-size="10" fill="var(--text-muted)">正交投影</text>
+
+          <!-- Riemannian gradient vector in tangent plane -->
+          <line x1="574" y1="192" x2="678" y2="159" stroke="#3B82F6" stroke-width="2.4" marker-end="url(#arrBlue)"/>
+          <text x="628" y="191" font-size="11" font-weight="700" fill="#3B82F6">-η·grad<tspan dy="3" font-size="8.5">R</tspan><tspan dy="-3"> f(Q</tspan><tspan dy="3" font-size="8.5">t</tspan><tspan dy="-3">)</tspan></text>
+
+          <!-- Retraction curve (Cayley / Exp map) pulling back onto SO(n) -->
+          <path d="M 680 159 Q 714 186, 704 226" fill="none" stroke="#10B981" stroke-width="2.2" stroke-dasharray="4,2" marker-end="url(#arrGreen)"/>
+          <text x="762" y="192" text-anchor="middle" font-size="10.5" font-weight="700" fill="#10B981">Retraction 拉回</text>
+          <text x="762" y="207" text-anchor="middle" font-size="9.8" fill="#10B981">(Cayley / exp)</text>
+
+          <!-- Geodesic path along manifold from Q_t to Q_{t+1} -->
+          <path d="M 574 192 Q 644 206, 700 231" fill="none" stroke="var(--accent)" stroke-width="2.6" marker-end="url(#arrAccent)"/>
+          <circle cx="704" cy="232" r="5.5" fill="var(--accent)"/>
+          <text x="716" y="247" font-size="12.5" font-weight="700" fill="var(--accent)">Q<tspan dy="3" font-size="9">t+1</tspan></text>
+        </svg>
+        <div class="diagram-caption">图 2：左图对比 SmoothQuant 对角缩放与 QuaRot/SpinQuant 正交旋转的离群值消除机制；右图展示在光滑紧致流形 $SO(n)$ 上通过“切空间投影 + Cayley/指数拉回”实现保正交梯度优化的几何本质。</div>
+      </div>
+
+      <h3>5.4 关键数学纠偏 3：2D 旋转群 $SO(2)$ 的正确矩阵形式</h3>
+      <div class="callout callout-correction">
+        <div class="callout-title">关键数学纠偏 3：$SO(2)$ 仅含 1 个旋转角自由度，绝非双角 $(\theta, \alpha)$ 矩阵！</div>
+        <p>
+          <strong>课堂口误</strong>：课堂上凭记忆手写了带有两个独立角度 $(\theta, \alpha)$ 的二维旋转矩阵 $\begin{pmatrix}\sin\theta & \cos\alpha \\ -\cos\alpha & \sin\theta\end{pmatrix}$。
+        </p>
+        <p>
+          <strong>严格验证</strong>：若 $\theta \ne \alpha$，该矩阵第一列范数平方为 $\sin^2\theta + \cos^2\alpha \ne 1$，既不保长也不正交，完全不在 $SO(2)$ 中！即便强令 $\theta = \alpha$，它实际上也只是绕角 $\frac{\pi}{2}-\theta$ 的单自由度旋转。
+        </p>
+        <p>
+          <strong>正确的 $SO(2)$ 定义</strong>：二维特殊正交群（2D Rotation Group）由所有满足 $R^\top R = I$ 且 $\det(R) = +1$ 的 $2 \times 2$ 实矩阵构成，<strong>仅有 $1$ 个实自由度</strong>（拓扑上等价于单位圆周 $S^1$），标准逆时针旋转 $\theta$ 的矩阵形式为：
+        </p>
+        $$R(\theta) = \begin{pmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{pmatrix}, \qquad \theta \in [0, 2\pi)$$
+        <p>
+          一般地，$n$ 维特殊正交群 $SO(n)$ 作为光滑流形的维数恰好等于 $n \times n$ 反对称矩阵的独立元素个数：$\dim SO(n) = \frac{n(n-1)}{2}$（例如 $n=2$ 为 $1$ 个角，$n=3$ 为 $3$ 个欧拉角，$n=4096$ 为 $8,386,560$ 个旋转自由度）。
+        </p>
+      </div>
+
+      <h3>5.5 李群 $SO(n)$、李代数 $\mathfrak{so}(n)$ 与黎曼流形梯度优化（SpinQuant 引擎）</h3>
+      <p>
+        Hadamard 旋转虽然免训练，但未必是特定大模型权重分布下的<strong>最优</strong>旋转。<strong>SpinQuant</strong> 提出直接在 $SO(n)$ 上用反向传播端到端学习旋转矩阵 $Q$。如果直接做欧氏梯度更新 $Q_{\text{new}} = Q - \eta \nabla_Q f(Q)$，矩阵立刻脱离正交群（$Q_{\text{new}}^\top Q_{\text{new}} \ne I$）。如何把梯度更新牢牢锁在 $SO(n)$ 上？这正是<strong>李群与黎曼流形优化（Riemannian Optimization on Lie Groups）</strong>的四步标准范式：
+      </p>
+
+      <ol>
+        <li><strong>李群（Lie Group）</strong>：$SO(n) = \{Q \in \mathbb{R}^{n\times n} \mid Q^\top Q = I,\; \det Q = 1\}$ 既是封闭的矩阵乘法群，又是无断点、无尖角的光滑紧致流形（Smooth Compact Manifold）。</li>
+        <li><strong>切空间与李代数 $\mathfrak{so}(n)$</strong>：取流形上经过单位阵的任意光滑曲线 $Q(t) \in SO(n)$（$Q(0) = I$），对恒等式 $Q(t)^\top Q(t) = I$ 在 $t = 0$ 处求导得 $\dot{Q}(0)^\top + \dot{Q}(0) = 0$！因此单位元处的切空间——即<strong>李代数 $\mathfrak{so}(n)$</strong>——恰好是全体<strong>反对称矩阵（Skew-Symmetric Matrices）</strong>：
+        $$\mathfrak{so}(n) = \left\{ A \in \mathbb{R}^{n\times n} \;\Big|\; A^\top = -A \right\}$$
+        由群平移对称性，任意点 $Q \in SO(n)$ 处的切空间为 $T_Q SO(n) = \{Q A \mid A^\top = -A\}$（等价地也可写成 $\{ \tilde{A} Q \mid \tilde{A}^\top = -\tilde{A} \}$）。</li>
+        <li><strong>欧氏梯度投影为黎曼梯度（Riemannian Gradient）</strong>：设自动微分算出的普通欧氏梯度为 $G = \nabla_Q f(Q)$。将其正交投影到切空间 $T_Q SO(n)$，得到切向黎曼梯度：
+        $$\operatorname{grad}_R f(Q) = \frac{1}{2}\left(G Q^\top - Q G^\top\right) Q = Q \cdot \underbrace{\frac{1}{2}\left(Q^\top G - G^\top Q\right)}_{A \;\in\; \mathfrak{so}(n)}$$
+        可见反对称矩阵 $A = \frac{1}{2}(Q^\top G - G^\top Q)$（或左乘形式 $\tilde{A} = \frac{1}{2}(G Q^\top - Q G^\top)$）完美捕获了流形切向上的最速上升方向。</li>
+        <li><strong>拉回流形（Retraction）</strong>：沿着切向量 $-\eta A$ 迈出一步后，用保群映射将新点拉回 $SO(n)$。工程上共有三种主流 Retraction 方案：</li>
+      </ol>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Retraction 方案</th>
+              <th>迭代更新公式（给定反对称阵 $A \in \mathfrak{so}(n)$）</th>
+              <th>几何精度与计算代价</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1. 指数映射（Exp Map）</strong></td>
+              <td>$Q_{t+1} = Q_t \exp(-\eta A)$</td>
+              <td>严格沿流形测地线（Geodesic）行进；但大矩阵 <code>matrix_exp</code> 需 Padé 逼近，计算较慢。</td>
+            </tr>
+            <tr>
+              <td><strong>2. Cayley 变换 ★</strong><br/><span style="font-size:12px;color:var(--accent)">（SpinQuant 实际采用！）</span></td>
+              <td>$Q_{t+1} = Q_t \left(I + \dfrac{\eta}{2} A\right)^{-1}\left(I - \dfrac{\eta}{2} A\right)$<br/><span style="font-size:12px;color:var(--text-muted)">（或等价左乘形式 $(I + \frac{\eta}{2}\tilde{A})^{-1}(I - \frac{\eta}{2}\tilde{A}) Q_t$）</span></td>
+              <td>$\exp(-\eta A)$ 的 $[1/1]$ Padé 有理逼近（二阶精确），<strong>严格满足 $Q_{t+1} \in SO(n)$</strong>，只需解一次线性方程组（或结合 Neumann 迭代极速求解，Cayley SGD, ICLR 2020）！</td>
+            </tr>
+            <tr>
+              <td><strong>3. 欧氏步 + SVD 投影</strong></td>
+              <td>$\tilde{Q} = Q_t - \eta G = U \Sigma V^\top \;\implies\; Q_{t+1} = U V^\top$</td>
+              <td>直接计算欧氏空间最近正交阵（即 Procrustes 投影）；实现直观，但高维 SVD 耗时 $O(n^3)$ 较重。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <pre><code># PyTorch 极简 Cayley SGD（SpinQuant 学习最优旋转矩阵 Q ∈ SO(n) 的核心更新步）
+import torch
+
+@torch.no_grad()
+def cayley_sgd_step(Q: torch.Tensor, grad_G: torch.Tensor, lr: float):
+    """
+    Q      : 当前正交矩阵 (n, n), 满足 Q^T Q = I, det(Q) = +1
+    grad_G : 自动微分得到的欧氏梯度 dL/dQ (n, n)
+    lr     : 学习率 eta
+    """
+    n = Q.shape[0]
+    I = torch.eye(n, device=Q.device, dtype=Q.dtype)
+    # 1. 构造左乘反对称矩阵 A_tilde ∈ so(n)（在典范度量下常用 G Q^T - Q G^T）
+    A_tilde = 0.5 * (grad_G @ Q.T - Q @ grad_G.T)
+    # 2. Cayley 变换：解线性方程 (I + (lr/2) A_tilde) Q_new = (I - (lr/2) A_tilde) Q
+    #    相比直接求逆，torch.linalg.solve 数值更稳定且更快
+    rhs = (I - 0.5 * lr * A_tilde) @ Q
+    Q_new = torch.linalg.solve(I + 0.5 * lr * A_tilde, rhs)
+    Q.copy_(Q_new)  # 严格保持在 SO(n) 流形上！</code></pre>
+
+      <h3>5.6 课堂作业完整双解法：求解 $\min_{M \in SO(2)} \|M - A\|_F^2$</h3>
+      <p>
+        课堂最后留了一道极其经典的流形约束优化习题：给定目标矩阵 $A = \begin{pmatrix} 3 & 2 \\ 4 & 7 \end{pmatrix}$，在二维旋转群 $SO(2)$ 中寻找距离 $A$ 最近的旋转矩阵 $M^*$（按 Frobenius 范数度量）：
+      </p>
+      $$\min_{M \in SO(2)}\; \|M - A\|_F^2, \qquad A = \begin{pmatrix} 3 & 2 \\ 4 & 7 \end{pmatrix}$$
+      <p>
+        下面同时给出<strong>解析三角参数化解法</strong>（专攻 $SO(2)$，一步闭式秒杀）与<strong>通用 $n$ 维 Orthogonal Procrustes / Kabsch 算法</strong>（适用于任意高维 $SO(n)$），并验证两者的结果在代数上完全一致！
+      </p>
+
+      <details class="derivation" open>
+        <summary>解法一：解析三角参数化法（利用 $SO(2)$ 单角度表示一步闭式求解）</summary>
+        <div class="deriv-body">
+          <p>设 $M = R(\theta) = \begin{pmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{pmatrix} \in SO(2)$。利用 Frobenius 范数内积展开：</p>
+          $$\|R(\theta) - A\|_F^2 = \|R(\theta)\|_F^2 + \|A\|_F^2 - 2\operatorname{Tr}\!\left(R(\theta)^\top A\right)$$
+          <p>逐项计算：</p>
+          <ul>
+            <li>$\|R(\theta)\|_F^2 = \cos^2\theta + (-\sin\theta)^2 + \sin^2\theta + \cos^2\theta = 2$（任何 $n$ 维正交阵的 Frobenius 范数平方恒为 $n$）；</li>
+            <li>$\|A\|_F^2 = 3^2 + 2^2 + 4^2 + 7^2 = 9 + 4 + 16 + 49 = 78$；</li>
+            <li>迹项：
+              $$\operatorname{Tr}\!\left(R(\theta)^\top A\right) = \operatorname{Tr}\!\left[\begin{pmatrix}\cos\theta & \sin\theta \\ -\sin\theta & \cos\theta\end{pmatrix}\begin{pmatrix}3 & 2 \\ 4 & 7\end{pmatrix}\right] = (3\cos\theta + 4\sin\theta) + (-2\sin\theta + 7\cos\theta) = 10\cos\theta + 2\sin\theta$$
+            </li>
+          </ul>
+          <p>代入目标函数并用辅助角公式合并：</p>
+          $$f(\theta) = 2 + 78 - 2(10\cos\theta + 2\sin\theta) = 80 - 2\sqrt{10^2 + 2^2}\cos(\theta - \theta^*) = 80 - 2\sqrt{104}\cos(\theta - \theta^*)$$
+          <p>当且仅当 $\cos(\theta - \theta^*) = 1$ 时取得全局唯一最小值：</p>
+          $$\cos\theta^* = \frac{10}{\sqrt{104}} = \frac{5}{\sqrt{26}} \approx 0.9806, \qquad \sin\theta^* = \frac{2}{\sqrt{104}} = \frac{1}{\sqrt{26}} \approx 0.1961$$
+          $$\theta^* = \arctan\!\left(\frac{1}{5}\right) \approx 11.31^\circ, \qquad M^* = \frac{1}{\sqrt{26}}\begin{pmatrix} 5 & -1 \\ 1 & 5 \end{pmatrix} \approx \begin{pmatrix} 0.9806 & -0.1961 \\ 0.1961 & 0.9806 \end{pmatrix}$$
+          <p>
+            对应的最小 Frobenius 误差平方为：
+            $$\|M^* - A\|_F^2 = 80 - 2\sqrt{104} = 80 - 4\sqrt{26} \approx 59.6039 \quad \big(\text{即最小距离 } \|M^* - A\|_F \approx 7.7204\big)$$
+          </p>
+        </div>
+      </details>
+
+      <details class="derivation">
+        <summary>解法二：通用 $n$ 维 Orthogonal Procrustes / Kabsch 算法（SVD 闭式解与一致性校验）</summary>
+        <div class="deriv-body">
+          <p>
+            在一般 $n$ 维空间（包括三维机器人姿态估计与 $4096$ 维 LLM 旋转投影）中，无法用单个三角角参数化。此时等价转化目标为最大化迹：
+          </p>
+          $$\min_{M \in SO(n)} \|M - A\|_F^2 \;\Longleftrightarrow\; \max_{M \in SO(n)} \operatorname{Tr}(M^\top A)$$
+          <p>
+            对任意矩阵 $A \in \mathbb{R}^{n\times n}$ 做奇异值分解 $A = U \Sigma V^\top$（其中 $U, V \in O(n)$，$\Sigma = \operatorname{diag}(\sigma_1, \dots, \sigma_n)$ 且 $\sigma_1 \ge \dots \ge \sigma_n \ge 0$）。利用迹的循环不变性：
+          </p>
+          $$\operatorname{Tr}(M^\top A) = \operatorname{Tr}(M^\top U \Sigma V^\top) = \operatorname{Tr}\!\big(\underbrace{(V^\top M^\top U)}_{Z \in O(n)} \Sigma\big) = \sum_{i=1}^n Z_{ii}\,\sigma_i$$
+          <p>
+            因为 $Z$ 是正交矩阵，对角元素满足 $|Z_{ii}| \le 1$：
+          </p>
+          <ul>
+            <li>若只需 $M \in O(n)$（允许反射），显然取 $Z = I \implies M = U V^\top$ 使迹达到上界 $\sum_{i=1}^n \sigma_i$；</li>
+            <li>若严格要求 $M \in SO(n)$（即 $\det M = +1$）：计算 $s = \det(U V^\top) \in \{+1, -1\}$。若 $s = +1$，直接取 $M^* = UV^\top$；若 $s = -1$（意味着 $UV^\top$ 是反射阵），则必须且仅需把最小奇异值 $\sigma_n$ 对应的符号翻为 $-1$（代价最小）！这就是著名的 <strong>Kabsch / Special Orthogonal Procrustes 定理</strong>：
+            $$M^* = U \operatorname{diag}\!\big(1, 1, \dots, 1,\; \det(U V^\top)\big) V^\top$$</li>
+          </ul>
+          <p><strong>代入本题 $A = \begin{pmatrix}3 & 2 \\ 4 & 7\end{pmatrix}$ 进行校验：</strong></p>
+          <ul>
+            <li>首先计算行列式 $\det(A) = 3 \times 7 - 2 \times 4 = 13 \gt 0$，因此 $\det(U V^\top) = \operatorname{sign}(\det A) = +1$，无需翻转符号，最优解直接是 $M^* = U V^\top$！</li>
+            <li>对 $A$ 做数值 SVD 得 $\sigma_1 \approx 8.7046,\; \sigma_2 \approx 1.4935$，
+            $$U \approx \begin{pmatrix} -0.3827 & -0.9239 \\ -0.9239 & 0.3827 \end{pmatrix}, \qquad V^\top \approx \begin{pmatrix} -0.5564 & -0.8309 \\ -0.8309 & 0.5564 \end{pmatrix}$$</li>
+            <li>直接相乘验证：
+            $$U V^\top \approx \begin{pmatrix} 0.9806 & -0.1961 \\ 0.1961 & 0.9806 \end{pmatrix} = \frac{1}{\sqrt{26}}\begin{pmatrix} 5 & -1 \\ 1 & 5 \end{pmatrix}$$
+            与解法一精确吻合至机器精度（误差 $1.6 \times 10^{-16}$）！</li>
+            <li><strong>绝美代数验算</strong>：最大迹 $\operatorname{Tr}((M^*)^\top A) = \sigma_1 + \sigma_2$。对任意 $2\times 2$ 矩阵，$\sigma_1^2 + \sigma_2^2 = \|A\|_F^2 = 78$ 且 $\sigma_1 \sigma_2 = |\det A| = 13$，于是：
+            $$\sigma_1 + \sigma_2 = \sqrt{\sigma_1^2 + \sigma_2^2 + 2\sigma_1\sigma_2} = \sqrt{78 + 26} = \sqrt{104} \approx 10.1980$$
+            两种截然不同的数学路径在 $\sqrt{104}$ 处严丝合缝地合二为一！</li>
+          </ul>
+        </div>
+      </details>
+
+      <!-- Interactive Lab 2: 2D Orthogonal Rotation Outlier Elimination + SO(2) Procrustes -->
+      <div class="widget-card" id="lab2">
+        <div class="widget-header">
+          <div class="widget-title">交互实验 2：2D 正交旋转消除离群值 &amp; $SO(2)$ Procrustes 作业可视化</div>
+          <span class="widget-badge">双模式实验室 · Retina Canvas</span>
+        </div>
+        <div class="btn-group" id="lab2Modes">
+          <button class="w-btn active" data-mode="outlier">模式 A：正交旋转打散 Outlier（QuaRot 原理）</button>
+          <button class="w-btn" data-mode="procrustes">模式 B：$SO(2)$ Procrustes 作业验证</button>
+          <button class="w-btn" id="lab2SnapBest" style="margin-left:auto;">🎯 跳至最优角 θ*</button>
+        </div>
+        <div class="controls-grid">
+          <div class="control-item">
+            <div class="control-label">
+              <span>旋转角 θ ∈ [0°, 180°]（矩阵 R(θ) ∈ SO(2)）</span>
+              <span class="control-val" id="lab2AngleVal">0.0°</span>
+            </div>
+            <input type="range" id="lab2AngleSlider" min="0" max="180" step="0.1" value="0" />
+          </div>
+          <div class="control-item" id="lab2PresetWrap">
+            <div class="control-label">
+              <span>离群点云场景（INT4 均匀量化）</span>
+              <span class="control-val" id="lab2PresetTag">极端单轴离群</span>
+            </div>
+            <div class="btn-group" style="margin:2px 0 0;">
+              <button class="w-btn active" data-preset="cloud" style="padding:3px 9px;font-size:12px;">LLM 通道簇</button>
+              <button class="w-btn" data-preset="single" style="padding:3px 9px;font-size:12px;">纯点 (10, 0.3)</button>
+            </div>
+          </div>
+        </div>
+        <canvas id="lab2Canvas" class="lab-canvas" height="340"></canvas>
+        <div class="metrics-row" id="lab2Metrics">
+          <div class="metric-box"><div class="metric-label" id="lab2M1L">坐标轴最大幅值</div><div class="metric-num" id="lab2M1V">-</div></div>
+          <div class="metric-box"><div class="metric-label" id="lab2M2L">INT4 量化步长 s</div><div class="metric-num" id="lab2M2V">-</div></div>
+          <div class="metric-box"><div class="metric-label" id="lab2M3L">重建 MSE 误差</div><div class="metric-num" id="lab2M3V">-</div></div>
+          <div class="metric-box"><div class="metric-label" id="lab2M4L">相对 θ=0° 误差变化</div><div class="metric-num" id="lab2M4V">-</div></div>
+        </div>
+      </div>
+
+      <!-- ======================== SECTION 6 ======================== -->
+      <h2 id="sec-system-view"><span class="sec-num">06</span> 系统视角：量化噪声传播模型与“量化为何比剪枝更成功”</h2>
+
+      <h3>6.1 加性白噪声传播视角：统一看懂 W8A8 / W8A16 / W4A16</h3>
+      <p>
+        在面对几十层的深度 Transformer 时，如何从系统全局理解多层量化误差的累积？一个极其有力的统计近似是<strong>加性独立白噪声模型（Additive Uncorrelated Noise Model）</strong>：把任意张量的量化视为叠加了一个零均值、与原信号近似不相关的小幅白噪声：
+      </p>
+      $$Q(X) = X + \epsilon_X, \qquad Q(W) = W + \epsilon_W$$
+      <p>
+        代入单层线性矩阵乘法展开：
+      </p>
+      $$Q(X)\,Q(W) = (X + \epsilon_X)(W + \epsilon_W) = X W + \underbrace{\epsilon_X W}_{\text{激活量化噪声}} + \underbrace{X \epsilon_W}_{\text{权重量化噪声}} + \underbrace{\epsilon_X \epsilon_W}_{\text{二阶极小项}}$$
+      <p>
+        在独立不相关噪声近似下，输出端的一阶总噪声能量（方差）可以近似分解为各项噪声能量的<strong>线性累加</strong>！这立即给出了两层深刻启示：
+      </p>
+      <ul>
+        <li><strong>局部最优叠加趋近全局最优</strong>：只要我们逐层把每一处注入的 $\epsilon_X$ 和 $\epsilon_W$ 能量压到最小（这正是 RTN、GPTQ、SmoothQuant、QuaRot 等局部/逐层 PTQ 算法有效的根本依据），网络末端输出的累积误差也会得到有效控制。</li>
+        <li><strong>区分“数学反量化分析”与“真实硬件低比特执行流”</strong>：课堂上有同学敏锐地问——公式里总是把 $Q(X)$ 写成先量化再乘回 scale，硬件真的先把 INT 变回 FP 再做乘法吗？答案取决于部署范式！</li>
+      </ul>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>部署范式</th>
+              <th>噪声模型对应</th>
+              <th>真实 GPU 硬件执行流（对比数学 Fake-Quant）</th>
+              <th>核心性能瓶颈与典型算法</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>W4A16 / W8A16</strong><br/>（仅权重量化）</td>
+              <td>$\epsilon_X = 0$，仅存 $X\epsilon_W$</td>
+              <td>显存中存 INT4/INT8 权重（节省 $2\text{–}4\times$ 带宽）；加载进片上寄存器后<strong>在线反量化为 FP16/BF16</strong>，送入 FP16 Tensor Core 计算。</td>
+              <td><strong>Decode 解码阶段首选</strong>（访存带宽受限，Memory-Bound）；代表：AWQ、GPTQ、Marlin Kernel。</td>
+            </tr>
+            <tr>
+              <td><strong>W8A8</strong><br/>（权重+激活同量）</td>
+              <td>$\epsilon_X W + X\epsilon_W$ 同时存在</td>
+              <td><strong>直接在整数/FP8 域计算！</strong><code>INT8 × INT8 → INT32 累加器</code>（或 <code>FP8 × FP8 → FP32</code>），仅在矩阵乘结束写出时乘一次 $s_X s_W$ 反量化。</td>
+              <td><strong>Prefill 长文本吞吐首选</strong>（算力受限，Compute-Bound）；代表：SmoothQuant、FP8 Per-Block GEMM。</td>
+            </tr>
+            <tr>
+              <td><strong>W4A4</strong><br/>（极致全 4-bit）</td>
+              <td>高噪声 $\epsilon_X, \epsilon_W$ 严苛耦合</td>
+              <td>4-bit Tensor Core 矩阵乘（Blackwell NVFP4 / MXFP4 原生加速），必须配合旋转变换削平双边离群值。</td>
+              <td>超大规模低成本推理前沿；代表：QuaRot、SpinQuant、MXFP4。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>6.2 为什么量化在工业界比剪枝与 Token 稀疏发展更成功？</h3>
+      <p>
+        量化、权重剪枝（Pruning）与 Token 稀疏化（Token Eviction / Sparse Attention）同属模型压缩三驾马车，为何唯有量化成为几乎所有大模型线上推理的绝对标配？从数学本质与工程经济学两层剖开，原因一目了然：
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>对比维度</th>
+              <th>模型量化（Quantization / PTQ）</th>
+              <th>权重剪枝 / Token 稀疏（Pruning / Sparsity）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>数学问题结构</strong></td>
+              <td><strong>元素级可分解的连续松弛问题</strong>：借助 i.i.d. 期望积分，逐元素误差可独立分析，有精确闭式解与平滑的流形优化工具。</td>
+              <td><strong>强耦合组合优化问题（NP-Hard）</strong>：“从 $N$ 个通道/Token 中挑选最具代表性的 $K$ 个”涉及 $L_0$ 稀疏约束，子集选择间存在剧烈非线性耦合，极难推导出通用解析解。</td>
+            </tr>
+            <tr>
+              <td><strong>免重训落地能力</strong></td>
+              <td><strong>Post-Training（PTQ）极强</strong>：70B+ 模型无需反向传播重训，仅需几百条校准样本与数分钟校准，W8A8 / W4A16 即可几乎无损上线。</td>
+              <td><strong>严重依赖昂贵重训（Healing）</strong>：剪掉 30%–50% 参数后模型能力往往断崖式下跌，必须投入数天甚至数十万 GPU 小时继续预训练才能勉强恢复。</td>
+            </tr>
+            <tr>
+              <td><strong>硬件加速兑现度</strong></td>
+              <td><strong>规整稠密内存布局</strong>：低比特整型/浮点直接享受 $2\text{–}4\times$ 带宽压缩与原生低精度 Tensor Core 算力翻倍，端到端延迟收益立竿见影。</td>
+              <td><strong>不规则访存极难提速</strong>：非结构化稀疏需额外索引存储且破坏 GPU 合并访存，往往“剪了 50% 参数，墙钟时间反而更慢”（仅 2:4 半结构化稀疏有有限硬件支持）。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ======================== SECTION 7 ======================== -->
+      <h2 id="sec-quiz"><span class="sec-num">07</span> 深度自测思考题</h2>
+
+      <div class="quiz-item">
+        <div class="quiz-q">思考题 1：为什么标准正态分布做 INT4 对称量化时，必须主动剪掉 $1.34\%$ 的尾部（$c^* \approx 2.47\sigma$），而不是像 INT8 那样取 $4\sigma$？若强行把 INT4 阈值设为 $4\sigma$，总 MSE 会恶化多少倍？</div>
+        <details>
+          <summary>查看深度解析</summary>
+          <div class="quiz-a">
+            <p>
+              对称 $b$-bit 量化中，舍入误差为 $\frac{c^2}{12 q_{\max}^2}\operatorname{erf}(\frac{c}{\sqrt{2}\sigma})$。对 INT8（$q_{\max}=127$），分母 $12 \times 127^2 = 193{,}548$ 极大，舍入误差权重极小，因此可以把 $c$ 放宽到 $3.92\sigma$ 把截断误差几乎压到零。但对 INT4（$q_{\max}=7$），分母骤缩至 $12 \times 7^2 = 588$，舍入误差权重暴涨了 <strong>$329\times$</strong>！
+            </p>
+            <p>
+              数值检验：在最优 $c^* = 2.47\sigma$ 时，INT4 总归一化 MSE 为 $0.01289$（舍入 $0.01027$ + 截断 $0.00262$，SQNR $= 18.90\text{ dB}$）；若强行设 $c = 4.0\sigma$，截断误差虽降至 $10^{-5}$，但舍入误差飙升至 $0.02721$，<strong>总 MSE 恶化 $2.11\times$（SQNR 暴跌 $3.25\text{ dB}$ 至 $15.65\text{ dB}$）</strong>！你也可以立刻回到“交互实验 1”切到 INT4 亲手拖动滑块验证这一精确数值。
+            </p>
+          </div>
+        </details>
+      </div>
+
+      <div class="quiz-item">
+        <div class="quiz-q">思考题 2：在 W4A16 权重量化中，将 <code>group_size</code> 从 $4096$ 切分到 $128$ 并采用 Min-Max 定标。如果误用“最大值 $\propto \sqrt{G}$”，会严重高估多少倍收益？真实的高斯极值理论预测舍入 MSE 缩减多少倍？为什么不继续切分到 <code>group_size = 4</code>？</div>
+        <details>
+          <summary>查看深度解析</summary>
+          <div class="quiz-a">
+            <p>
+              ① 若误按 $\sqrt{G}$ 缩放，从 $4096 \to 128$（缩小 $32\times$）会错误地以为最大幅值下降 $\sqrt{32} \approx 5.66\times$、舍入 MSE（$\propto s^2$）骤降 <strong>$32\times$</strong>，严重脱离现实。
+            </p>
+            <p>
+              ② 由精确极值积分，$\mathbb{E}[\max |X_i|]$ 仅从 $G=4096$ 时的 $3.802\sigma$ 下降到 $G=128$ 时的 $2.828\sigma$（峰值压缩 $1.344\times$），真实舍入 MSE 缩减倍数为 $(3.802 / 2.828)^2 \approx \mathbf{1.81\times}$——不过因为 $2.83\sigma$ 恰好落在了 INT4 理论最优点 $2.47\sigma$ 的甜蜜区附近，这 $1.81\times$ 误差下降对恢复模型 PPL 具有决定性意义。
+            </p>
+            <p>
+              ③ 若极端切分到 <code>group_size = 4</code>，每 $4$ 个 4-bit 权重（合计仅 16 bit）就要陪葬一个 16-bit FP16 scale（有效位宽飙升至 $8\text{ bit/weight}$，还不如直接用 INT8！），且硬件反量化指令的访存与计算开销激增，完全丧失压缩意义。
+            </p>
+          </div>
+        </details>
+      </div>
+
+      <div class="quiz-item">
+        <div class="quiz-q">思考题 3：在多头注意力 $Q K^\top$ 矩阵乘中，若 $Q$ 和 $K$ 在同一通道上都出现极端离群值，SmoothQuant 能否解决？QuaRot 又是如何通过正交矩阵化解的（需要注意 RoPE 位置编码的什么位置约束）？</div>
+        <details>
+          <summary>查看深度解析</summary>
+          <div class="quiz-a">
+            <p>
+              ① <strong>SmoothQuant 无能为力</strong>：插入对角阵 $(Q D^{-1})(D K^\top)$ 只会把 $Q$ 通道的峰值除以 $d_j$ 同时把 $K$ 通道的峰值乘以 $d_j$。当 $Q, K$ 在同一维均极大时，这是纯粹的零和博弈，压低一边必然引爆另一边。
+            </p>
+            <p>
+              ② <strong>QuaRot 的正交打散解法</strong>：插入正交矩阵 $R \in O(d_{\text{head}})$ 使 $Q K^\top = (Q R)(K R)^\top$。正交旋转不是把能量从 $Q$ 搬给 $K$，而是把 $Q$ 和 $K$ 各自集中在单通道的离群能量同时向全维度 $d_{\text{head}}$ 均匀打散，两边峰值同时下降，实现双赢！
+            </p>
+            <p>
+              ③ <strong>RoPE 约束细节</strong>：由于旋转位置编码（RoPE）按两两相邻维度施加位置依赖的 $2\times 2$ 旋转且与一般高维 Hadamard 矩阵<strong>不可交换</strong>，因此对 $Q, K$ 施加的 Head 维 Hadamard 旋转 $R$ 必须在 <strong>RoPE 计算之后</strong>在线执行（借助 $O(d\log d)$ 快速 Walsh-Hadamard 变换 FWHT，延迟极低），而不能提前融合进 $W_Q, W_K$ 权重。
+            </p>
+          </div>
+        </details>
+      </div>
+
+      <div class="quiz-item">
+        <div class="quiz-q">思考题 4（李群证明）：设 $A \in \mathfrak{so}(n)$ 是任意实反对称矩阵（$A^\top = -A$），$\eta \gt 0$。严格证明 Cayley 变换矩阵 $Y = \left(I + \frac{\eta}{2}A\right)^{-1}\left(I - \frac{\eta}{2}A\right)$ 满足：① $I + \frac{\eta}{2}A$ 必定可逆；② $Y^\top Y = I$；③ $\det(Y) = +1$。</div>
+        <details>
+          <summary>查看严格证明</summary>
+          <div class="quiz-a">
+            <p>令 $B = \frac{\eta}{2}A$，显然仍有 $B^\top = -B$。</p>
+            <ol>
+              <li><strong>证明 $(I + B)$ 必定可逆</strong>：任取实向量 $v \ne 0$，因为 $v^\top B v = (v^\top B v)^\top = v^\top B^\top v = -v^\top B v \implies v^\top B v = 0$。于是
+              $$\|(I + B)v\|_2^2 = v^\top (I - B)(I + B) v = \|v\|_2^2 + \|Bv\|_2^2 \ge \|v\|_2^2 \gt 0$$
+              故 $(I + B)v \ne 0$，零空间仅含零向量，$(I + B)$ 必定可逆！（等价地，实反对称阵 $B$ 的特征值全为纯虚数 $i\lambda$，故 $I+B$ 特征值为 $1 + i\lambda \ne 0$。）</li>
+              <li><strong>证明正交性 $Y^\top Y = I$</strong>：注意到 $(I+B)$ 与 $(I-B)$ 可交换，进而 $(I+B)^{-1}$ 与 $(I-B)$ 也可交换。计算转置：
+              $$Y^\top = (I - B)^\top \big((I + B)^{-1}\big)^\top = (I + B)(I - B)^{-1}$$
+              于是：
+              $$Y^\top Y = (I + B)(I - B)^{-1} (I - B)(I + B)^{-1} = (I + B)(I + B)^{-1} = I$$</li>
+              <li><strong>证明行列式 $\det(Y) = +1$</strong>：利用 $\det(M) = \det(M^\top)$ 以及 $B^\top = -B$，得 $\det(I - B) = \det((I - B)^\top) = \det(I + B)$！因此：
+              $$\det(Y) = \frac{\det(I - B)}{\det(I + B)} = +1$$
+              证毕！这意味着无论步长 $\eta \gt 0$ 多大，只要 $Q_t \in SO(n)$，经 Cayley 步更新后的 $Q_{t+1} = Q_t Y$ 都<strong>严格保正交且保手性</strong>，绝不会滑出 $SO(n)$ 流形！</li>
+            </ol>
+          </div>
+        </details>
+      </div>
+
+      <!-- Footer Chapter Navigation -->
+      <nav class="chapter-nav" aria-label="章节上下翻页">
+        <a class="nav-card prev" href="05_视觉表征演进_CNN架构工程与ScalingLaw边界.html">
+          <div class="nav-dir">← 上一讲</div>
+          <div class="nav-title">第 5 讲：视觉表征演进、CNN 架构工程与 Scaling Law 边界</div>
+        </a>
+        <a class="nav-card next" href="07_GPU微架构_GEMM性能工程与分布式并行本质.html">
+          <div class="nav-dir">下一讲 →</div>
+          <div class="nav-title">第 7 讲：GPU 微架构、GEMM 性能工程与分布式并行本质</div>
+        </a>
+      </nav>
+    </main>
+  </div>
+
+  <!-- Shared Scripts: KaTeX + Theme + TOC + ScrollSpy -->
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"
+          onerror="var s=document.createElement('script');s.src='https://unpkg.com/katex@0.16.11/dist/katex.min.js';document.head.appendChild(s);"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+          onerror="var s=document.createElement('script');s.src='https://unpkg.com/katex@0.16.11/dist/contrib/auto-render.min.js';document.head.appendChild(s);"></script>
+  <script>
+    (function () {
+      // 1. Theme persistence
+      const saved = localStorage.getItem('llm-notes-theme');
+      if (saved === 'dark' || (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+      const themeBtn = document.getElementById('themeToggle');
+      function syncThemeBtn() {
+        if (!themeBtn) return;
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        themeBtn.textContent = isDark ? '☀️ 浅色' : '🌙 深色';
+      }
+      syncThemeBtn();
+      if (themeBtn) {
+        themeBtn.addEventListener('click', () => {
+          const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+          document.documentElement.setAttribute('data-theme', isDark ? 'light' : 'dark');
+          localStorage.setItem('llm-notes-theme', isDark ? 'light' : 'dark');
+          syncThemeBtn();
+          window.dispatchEvent(new Event('themechange'));
+        });
+      }
+      // 2. Mobile sidebar toggle
+      const sidebar = document.getElementById('sidebar');
+      const tocBtn = document.getElementById('mobileTocBtn');
+      if (tocBtn && sidebar) {
+        tocBtn.addEventListener('click', () => sidebar.classList.toggle('open'));
+        sidebar.addEventListener('click', (e) => {
+          if (e.target.tagName === 'A') sidebar.classList.remove('open');
+        });
+      }
+      // 3. Expand / Collapse all derivations
+      const expandBtn = document.getElementById('expandAllBtn');
+      let allExpanded = false;
+      if (expandBtn) {
+        expandBtn.addEventListener('click', () => {
+          allExpanded = !allExpanded;
+          document.querySelectorAll('details.derivation').forEach(d => { d.open = allExpanded; });
+          expandBtn.textContent = allExpanded ? '收起推导' : '展开全部推导';
+        });
+      }
+      // 4. Auto-generate TOC & ScrollSpy
+      const tocList = document.getElementById('tocList');
+      const headings = Array.from(document.querySelectorAll('main.content h2, main.content h3'));
+      if (tocList && headings.length) {
+        headings.forEach((h, idx) => {
+          if (!h.id) h.id = 'sec-' + idx;
+          const li = document.createElement('li');
+          const a = document.createElement('a');
+          a.href = '#' + h.id;
+          a.textContent = h.textContent.replace(/^\d+\.\s*/, '');
+          a.className = 'toc-link ' + (h.tagName === 'H3' ? 'toc-h3' : 'toc-h2');
+          li.appendChild(a);
+          tocList.appendChild(li);
+        });
+        const links = Array.from(tocList.querySelectorAll('a'));
+        const onScroll = () => {
+          const scrollTop = window.scrollY;
+          const docH = document.documentElement.scrollHeight - window.innerHeight;
+          const prog = document.getElementById('progressFill');
+          if (prog && docH > 0) prog.style.width = Math.min(100, (scrollTop / docH) * 100) + '%';
+          let activeIdx = 0;
+          for (let i = 0; i < headings.length; i++) {
+            if (headings[i].getBoundingClientRect().top <= 110) activeIdx = i;
+          }
+          links.forEach((l, i) => l.classList.toggle('active', i === activeIdx));
+        };
+        window.addEventListener('scroll', onScroll, { passive: true });
+        onScroll();
+      }
+      // 5. KaTeX auto-render with safe retry
+      function tryRenderMath(tries) {
+        if (typeof renderMathInElement === 'function') {
+          renderMathInElement(document.body, {
+            delimiters: [
+              { left: '$$', right: '$$', display: true },
+              { left: '$', right: '$', display: false },
+              { left: '\\(', right: '\\)', display: false },
+              { left: '\\[', right: '\\]', display: true }
+            ],
+            throwOnError: false,
+            strict: false
+          });
+        } else if (tries > 0) {
+          setTimeout(() => tryRenderMath(tries - 1), 150);
+        }
+      }
+      window.addEventListener('DOMContentLoaded', () => tryRenderMath(25));
+    })();
+  </script>
+
+  <!-- Interactive Labs Script -->
+  <script>
+    (function () {
+      // ---------- High-Precision Zero-Cancellation Math Helpers ----------
+      // 20-point Gauss-Legendre nodes & weights on [0, 1]
+      const GL20_T = [
+        0.003435700407453, 0.018014036361043, 0.043882785874337, 0.080441514088891, 0.126834046769925,
+        0.181973159636742, 0.244566499024586, 0.313146955642290, 0.386107074429177, 0.461736739433251,
+        0.538263260566749, 0.613892925570823, 0.686853044357710, 0.755433500975414, 0.818026840363258,
+        0.873165953230075, 0.919558485911109, 0.956117214125663, 0.981985963638957, 0.996564299592547
+      ];
+      const GL20_W = [
+        0.008807003569577, 0.020300714900193, 0.031336024167055, 0.041638370788352, 0.050965059908620,
+        0.059097265980759, 0.065844319224588, 0.071048054659191, 0.074586493236302, 0.076376693565363,
+        0.076376693565363, 0.074586493236302, 0.071048054659191, 0.065844319224588, 0.059097265980759,
+        0.050965059908620, 0.041638370788352, 0.031336024167055, 0.020300714900193, 0.008807003569577
+      ];
+      function stdPhi(x) { return Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI); }
+
+      // Zero-cancellation quadrature for both erfc(alpha/sqrt(2)) and exact clipping MSE:
+      // clipMSE(alpha) = 2 * phi(alpha) * int_0^inf u^2 * exp(-alpha*u - u^2/2) du
+      // erfc(x)        = (2/sqrt(pi)) * exp(-x^2) * int_0^inf exp(-2*x*u - u^2) du
+      function quantMSE(alpha, qmax) {
+        const s = alpha / qmax;
+        const x = alpha / Math.SQRT2;
+        let sumClip = 0.0;
+        let sumErfc = 0.0;
+        for (let i = 0; i < 20; i++) {
+          const t = GL20_T[i];
+          const omt = 1.0 - t;
+          const u = t / omt;
+          const du = 1.0 / (omt * omt);
+          const w = GL20_W[i] * du;
+          sumClip += w * u * u * Math.exp(-alpha * u - 0.5 * u * u);
+          sumErfc += w * Math.exp(-2.0 * x * u - u * u);
+        }
+        const erfcVal = (2.0 / Math.sqrt(Math.PI)) * Math.exp(-x * x) * sumErfc;
+        const erfVal = Math.max(0.0, 1.0 - erfcVal);
+        const roundMse = (s * s / 12.0) * erfVal;
+        const clipMse = 2.0 * stdPhi(alpha) * sumClip;
+        return { total: roundMse + clipMse, round: roundMse, clip: clipMse, tailProb: erfcVal };
+      }
+
+      const OPT_C = { 7: 2.4738, 31: 3.2701, 127: 3.9205 };
+
+      function getThemeColors() {
+        const cs = getComputedStyle(document.documentElement);
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        return {
+          isDark,
+          bg: cs.getPropertyValue('--surface-2').trim() || (isDark ? '#1E2530' : '#F3F1EA'),
+          surface: cs.getPropertyValue('--surface').trim() || (isDark ? '#161B22' : '#FFFFFF'),
+          text: cs.getPropertyValue('--text').trim() || (isDark ? '#E6EDF3' : '#1B1F27'),
+          textSec: cs.getPropertyValue('--text-secondary').trim() || (isDark ? '#B1BAC4' : '#4B5565'),
+          muted: cs.getPropertyValue('--text-muted').trim() || (isDark ? '#8B949E' : '#737D8C'),
+          border: cs.getPropertyValue('--border-strong').trim() || (isDark ? '#3D4756' : '#D1CBBF'),
+          grid: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)',
+          accent: cs.getPropertyValue('--accent').trim() || (isDark ? '#FB7185' : '#E11D48'),
+          blue: isDark ? '#60A5FA' : '#2563EB',
+          amber: isDark ? '#FBBF24' : '#D97706',
+          green: isDark ? '#34D399' : '#059669'
+        };
+      }
+
+      function setupHiDPI(canvas, logicalH) {
+        const rect = canvas.getBoundingClientRect();
+        const w = Math.max(300, Math.floor(rect.width || 720));
+        const h = logicalH;
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        canvas.style.height = h + 'px';
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { ctx, w, h };
+      }
+
+      // ================================================================
+      // LAB 1: Gaussian Quantization MSE Optimal Scale Explorer
+      // ================================================================
+      const lab1Canvas = document.getElementById('lab1Canvas');
+      const lab1Slider = document.getElementById('lab1CSlider');
+      const lab1CVal = document.getElementById('lab1CVal');
+      const lab1BitsWrap = document.getElementById('lab1Bits');
+      const lab1SnapOpt = document.getElementById('lab1SnapOpt');
+      const lab1Mse = document.getElementById('lab1Mse');
+      const lab1Split = document.getElementById('lab1Split');
+      const lab1Sqnr = document.getElementById('lab1Sqnr');
+      const lab1Tail = document.getElementById('lab1Tail');
+
+      let lab1Qmax = 127;
+      let lab1C = 3.92;
+
+      function formatSci(v) {
+        if (v >= 0.01) return v.toFixed(4);
+        const exp = Math.floor(Math.log10(Math.max(v, 1e-12)));
+        const mant = v / Math.pow(10, exp);
+        return mant.toFixed(2) + '×10^' + exp;
+      }
+
+      function drawLab1() {
+        if (!lab1Canvas) return;
+        const { ctx, w, h } = setupHiDPI(lab1Canvas, 360);
+        const C = getThemeColors();
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = C.bg;
+        ctx.fillRect(0, 0, w, h);
+
+        const cur = quantMSE(lab1C, lab1Qmax);
+        const optAlpha = OPT_C[lab1Qmax] || 3.92;
+        const optRes = quantMSE(optAlpha, lab1Qmax);
+
+        // Update metrics
+        lab1CVal.textContent = lab1C.toFixed(2) + ' σ  (s = ' + (lab1C / lab1Qmax).toFixed(4) + 'σ)';
+        lab1Mse.textContent = formatSci(cur.total);
+        const rPct = (cur.round / Math.max(cur.total, 1e-15)) * 100;
+        const cPct = 100 - rPct;
+        lab1Split.textContent = rPct.toFixed(0) + '% / ' + cPct.toFixed(0) + '%';
+        const sqnr = -10 * Math.log10(Math.max(cur.total, 1e-15));
+        lab1Sqnr.textContent = sqnr.toFixed(2) + ' dB';
+        lab1Tail.textContent = (cur.tailProb * 100 < 0.01 ? (cur.tailProb * 100).toFixed(4) : (cur.tailProb * 100).toFixed(2)) + '%';
+
+        // Layout: Top plot = Log-MSE vs alpha; Bottom plot = Gaussian PDF + clipped tails + quantization grid
+        const padL = 58, padR = 22;
+        const topY0 = 26, topH = 175;
+        const botY0 = 232, botH = 100;
+        const plotW = w - padL - padR;
+
+        // ---- TOP PLOT: Log10 MSE vs c/sigma in [1.0, 6.0] ----
+        const aMin = 1.0, aMax = 6.0;
+        const logMin = lab1Qmax === 127 ? -6.0 : (lab1Qmax === 31 ? -4.5 : -3.0);
+        const logMax = 0.0;
+
+        const axToX = (a) => padL + ((a - aMin) / (aMax - aMin)) * plotW;
+        const logToY = (lg) => topY0 + ((logMax - Math.max(logMin, Math.min(logMax, lg))) / (logMax - logMin)) * topH;
+
+        // Panel box
+        ctx.fillStyle = C.surface;
+        ctx.fillRect(padL, topY0, plotW, topH);
+        ctx.strokeStyle = C.border;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(padL, topY0, plotW, topH);
+
+        // Horizontal log grid lines
+        ctx.font = '11px "JetBrains Mono", monospace';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        for (let e = Math.ceil(logMin); e <= 0; e++) {
+          const y = logToY(e);
+          ctx.strokeStyle = C.grid;
+          ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
+          ctx.fillStyle = C.muted;
+          ctx.fillText('1e' + e, padL - 7, y);
+        }
+        // Vertical ticks
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        for (let a = 1; a <= 6; a++) {
+          const x = axToX(a);
+          ctx.strokeStyle = C.grid;
+          ctx.beginPath(); ctx.moveTo(x, topY0); ctx.lineTo(x, topY0 + topH); ctx.stroke();
+          ctx.fillStyle = C.muted;
+          ctx.fillText(a + 'σ', x, topY0 + topH + 5);
+        }
+
+        // Draw curves
+        const N = 200;
+        function strokeCurve(getter, color, width, dash) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(padL, topY0, plotW, topH);
+          ctx.clip();
+          ctx.strokeStyle = color;
+          ctx.lineWidth = width;
+          ctx.setLineDash(dash || []);
+          let started = false;
+          for (let i = 0; i <= N; i++) {
+            const a = aMin + (i / N) * (aMax - aMin);
+            const v = getter(quantMSE(a, lab1Qmax));
+            if (v <= 1e-12) continue;
+            const lg = Math.log10(v);
+            const x = axToX(a), y = logToY(lg);
+            if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+        strokeCurve(r => r.round, C.blue, 1.8, [5, 4]);
+        strokeCurve(r => r.clip, C.amber, 1.8, [3, 3]);
+        strokeCurve(r => r.total, C.accent, 2.6, []);
+
+        // Optimal c* vertical line
+        const optX = axToX(optAlpha);
+        const optY = logToY(Math.log10(optRes.total));
+        ctx.save();
+        ctx.strokeStyle = C.green;
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath(); ctx.moveTo(optX, topY0); ctx.lineTo(optX, topY0 + topH); ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = C.green;
+        ctx.beginPath(); ctx.arc(optX, optY, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.font = 'bold 11px "PingFang SC", sans-serif';
+        ctx.textAlign = optAlpha > 4.5 ? 'right' : 'left';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText('最优 c*=' + optAlpha.toFixed(2) + 'σ', optX + (optAlpha > 4.5 ? -7 : 7), Math.max(topY0 + 18, optY - 8));
+
+        // Current cursor marker
+        const curX = axToX(lab1C);
+        const curY = logToY(Math.log10(Math.max(cur.total, 1e-12)));
+        ctx.strokeStyle = C.accent;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(curX, topY0); ctx.lineTo(curX, topY0 + topH); ctx.stroke();
+        ctx.fillStyle = C.accent;
+        ctx.beginPath(); ctx.arc(curX, curY, 5.5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = C.surface; ctx.lineWidth = 2; ctx.stroke();
+
+        // Top Legend (compact responsive spacing)
+        const compactLegend = w < 560;
+        ctx.font = (compactLegend ? '10.5px' : '11.5px') + ' "PingFang SC", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        const lgY = 13;
+        const items = compactLegend ? [
+          { col: C.accent, txt: '总 MSE' },
+          { col: C.blue, txt: '舍入 s²/12' },
+          { col: C.amber, txt: '截断尾部' },
+          { col: C.green, txt: '最优 c*' }
+        ] : [
+          { col: C.accent, txt: '总 MSE (对数坐标)' },
+          { col: C.blue, txt: '舍入误差 s²/12' },
+          { col: C.amber, txt: '截断误差 (尾部)' },
+          { col: C.green, txt: '理论最优 c*' }
+        ];
+        let lx = padL;
+        items.forEach(it => {
+          ctx.fillStyle = it.col;
+          ctx.fillRect(lx, lgY - 4, 10, 8);
+          ctx.fillStyle = C.textSec;
+          ctx.fillText(it.txt, lx + 14, lgY);
+          lx += ctx.measureText(it.txt).width + (compactLegend ? 20 : 28);
+        });
+
+        // ---- BOTTOM PLOT: Standard Normal PDF + Clipped Tails + Grid ----
+        const zLim = 5.5;
+        const zToX = (z) => padL + ((z + zLim) / (2 * zLim)) * plotW;
+        const pdfMax = 0.42;
+        const pdfToY = (p) => botY0 + botH - (p / pdfMax) * (botH - 12);
+
+        ctx.fillStyle = C.surface;
+        ctx.fillRect(padL, botY0, plotW, botH);
+        ctx.strokeStyle = C.border;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(padL, botY0, plotW, botH);
+
+        // Fill normal inside [-c, c]
+        ctx.beginPath();
+        const cClamped = Math.min(lab1C, zLim);
+        ctx.moveTo(zToX(-cClamped), botY0 + botH);
+        for (let i = 0; i <= 120; i++) {
+          const z = -cClamped + (i / 120) * (2 * cClamped);
+          ctx.lineTo(zToX(z), pdfToY(stdPhi(z)));
+        }
+        ctx.lineTo(zToX(cClamped), botY0 + botH);
+        ctx.closePath();
+        ctx.fillStyle = C.isDark ? 'rgba(96, 165, 250, 0.22)' : 'rgba(37, 99, 235, 0.14)';
+        ctx.fill();
+
+        // Fill clipped tails |z| > c
+        function fillTail(zStart, zEnd) {
+          if (zStart >= zEnd) return;
+          ctx.beginPath();
+          ctx.moveTo(zToX(zStart), botY0 + botH);
+          for (let i = 0; i <= 40; i++) {
+            const z = zStart + (i / 40) * (zEnd - zStart);
+            ctx.lineTo(zToX(z), pdfToY(stdPhi(z)));
+          }
+          ctx.lineTo(zToX(zEnd), botY0 + botH);
+          ctx.closePath();
+          ctx.fillStyle = C.isDark ? 'rgba(251, 113, 133, 0.45)' : 'rgba(225, 29, 72, 0.35)';
+          ctx.fill();
+        }
+        fillTail(-zLim, -cClamped);
+        fillTail(cClamped, zLim);
+
+        // Draw quantization grid ticks inside [-c, c]
+        const step = lab1C / lab1Qmax;
+        const drawStep = lab1Qmax === 127 ? 4 : 1; // draw every 4th level for INT8 clarity
+        ctx.strokeStyle = C.isDark ? 'rgba(96, 165, 250, 0.38)' : 'rgba(37, 99, 235, 0.32)';
+        ctx.lineWidth = 1;
+        for (let k = -lab1Qmax; k <= lab1Qmax; k += drawStep) {
+          const z = k * step;
+          if (Math.abs(z) > zLim) continue;
+          const x = zToX(z);
+          ctx.beginPath();
+          ctx.moveTo(x, botY0 + botH);
+          ctx.lineTo(x, botY0 + botH - 14);
+          ctx.stroke();
+        }
+
+        // Bell curve outline
+        ctx.beginPath();
+        for (let i = 0; i <= 200; i++) {
+          const z = -zLim + (i / 200) * (2 * zLim);
+          const x = zToX(z), y = pdfToY(stdPhi(z));
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = C.text;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        // Clipping boundary vertical lines at ±c
+        [-lab1C, lab1C].forEach(cz => {
+          if (Math.abs(cz) <= zLim) {
+            const x = zToX(cz);
+            ctx.strokeStyle = C.accent;
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(x, botY0); ctx.lineTo(x, botY0 + botH); ctx.stroke();
+          }
+        });
+
+        // Bottom labels
+        ctx.fillStyle = C.muted;
+        ctx.font = '10.5px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        [-4, -2, 0, 2, 4].forEach(z => {
+          ctx.fillText(z === 0 ? '0' : (z > 0 ? '+' + z + 'σ' : z + 'σ'), zToX(z), botY0 + botH + 4);
+        });
+        ctx.fillStyle = C.textSec;
+        ctx.font = '11px "PingFang SC", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('正态分布 N(0,σ²) 与量化刻度（红色区域 = 被截断尾部' + (lab1Qmax === 127 ? '；刻度每 4 级画一线' : '') + '）', padL + 6, botY0 + 6);
+      }
+
+      if (lab1Slider) {
+        lab1Slider.addEventListener('input', () => {
+          lab1C = parseFloat(lab1Slider.value);
+          drawLab1();
+        });
+      }
+      if (lab1BitsWrap) {
+        lab1BitsWrap.querySelectorAll('button[data-qmax]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            lab1BitsWrap.querySelectorAll('button[data-qmax]').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            lab1Qmax = parseInt(btn.dataset.qmax, 10);
+            lab1C = OPT_C[lab1Qmax] || 3.92;
+            lab1Slider.value = lab1C.toFixed(2);
+            drawLab1();
+          });
+        });
+      }
+      if (lab1SnapOpt) {
+        lab1SnapOpt.addEventListener('click', () => {
+          lab1C = OPT_C[lab1Qmax] || 3.92;
+          lab1Slider.value = lab1C.toFixed(2);
+          drawLab1();
+        });
+      }
+
+      // ================================================================
+      // LAB 2: 2D Orthogonal Rotation Outlier Elimination & SO(2) Procrustes
+      // ================================================================
+      const lab2Canvas = document.getElementById('lab2Canvas');
+      const lab2Slider = document.getElementById('lab2AngleSlider');
+      const lab2AngleVal = document.getElementById('lab2AngleVal');
+      const lab2Modes = document.getElementById('lab2Modes');
+      const lab2SnapBest = document.getElementById('lab2SnapBest');
+      const lab2PresetWrap = document.getElementById('lab2PresetWrap');
+      const lab2PresetTag = document.getElementById('lab2PresetTag');
+      const lab2M1L = document.getElementById('lab2M1L'), lab2M1V = document.getElementById('lab2M1V');
+      const lab2M2L = document.getElementById('lab2M2L'), lab2M2V = document.getElementById('lab2M2V');
+      const lab2M3L = document.getElementById('lab2M3L'), lab2M3V = document.getElementById('lab2M3V');
+      const lab2M4L = document.getElementById('lab2M4L'), lab2M4V = document.getElementById('lab2M4V');
+
+      let lab2Mode = 'outlier'; // 'outlier' | 'procrustes'
+      let lab2Preset = 'cloud'; // 'cloud' | 'single'
+      let lab2Deg = 0;
+
+      // Deterministic realistic 2D LLM activation cloud: channel 1 has severe outlier (~10), channel 2 is small (~0.4)
+      const CLOUD_PTS = [
+        [10.0, 0.30], [-9.6, -0.25], [8.8, -0.38], [-8.4, 0.42],
+        [6.5, 0.22], [-6.1, -0.31], [4.9, -0.18], [-4.4, 0.35],
+        [3.2, 0.40], [-2.9, -0.20], [1.8, 0.28], [-1.5, -0.33],
+        [0.9, -0.24], [-0.7, 0.19], [7.5, 0.15], [-7.2, -0.28],
+        [5.4, 0.33], [-5.2, 0.12], [2.4, -0.36], [-2.1, 0.26]
+      ];
+      const SINGLE_PTS = [[10.0, 0.30], [-10.0, -0.30]];
+
+      function evalOutlierQuant(pts, deg) {
+        const rad = deg * Math.PI / 180;
+        const c = Math.cos(rad), s = Math.sin(rad);
+        const rot = pts.map(([x, y]) => [c * x - s * y, s * x + c * y]);
+        let maxAbs = 0;
+        rot.forEach(([rx, ry]) => { maxAbs = Math.max(maxAbs, Math.abs(rx), Math.abs(ry)); });
+        const qmax = 7; // INT4 symmetric
+        const scale = maxAbs / qmax;
+        const quantRot = rot.map(([rx, ry]) => [
+          Math.max(-qmax, Math.min(qmax, Math.round(rx / scale))) * scale,
+          Math.max(-qmax, Math.min(qmax, Math.round(ry / scale))) * scale
+        ]);
+        // MSE is identical in rotated or original space (orthogonal invariance!)
+        let mse = 0;
+        for (let i = 0; i < rot.length; i++) {
+          const dx = rot[i][0] - quantRot[i][0];
+          const dy = rot[i][1] - quantRot[i][1];
+          mse += (dx * dx + dy * dy);
+        }
+        mse /= (rot.length * 2);
+        return { rot, quantRot, maxAbs, scale, mse };
+      }
+
+      function drawLab2() {
+        if (!lab2Canvas) return;
+        const { ctx, w, h } = setupHiDPI(lab2Canvas, 340);
+        const C = getThemeColors();
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = C.bg;
+        ctx.fillRect(0, 0, w, h);
+
+        lab2AngleVal.textContent = lab2Deg.toFixed(1) + '°';
+
+        if (lab2Mode === 'outlier') {
+          const pts = lab2Preset === 'cloud' ? CLOUD_PTS : SINGLE_PTS;
+          const base = evalOutlierQuant(pts, 0);
+          const cur = evalOutlierQuant(pts, lab2Deg);
+          const deltaPct = ((cur.mse - base.mse) / Math.max(base.mse, 1e-12)) * 100;
+
+          lab2M1L.textContent = '坐标轴最大幅值 max(|x′|,|y′|)';
+          lab2M1V.textContent = cur.maxAbs.toFixed(2) + '  (' + (base.maxAbs / cur.maxAbs).toFixed(2) + '×降)';
+          lab2M2L.textContent = 'INT4 量化步长 s';
+          lab2M2V.textContent = cur.scale.toFixed(3);
+          lab2M3L.textContent = '元素级重建 MSE';
+          lab2M3V.textContent = cur.mse.toFixed(4);
+          lab2M4L.textContent = '相对 θ=0° MSE 变化';
+          lab2M4V.textContent = (deltaPct >= 0 ? '+' : '') + deltaPct.toFixed(1) + '%';
+
+          // Split canvas: Left = 2D rotated plane + INT4 grid; Right = maxAbs & MSE curve vs theta
+          const splitX = Math.floor(w * 0.54);
+          // ---- Left: 2D Plane ----
+          const pad = 26;
+          const boxSize = Math.min(splitX - pad * 2, h - 44);
+          const cx = pad + boxSize / 2;
+          const cy = 28 + boxSize / 2;
+          const lim = 11.2;
+          const toX = (v) => cx + (v / lim) * (boxSize / 2);
+          const toY = (v) => cy - (v / lim) * (boxSize / 2);
+
+          ctx.fillStyle = C.surface;
+          ctx.fillRect(cx - boxSize / 2, cy - boxSize / 2, boxSize, boxSize);
+          ctx.strokeStyle = C.border;
+          ctx.lineWidth = 1;
+          ctx.strokeRect(cx - boxSize / 2, cy - boxSize / 2, boxSize, boxSize);
+
+          // INT4 Quantization Grid inside [-maxAbs, maxAbs]
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(cx - boxSize / 2, cy - boxSize / 2, boxSize, boxSize);
+          ctx.clip();
+          ctx.strokeStyle = C.isDark ? 'rgba(96, 165, 250, 0.22)' : 'rgba(37, 99, 235, 0.16)';
+          ctx.lineWidth = 1;
+          for (let k = -7; k <= 7; k++) {
+            const g = k * cur.scale;
+            ctx.beginPath(); ctx.moveTo(toX(g), toY(-cur.maxAbs)); ctx.lineTo(toX(g), toY(cur.maxAbs)); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(toX(-cur.maxAbs), toY(g)); ctx.lineTo(toX(cur.maxAbs), toY(g)); ctx.stroke();
+          }
+          // Bounding square [-maxAbs, maxAbs]^2
+          ctx.strokeStyle = C.accent;
+          ctx.lineWidth = 1.6;
+          ctx.setLineDash([5, 3]);
+          const bMinX = toX(-cur.maxAbs), bMaxX = toX(cur.maxAbs);
+          const bMinY = toY(cur.maxAbs), bMaxY = toY(-cur.maxAbs);
+          ctx.strokeRect(bMinX, bMinY, bMaxX - bMinX, bMaxY - bMinY);
+          ctx.setLineDash([]);
+
+          // Axes
+          ctx.strokeStyle = C.border;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(cx - boxSize / 2, cy); ctx.lineTo(cx + boxSize / 2, cy); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(cx, cy - boxSize / 2); ctx.lineTo(cx, cy + boxSize / 2); ctx.stroke();
+
+          // Error vectors & points
+          for (let i = 0; i < cur.rot.length; i++) {
+            const [rx, ry] = cur.rot[i];
+            const [qx, qy] = cur.quantRot[i];
+            ctx.strokeStyle = C.amber;
+            ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.moveTo(toX(rx), toY(ry)); ctx.lineTo(toX(qx), toY(qy)); ctx.stroke();
+
+            // Quantized point (hollow square)
+            ctx.strokeStyle = C.blue;
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(toX(qx) - 3.5, toY(qy) - 3.5, 7, 7);
+
+            // Original rotated point (solid dot)
+            ctx.fillStyle = C.accent;
+            ctx.beginPath(); ctx.arc(toX(rx), toY(ry), 3.8, 0, Math.PI * 2); ctx.fill();
+          }
+          // Annotate the primary outlier (10, 0.3) rotated coordinates for direct intuition
+          if (cur.rot.length > 0) {
+            const [ox, oy] = cur.rot[0];
+            ctx.fillStyle = C.accent;
+            ctx.font = 'bold 10.5px "JetBrains Mono", monospace';
+            ctx.textAlign = ox >= 0 ? 'right' : 'left';
+            ctx.fillText(`(${ox.toFixed(1)}, ${oy.toFixed(1)})`, toX(ox) + (ox >= 0 ? -6 : 6), toY(oy) - 7);
+          }
+          ctx.restore();
+
+          ctx.fillStyle = C.textSec;
+          ctx.font = 'bold 11.5px "PingFang SC", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('旋转后坐标平面 + INT4 量化网格（红点=真值，蓝框=量化值）', cx, 15);
+
+          // ---- Right: Peak Amplitude & MSE vs Angle ----
+          const rx0 = splitX + 26, rw = w - rx0 - 20;
+          const ry0 = 36, rh = h - 76;
+          ctx.fillStyle = C.surface;
+          ctx.fillRect(rx0, ry0, rw, rh);
+          ctx.strokeStyle = C.border;
+          ctx.strokeRect(rx0, ry0, rw, rh);
+
+          // Compute curves over 0..180
+          const degs = [];
+          const peaks = [];
+          const mses = [];
+          let maxMseVal = 0;
+          for (let d = 0; d <= 180; d += 1) {
+            const ev = evalOutlierQuant(pts, d);
+            degs.push(d); peaks.push(ev.maxAbs); mses.push(ev.mse);
+            if (ev.mse > maxMseVal) maxMseVal = ev.mse;
+          }
+          const dToX = (d) => rx0 + (d / 180) * rw;
+          const pToY = (p) => ry0 + rh - ((p - 6.0) / (11.2 - 6.0)) * (rh - 16) - 8;
+          const mToY = (m) => ry0 + rh - (m / Math.max(maxMseVal * 1.15, 0.05)) * (rh - 16) - 8;
+
+          // 45 and 135 degree Hadamard markers
+          [45, 135].forEach(d => {
+            const x = dToX(d);
+            ctx.save();
+            ctx.strokeStyle = C.green;
+            ctx.setLineDash([4, 3]);
+            ctx.beginPath(); ctx.moveTo(x, ry0); ctx.lineTo(x, ry0 + rh); ctx.stroke();
+            ctx.restore();
+            ctx.fillStyle = C.green;
+            ctx.font = '10.5px "JetBrains Mono", monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText(d + '°', x, ry0 + 13);
+          });
+
+          // Peak curve
+          ctx.beginPath();
+          degs.forEach((d, i) => {
+            const x = dToX(d), y = pToY(peaks[i]);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.strokeStyle = C.accent;
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+
+          // MSE curve
+          ctx.beginPath();
+          degs.forEach((d, i) => {
+            const x = dToX(d), y = mToY(mses[i]);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.strokeStyle = C.blue;
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+
+          // Current angle vertical line
+          const curX = dToX(lab2Deg);
+          ctx.strokeStyle = C.text;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(curX, ry0); ctx.lineTo(curX, ry0 + rh); ctx.stroke();
+          ctx.fillStyle = C.accent;
+          ctx.beginPath(); ctx.arc(curX, pToY(cur.maxAbs), 4.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = C.blue;
+          ctx.beginPath(); ctx.arc(curX, mToY(cur.mse), 4.5, 0, Math.PI * 2); ctx.fill();
+
+          // X ticks
+          ctx.fillStyle = C.muted;
+          ctx.font = '10.5px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          [0, 45, 90, 135, 180].forEach(d => {
+            ctx.fillText(d + '°', dToX(d), ry0 + rh + 14);
+          });
+
+          // Legend right (responsive spacing)
+          const rCompact = rw < 240;
+          ctx.font = (rCompact ? '10px' : '11px') + ' "PingFang SC", sans-serif';
+          ctx.textAlign = 'left';
+          const lbl1 = rCompact ? '峰值 max' : '峰值 max(|x′|,|y′|)';
+          ctx.fillStyle = C.accent; ctx.fillRect(rx0, 13, 10, 8);
+          ctx.fillStyle = C.textSec; ctx.fillText(lbl1, rx0 + 14, 21);
+          const off2 = rx0 + 24 + ctx.measureText(lbl1).width;
+          ctx.fillStyle = C.blue; ctx.fillRect(off2, 13, 10, 8);
+          ctx.fillStyle = C.textSec; ctx.fillText('INT4 MSE', off2 + 14, 21);
+        } else {
+          // ---- MODE B: SO(2) Procrustes for A = [[3,2],[4,7]] ----
+          const rad = lab2Deg * Math.PI / 180;
+          const ct = Math.cos(rad), st = Math.sin(rad);
+          const tr = 10 * ct + 2 * st;
+          const lossSq = 80 - 2 * tr;
+          const optDeg = Math.atan2(2, 10) * 180 / Math.PI; // 11.3099°
+          const optLossSq = 80 - 2 * Math.sqrt(104); // 59.6039
+
+          lab2M1L.textContent = '目标 ||R(θ) - A||_F²';
+          lab2M1V.textContent = lossSq.toFixed(3);
+          lab2M2L.textContent = '内积迹 Tr(R(θ)ᵀA)';
+          lab2M2V.textContent = tr.toFixed(3);
+          lab2M3L.textContent = '理论最优角 θ*';
+          lab2M3V.textContent = optDeg.toFixed(2) + '°';
+          lab2M4L.textContent = '理论最小误差平方';
+          lab2M4V.textContent = optLossSq.toFixed(3);
+
+          const splitX = Math.floor(w * 0.48);
+          // Left: 2D column vectors of A vs R(theta) (scaled R(theta) x5 for visibility alongside actual scale)
+          const pad = 26;
+          const boxSize = Math.min(splitX - pad * 2, h - 44);
+          const cx = pad + boxSize / 2;
+          const cy = 28 + boxSize / 2;
+          const lim = 8.5;
+          const toX = (v) => cx + (v / lim) * (boxSize / 2);
+          const toY = (v) => cy - (v / lim) * (boxSize / 2);
+
+          ctx.fillStyle = C.surface;
+          ctx.fillRect(cx - boxSize / 2, cy - boxSize / 2, boxSize, boxSize);
+          ctx.strokeStyle = C.border;
+          ctx.strokeRect(cx - boxSize / 2, cy - boxSize / 2, boxSize, boxSize);
+
+          // Axes
+          ctx.strokeStyle = C.grid;
+          ctx.beginPath(); ctx.moveTo(cx - boxSize / 2, cy); ctx.lineTo(cx + boxSize / 2, cy); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(cx, cy - boxSize / 2); ctx.lineTo(cx, cy + boxSize / 2); ctx.stroke();
+
+          // Unit circle (scaled x3 dashed guide + actual unit circle)
+          ctx.strokeStyle = C.border;
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath(); ctx.arc(cx, cy, (1 / lim) * (boxSize / 2), 0, Math.PI * 2); ctx.stroke();
+          ctx.setLineDash([]);
+
+          function drawVec(vx, vy, color, label, dashed) {
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.fillStyle = color;
+            ctx.lineWidth = 2.4;
+            if (dashed) ctx.setLineDash([4, 3]);
+            const x1 = toX(0), y1 = toY(0), x2 = toX(vx), y2 = toY(vy);
+            ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+            ctx.setLineDash([]);
+            const ang = Math.atan2(y2 - y1, x2 - x1);
+            ctx.beginPath();
+            ctx.moveTo(x2, y2);
+            ctx.lineTo(x2 - 8 * Math.cos(ang - 0.35), y2 - 8 * Math.sin(ang - 0.35));
+            ctx.lineTo(x2 - 8 * Math.cos(ang + 0.35), y2 - 8 * Math.sin(ang + 0.35));
+            ctx.closePath(); ctx.fill();
+            ctx.font = 'bold 11px "JetBrains Mono", monospace';
+            ctx.textAlign = vx >= 0 ? 'left' : 'right';
+            ctx.fillText(label, x2 + (vx >= 0 ? 5 : -5), y2 - 4);
+            ctx.restore();
+          }
+
+          // Columns of A: a1=(3,4), a2=(2,7)
+          drawVec(3, 4, C.blue, 'a₁=(3,4)', false);
+          drawVec(2, 7, C.amber, 'a₂=(2,7)', false);
+          // Columns of R(theta) scaled x3.5 so the orthogonal basis direction is clearly visible
+          const vis = 3.5;
+          drawVec(ct * vis, st * vis, C.accent, 'r₁(θ)', false);
+          drawVec(-st * vis, ct * vis, C.green, 'r₂(θ)', false);
+
+          // Dashed difference links between actual r1,r2 and a1,a2
+          ctx.save();
+          ctx.strokeStyle = C.muted;
+          ctx.setLineDash([3, 3]);
+          ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(toX(ct), toY(st)); ctx.lineTo(toX(3), toY(4)); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(toX(-st), toY(ct)); ctx.lineTo(toX(2), toY(7)); ctx.stroke();
+          ctx.restore();
+
+          ctx.fillStyle = C.textSec;
+          ctx.font = 'bold 11.5px "PingFang SC", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('列向量对齐：r₁, r₂（放大 3.5× 示方向）对齐 A 两列', cx, 15);
+
+          // Right: Objective Curve f(theta) = 80 - 2(10 cos + 2 sin)
+          const rx0 = splitX + 28, rw = w - rx0 - 20;
+          const ry0 = 36, rh = h - 76;
+          ctx.fillStyle = C.surface;
+          ctx.fillRect(rx0, ry0, rw, rh);
+          ctx.strokeStyle = C.border;
+          ctx.strokeRect(rx0, ry0, rw, rh);
+
+          const fMin = 55, fMax = 105;
+          const dToX = (d) => rx0 + (d / 180) * rw;
+          const fToY = (f) => ry0 + ((fMax - f) / (fMax - fMin)) * rh;
+
+          // Grid lines
+          ctx.font = '10.5px "JetBrains Mono", monospace';
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'middle';
+          [60, 70, 80, 90, 100].forEach(fv => {
+            const y = fToY(fv);
+            ctx.strokeStyle = C.grid;
+            ctx.beginPath(); ctx.moveTo(rx0, y); ctx.lineTo(rx0 + rw, y); ctx.stroke();
+            ctx.fillStyle = C.muted;
+            ctx.fillText(fv.toString(), rx0 - 6, y);
+          });
+
+          // Curve
+          ctx.beginPath();
+          for (let d = 0; d <= 180; d++) {
+            const r = d * Math.PI / 180;
+            const fv = 80 - 2 * (10 * Math.cos(r) + 2 * Math.sin(r));
+            const x = dToX(d), y = fToY(fv);
+            if (d === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.strokeStyle = C.accent;
+          ctx.lineWidth = 2.4;
+          ctx.stroke();
+
+          // Optimal point marker
+          const ox = dToX(optDeg), oy = fToY(optLossSq);
+          ctx.save();
+          ctx.strokeStyle = C.green;
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath(); ctx.moveTo(ox, ry0); ctx.lineTo(ox, ry0 + rh); ctx.stroke();
+          ctx.restore();
+          ctx.fillStyle = C.green;
+          ctx.beginPath(); ctx.arc(ox, oy, 5, 0, Math.PI * 2); ctx.fill();
+          ctx.font = 'bold 11px "PingFang SC", sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText('最优 θ*=11.31°, f=59.60', ox + 8, oy - 8);
+
+          // Current cursor
+          const curX = dToX(lab2Deg), curY = fToY(lossSq);
+          ctx.fillStyle = C.accent;
+          ctx.beginPath(); ctx.arc(curX, curY, 5.5, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = C.surface; ctx.lineWidth = 2; ctx.stroke();
+
+          ctx.fillStyle = C.muted;
+          ctx.font = '10.5px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'top';
+          [0, 45, 90, 135, 180].forEach(d => ctx.fillText(d + '°', dToX(d), ry0 + rh + 6));
+
+          ctx.fillStyle = C.textSec;
+          ctx.font = 'bold 11.5px "PingFang SC", sans-serif';
+          ctx.fillText('目标函数 f(θ) = 80 - 2(10cosθ + 2sinθ)', rx0 + rw / 2, 13);
+        }
+      }
+
+      if (lab2Slider) {
+        lab2Slider.addEventListener('input', () => {
+          lab2Deg = parseFloat(lab2Slider.value);
+          drawLab2();
+        });
+      }
+      if (lab2Modes) {
+        lab2Modes.querySelectorAll('button[data-mode]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            lab2Modes.querySelectorAll('button[data-mode]').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            lab2Mode = btn.dataset.mode;
+            lab2PresetWrap.style.display = lab2Mode === 'outlier' ? '' : 'none';
+            if (lab2Mode === 'procrustes') {
+              lab2Deg = 11.3;
+              lab2Slider.value = '11.3';
+            } else {
+              lab2Deg = 0;
+              lab2Slider.value = '0';
+            }
+            drawLab2();
+          });
+        });
+      }
+      if (lab2PresetWrap) {
+        lab2PresetWrap.querySelectorAll('button[data-preset]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            lab2PresetWrap.querySelectorAll('button[data-preset]').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            lab2Preset = btn.dataset.preset;
+            lab2PresetTag.textContent = lab2Preset === 'cloud' ? '极端单轴离群' : '纯点 (±10, ±0.3)';
+            drawLab2();
+          });
+        });
+      }
+      if (lab2SnapBest) {
+        lab2SnapBest.addEventListener('click', () => {
+          if (lab2Mode === 'outlier') {
+            lab2Deg = 45.0;
+            lab2Slider.value = '45.0';
+          } else {
+            lab2Deg = 11.3;
+            lab2Slider.value = '11.3';
+          }
+          drawLab2();
+        });
+      }
+
+      function redrawAll() {
+        drawLab1();
+        drawLab2();
+      }
+      window.addEventListener('DOMContentLoaded', redrawAll);
+      window.addEventListener('resize', redrawAll);
+      window.addEventListener('themechange', redrawAll);
+    })();
+  </script>
+</body>
+</html>

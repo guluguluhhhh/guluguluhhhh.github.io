@@ -1,0 +1,2277 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>第 1 讲：稀疏表示、压缩感知与模型剪枝 / 稀疏注意力 | 大模型算法深度讲义</title>
+  <!-- KaTeX CSS with fallback -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"
+        onerror="this.onerror=null;this.href='https://unpkg.com/katex@0.16.11/dist/katex.min.css';" />
+  <style>
+    :root {
+      --bg: #FAF9F5;
+      --surface: #FFFFFF;
+      --surface-2: #F3F1EA;
+      --surface-code: #1E222D;
+      --text: #1B1F27;
+      --text-secondary: #4B5565;
+      --text-muted: #737D8C;
+      --border: #E5E0D5;
+      --border-strong: #D1CBBF;
+      --accent: #4F46E5;
+      --accent-soft: #EEF2FF;
+      --accent-text: #3730A3;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.07);
+      --radius: 12px;
+      --radius-sm: 8px;
+      --sidebar-w: 276px;
+      --topbar-h: 58px;
+      /* Semantic callouts */
+      --intuition-bg: #EFF6FF; --intuition-bd: #3B82F6; --intuition-fg: #1E40AF;
+      --correction-bg: #FFFBEB; --correction-bd: #D97706; --correction-fg: #92400E;
+      --math-bg: #F5F3FF; --math-bd: #7C3AED; --math-fg: #5B21B6;
+      --warn-bg: #FFF1F2; --warn-bd: #E11D48; --warn-fg: #9F1239;
+      --ok-bg: #ECFDF5; --ok-bd: #059669; --ok-fg: #065F46;
+      /* Diagram helper palette */
+      --teal: #0D9488; --teal-soft: #CCFBF1;
+      --amber: #D97706; --amber-soft: #FEF3C7;
+      --rose: #E11D48; --rose-soft: #FFE4E6;
+      --emerald: #059669; --emerald-soft: #D1FAE5;
+    }
+    [data-theme="dark"] {
+      --bg: #0D1117;
+      --surface: #161B22;
+      --surface-2: #1E2530;
+      --surface-code: #0B0E14;
+      --text: #E6EDF3;
+      --text-secondary: #B1BAC4;
+      --text-muted: #8B949E;
+      --border: #2B3340;
+      --border-strong: #3D4756;
+      --accent: #818CF8;
+      --accent-soft: rgba(129, 140, 248, 0.14);
+      --accent-text: #C7D2FE;
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.4);
+      --intuition-bg: rgba(59, 130, 246, 0.12); --intuition-bd: #60A5FA; --intuition-fg: #BFDBFE;
+      --correction-bg: rgba(245, 158, 11, 0.12); --correction-bd: #FBBF24; --correction-fg: #FDE68A;
+      --math-bg: rgba(139, 92, 246, 0.13); --math-bd: #A78BFA; --math-fg: #DDD6FE;
+      --warn-bg: rgba(244, 63, 94, 0.12); --warn-bd: #FB7185; --warn-fg: #FECDD3;
+      --ok-bg: rgba(16, 185, 129, 0.12); --ok-bd: #34D399; --ok-fg: #A7F3D0;
+      --teal: #2DD4BF; --teal-soft: rgba(45, 212, 191, 0.15);
+      --amber: #FBBF24; --amber-soft: rgba(251, 191, 36, 0.15);
+      --rose: #FB7185; --rose-soft: rgba(251, 113, 133, 0.15);
+      --emerald: #34D399; --emerald-soft: rgba(52, 211, 153, 0.15);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: calc(var(--topbar-h) + 20px); }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 16px;
+      line-height: 1.82;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* Top Navigation Bar */
+    .topbar {
+      position: fixed; top: 0; left: 0; right: 0; height: var(--topbar-h);
+      background: color-mix(in srgb, var(--surface) 88%, transparent);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 20px; z-index: 100; gap: 12px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand {
+      font-weight: 700; font-size: 14px; letter-spacing: 0.02em;
+      color: var(--accent); display: flex; align-items: center; gap: 8px;
+      white-space: nowrap; text-decoration: none;
+    }
+    .brand-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+    .chapter-pills { display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+    .chapter-pills::-webkit-scrollbar { display: none; }
+    .chapter-pill {
+      text-decoration: none; font-size: 12.5px; font-weight: 600;
+      padding: 4px 9px; border-radius: 6px; color: var(--text-secondary);
+      border: 1px solid transparent; transition: all 0.15s; white-space: nowrap;
+    }
+    .chapter-pill:hover { background: var(--surface-2); color: var(--text); }
+    .chapter-pill.active { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+    .topbar-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .icon-btn {
+      background: var(--surface-2); color: var(--text-secondary); border: 1px solid var(--border);
+      border-radius: 7px; padding: 5px 10px; font-size: 12.5px; font-weight: 500;
+      cursor: pointer; transition: all 0.15s; display: inline-flex; align-items: center; gap: 5px;
+    }
+    .icon-btn:hover { color: var(--text); border-color: var(--border-strong); }
+    .progress-track { position: fixed; top: var(--topbar-h); left: 0; right: 0; height: 2.5px; background: transparent; z-index: 101; }
+    .progress-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.1s linear; }
+    /* Main Layout */
+    .layout {
+      display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+      max-width: 1280px; margin: var(--topbar-h) auto 0; min-height: calc(100vh - var(--topbar-h));
+    }
+    .sidebar {
+      position: sticky; top: var(--topbar-h); height: calc(100vh - var(--topbar-h));
+      overflow-y: auto; padding: 24px 16px 32px 20px;
+      border-right: 1px solid var(--border); font-size: 13.5px;
+    }
+    .sidebar-section-title {
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--text-muted); margin: 18px 0 8px 8px;
+    }
+    .sidebar-section-title:first-child { margin-top: 0; }
+    .toc-list { list-style: none; padding: 0; margin: 0; }
+    .toc-list li { margin: 2px 0; }
+    .toc-link {
+      display: block; text-decoration: none; color: var(--text-secondary);
+      padding: 5px 10px; border-radius: 6px; border-left: 2px solid transparent;
+      line-height: 1.45; transition: all 0.15s;
+    }
+    .toc-link.toc-h3 { padding-left: 22px; font-size: 12.5px; color: var(--text-muted); }
+    .toc-link:hover { background: var(--surface-2); color: var(--text); }
+    .toc-link.active { color: var(--accent); background: var(--accent-soft); border-left-color: var(--accent); font-weight: 600; }
+    .series-list { list-style: none; padding: 0; margin: 8px 0 0; }
+    .series-list a {
+      display: flex; gap: 7px; text-decoration: none; color: var(--text-muted);
+      padding: 5px 8px; border-radius: 6px; font-size: 12.5px; line-height: 1.4;
+    }
+    .series-list a:hover { background: var(--surface-2); color: var(--text); }
+    .series-list a.current { color: var(--accent); font-weight: 600; background: var(--accent-soft); }
+    /* Article Content */
+    .content { padding: 36px 48px 80px; max-width: 920px; width: 100%; margin: 0 auto; }
+    .hero {
+      background: linear-gradient(135deg, var(--accent-soft) 0%, var(--surface) 72%);
+      border: 1px solid var(--border); border-radius: 16px;
+      padding: 32px 34px; margin-bottom: 36px; box-shadow: var(--shadow-sm);
+    }
+    .hero-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--border); color: var(--text-secondary);
+    }
+    .badge-accent { background: var(--accent); color: #fff; border-color: transparent; }
+    .hero h1 { font-size: 29px; line-height: 1.3; margin: 0 0 12px; letter-spacing: -0.015em; }
+    .hero-sub { font-size: 15.5px; color: var(--text-secondary); margin: 0 0 20px; line-height: 1.7; }
+    .hero-tags { display: flex; flex-wrap: wrap; gap: 7px; }
+    .hero-tag {
+      font-size: 12px; padding: 3px 9px; border-radius: 6px;
+      background: var(--surface-2); color: var(--text-secondary); border: 1px solid var(--border);
+    }
+    h2 {
+      font-size: 22px; line-height: 1.35; margin: 46px 0 16px; padding-bottom: 10px;
+      border-bottom: 1.5px solid var(--border); letter-spacing: -0.01em;
+      display: flex; align-items: baseline; gap: 10px;
+    }
+    h2 .sec-num { font-size: 14px; font-weight: 700; color: var(--accent); font-family: "JetBrains Mono", monospace; }
+    h3 { font-size: 17.5px; line-height: 1.4; margin: 28px 0 12px; color: var(--text); }
+    h4 { font-size: 15.5px; margin: 20px 0 8px; color: var(--text); }
+    p { margin: 0 0 15px; color: var(--text); }
+    ul, ol { margin: 0 0 16px; padding-left: 22px; }
+    li { margin-bottom: 7px; }
+    strong { color: var(--text); font-weight: 650; }
+    code {
+      font-family: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+      font-size: 0.87em; padding: 2px 6px; border-radius: 5px;
+      background: var(--surface-2); color: var(--accent-text); border: 1px solid var(--border);
+    }
+    pre {
+      background: var(--surface-code); color: #E2E8F0; border-radius: var(--radius-sm);
+      padding: 16px 18px; overflow-x: auto; margin: 18px 0; font-size: 13.5px; line-height: 1.65;
+      border: 1px solid var(--border); position: relative;
+    }
+    pre code { background: none; border: none; padding: 0; color: inherit; font-size: inherit; }
+    /* Callout Boxes */
+    .callout {
+      border-radius: var(--radius); padding: 16px 20px; margin: 20px 0;
+      border: 1px solid var(--border); border-left-width: 4px;
+    }
+    .callout-title { font-weight: 700; font-size: 14.5px; margin-bottom: 8px; display: flex; align-items: center; gap: 7px; }
+    .callout p:last-child, .callout ul:last-child { margin-bottom: 0; }
+    .callout-intuition { background: var(--intuition-bg); border-left-color: var(--intuition-bd); }
+    .callout-intuition .callout-title { color: var(--intuition-fg); }
+    .callout-correction { background: var(--correction-bg); border-left-color: var(--correction-bd); }
+    .callout-correction .callout-title { color: var(--correction-fg); }
+    .callout-math { background: var(--math-bg); border-left-color: var(--math-bd); }
+    .callout-math .callout-title { color: var(--math-fg); }
+    .callout-warn { background: var(--warn-bg); border-left-color: var(--warn-bd); }
+    .callout-warn .callout-title { color: var(--warn-fg); }
+    .callout-ok { background: var(--ok-bg); border-left-color: var(--ok-bd); }
+    .callout-ok .callout-title { color: var(--ok-fg); }
+    /* Collapsible Math Derivations */
+    details.derivation {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); margin: 18px 0; overflow: hidden; box-shadow: var(--shadow-sm);
+    }
+    details.derivation summary {
+      cursor: pointer; padding: 13px 18px; font-weight: 600; font-size: 14.5px;
+      color: var(--accent); background: var(--surface-2); list-style: none;
+      display: flex; align-items: center; justify-content: space-between; user-select: none;
+    }
+    details.derivation summary::-webkit-details-marker { display: none; }
+    details.derivation summary::after { content: "展开推导 ▾"; font-size: 12px; color: var(--text-muted); font-weight: 500; }
+    details.derivation[open] summary::after { content: "收起 ▴"; }
+    details.derivation .deriv-body { padding: 18px 20px; border-top: 1px solid var(--border); }
+    /* Tables */
+    .table-wrap { overflow-x: auto; margin: 20px 0; border-radius: var(--radius); border: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--surface); }
+    th, td { padding: 11px 14px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: var(--surface-2); font-weight: 700; color: var(--text); white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: color-mix(in srgb, var(--accent-soft) 35%, transparent); }
+    /* SVG Diagram & Interactive Widget Cards */
+    .diagram-box, .widget-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 20px 22px; margin: 24px 0; box-shadow: var(--shadow-sm);
+    }
+    .diagram-box svg { width: 100%; height: auto; display: block; }
+    .diagram-caption { font-size: 13px; color: var(--text-muted); text-align: center; margin-top: 12px; }
+    .widget-header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 8px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
+    }
+    .widget-title { font-weight: 700; font-size: 15.5px; display: flex; align-items: center; gap: 8px; }
+    .widget-badge { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+    .controls-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin: 14px 0; }
+    .controls-grid-5 { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; margin: 12px 0; }
+    .control-item { background: var(--surface-2); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border); }
+    .control-label { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--text-secondary); }
+    .control-val { font-family: "JetBrains Mono", monospace; color: var(--accent); }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+    .w-btn {
+      padding: 6px 12px; font-size: 13px; font-weight: 600; border-radius: 7px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      cursor: pointer; transition: all 0.15s;
+    }
+    .w-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .w-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .metrics-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px; margin-top: 14px; }
+    .metric-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; text-align: center; }
+    .metric-label { font-size: 11.5px; color: var(--text-muted); margin-bottom: 3px; }
+    .metric-num { font-size: 17px; font-weight: 700; font-family: "JetBrains Mono", monospace; color: var(--accent); }
+    .metric-num.warn { color: var(--rose); }
+    .metric-num.ok { color: var(--emerald); }
+    canvas.lab-canvas { width: 100%; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); display: block; }
+    .canvas-pair { display: grid; grid-template-columns: 1fr 1.25fr; gap: 14px; margin-top: 12px; }
+    @media (max-width: 720px) { .canvas-pair { grid-template-columns: 1fr; } }
+    /* Two-column Grid Cards */
+    .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin: 18px 0; }
+    .mini-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; }
+    .mini-card h4 { margin: 0 0 8px; font-size: 15px; color: var(--accent); }
+    /* Quiz / Self-Check */
+    .quiz-item { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; margin: 14px 0; }
+    .quiz-q { font-weight: 650; margin-bottom: 10px; }
+    .quiz-item details summary { cursor: pointer; font-size: 13.5px; color: var(--accent); font-weight: 600; }
+    .quiz-item details .quiz-a { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); font-size: 14.5px; color: var(--text-secondary); }
+    /* Footer Chapter Nav */
+    .chapter-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 52px; padding-top: 24px; border-top: 1.5px solid var(--border); }
+    .nav-card {
+      text-decoration: none; background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px 18px; transition: all 0.15s; display: block;
+    }
+    .nav-card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: var(--shadow-md); }
+    .nav-card.next { text-align: right; }
+    .nav-dir { font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
+    .nav-title { font-size: 14.5px; font-weight: 700; color: var(--text); }
+    /* KaTeX overflow protection */
+    .katex-display { overflow-x: auto; overflow-y: hidden; padding: 6px 0; }
+    /* Responsive */
+    .mobile-toc-btn { display: none; }
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar {
+        position: fixed; left: 0; top: var(--topbar-h); bottom: 0; width: 280px;
+        background: var(--surface); z-index: 95; transform: translateX(-105%);
+        transition: transform 0.22s ease; box-shadow: var(--shadow-md);
+      }
+      .sidebar.open { transform: translateX(0); }
+      .mobile-toc-btn { display: inline-flex; }
+      .content { padding: 24px 18px 60px; }
+      .hero { padding: 22px 20px; }
+      .hero h1 { font-size: 23px; }
+      .chapter-nav { grid-template-columns: 1fr; }
+    }
+    @media print {
+      .topbar, .sidebar, .progress-track, .chapter-nav, .widget-card .controls-grid, .widget-card .controls-grid-5, .widget-card .btn-group { display: none !important; }
+      .layout { display: block; margin-top: 0; }
+      .content { max-width: 100%; padding: 0; }
+      details.derivation { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Top Navigation -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="mobileTocBtn" class="icon-btn mobile-toc-btn" type="button" aria-label="展开目录">☰ 目录</button>
+      <a class="brand" href="01_稀疏表示_压缩感知与模型剪枝稀疏注意力.html">
+        <span class="brand-dot"></span>
+        <span>大模型算法深度讲义</span>
+      </a>
+      <nav class="chapter-pills" aria-label="章节切换">
+        <a class="chapter-pill active" href="01_稀疏表示_压缩感知与模型剪枝稀疏注意力.html">第 1 讲</a>
+        <a class="chapter-pill" href="02_强化学习原理_状态估计与最优控制实践.html">第 2 讲</a>
+        <a class="chapter-pill" href="03_后训练SFT_目标检测演进与神经网络建模大统一.html">第 3 讲</a>
+        <a class="chapter-pill" href="04_生成式模型全景_GAN_VAE与扩散模型实战排障.html">第 4 讲</a>
+        <a class="chapter-pill" href="05_视觉表征演进_CNN架构工程与ScalingLaw边界.html">第 5 讲</a>
+        <a class="chapter-pill" href="06_模型量化数学本质_期望松弛与李群流形优化.html">第 6 讲</a>
+        <a class="chapter-pill" href="07_GPU微架构_GEMM性能工程与分布式并行本质.html">第 7 讲</a>
+        <a class="chapter-pill" href="08_大模型算法数学原理全景与深度学习路线.html">第 8 讲</a>
+      </nav>
+    </div>
+    <div class="topbar-actions">
+      <button id="expandAllBtn" class="icon-btn" type="button">展开全部推导</button>
+      <button id="themeToggle" class="icon-btn" type="button">🌙 深色</button>
+    </div>
+  </header>
+  <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+
+  <!-- Main Layout -->
+  <div class="layout">
+    <!-- Left Sidebar -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section-title">本讲目录</div>
+      <ul id="tocList" class="toc-list"></ul>
+
+      <div class="sidebar-section-title">全系列 8 讲</div>
+      <ul class="series-list">
+        <li><a class="current" href="01_稀疏表示_压缩感知与模型剪枝稀疏注意力.html"><span>01</span><span>稀疏表示、压缩感知与剪枝 / 稀疏注意力</span></a></li>
+        <li><a href="02_强化学习原理_状态估计与最优控制实践.html"><span>02</span><span>强化学习原理、状态估计与最优控制实践</span></a></li>
+        <li><a href="03_后训练SFT_目标检测演进与神经网络建模大统一.html"><span>03</span><span>后训练 SFT、目标检测与神经网络建模大统一</span></a></li>
+        <li><a href="04_生成式模型全景_GAN_VAE与扩散模型实战排障.html"><span>04</span><span>生成式模型全景：GAN、VAE 与扩散排障</span></a></li>
+        <li><a href="05_视觉表征演进_CNN架构工程与ScalingLaw边界.html"><span>05</span><span>视觉表征演进、CNN 与 Scaling Law 边界</span></a></li>
+        <li><a href="06_模型量化数学本质_期望松弛与李群流形优化.html"><span>06</span><span>模型量化数学本质、期望松弛与李群流形</span></a></li>
+        <li><a href="07_GPU微架构_GEMM性能工程与分布式并行本质.html"><span>07</span><span>GPU 微架构、GEMM 与分布式并行本质</span></a></li>
+        <li><a href="08_大模型算法数学原理全景与深度学习路线.html"><span>08</span><span>大模型算法数学原理全景与深度学习路线</span></a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="content">
+      <!-- Hero Banner -->
+      <section class="hero">
+        <div class="hero-meta">
+          <span class="badge badge-accent">第 1 讲 · 稀疏性与压缩理论</span>
+          <span class="badge">数学推导 + 业界 SOTA</span>
+          <span class="badge">含 2 个交互实验室</span>
+        </div>
+        <h1>稀疏表示、压缩感知与模型剪枝 / 稀疏注意力</h1>
+        <p class="hero-sub">
+          无论是大模型权重剪枝、KV Cache 压缩、Token 筛选、原生稀疏注意力，还是 MoE 专家路由与核磁共振快速成像，表象千差万别的工程方案背后，都指向同一个核心数学问题——<strong>在有限观测与算力预算下的稀疏信号重建</strong>。本讲打通从 $L_0$ 组合难题、RIP 有限等距性、$L_1$ 凸松弛与 ISTA/FISTA，到 DeepSeek MLA/NSA/DSA、Gumbel-Softmax 与无辅助损失 MoE 负载均衡的完整理论与工程链路。
+        </p>
+        <div class="hero-tags">
+          <span class="hero-tag">Wanda &amp; SparseGPT</span>
+          <span class="hero-tag">DeepSeek MLA / NSA / DSA</span>
+          <span class="hero-tag">Compressed Sensing &amp; RIP</span>
+          <span class="hero-tag">LASSO &amp; ISTA / FISTA</span>
+          <span class="hero-tag">Neural Compression Basis</span>
+          <span class="hero-tag">Gumbel-Softmax &amp; STE</span>
+          <span class="hero-tag">MoE Load Balancing</span>
+        </div>
+      </section>
+
+      <!-- ======================== SECTION 1 ======================== -->
+      <h2 id="sec-unified"><span class="sec-num">01</span> 从剪枝与稀疏注意力看同一个数学本质</h2>
+
+      <h3 id="sec-pruning-trap">1.1 启发式剪枝的直觉陷阱与现代大模型剪枝范式</h3>
+      <p>
+        面对动辄数百亿参数的深度神经网络，工程师最直觉的模型压缩想法往往是<strong>统计启发式剪枝</strong>：将一批校准数据送入网络做前向传播，记录每个神经元的平均激活幅值（例如神经元 A 均值为 $3.14$，神经元 B 均值仅为 $0.01$），然后设定剪枝率（如 $10\%$ 或 $50\%$），直接砍掉平均激活值最小的神经元。
+      </p>
+      <p>
+        这种做法听起来顺理成章，但在严格数学意义上却<strong>完全缺乏误差保证</strong>，深层原因在于深度神经网络的<strong>非线性“蝴蝶效应”与跨层耦合</strong>：
+      </p>
+      <ul>
+        <li><strong>尺度不变性陷阱（Rescaling Invariance）</strong>：对于齐次激活函数（如 ReLU）或带 LayerNorm/RMSNorm 的模块，若将第 $\ell$ 层某通道输出缩小 $100$ 倍，同时把下一层对应列权重放大 $100$ 倍，网络整体函数完全等价！此时单纯看“激活值只有 $0.01$”会误杀真正主导残差流的核心通道。</li>
+        <li><strong>非线性决策边界耦合</strong>：某个低平均幅值的神经元可能极少触发，却专门负责罕见但关键的语法转折、数值边界或 Attention Sink 抑制；删掉它可能使后续层的 Softmax 分布发生剧烈偏移。</li>
+        <li><strong>残差误差累积</strong>：剪掉单个节点产生的微小扰动 $\Delta \mathbf{h}_\ell$，经过 $L$ 层非线性复合映射和残差相加后，误差可能被指数级放大（Lipschitz 常数连乘效应）。</li>
+      </ul>
+
+      <p>
+        正因“纯看激活”或“纯看权重”都存在致命盲区，现代大模型（LLM）剪枝演进出了三个标志性的数学范式：
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>剪枝范式</th>
+              <th>重要性判据 / 核心更新式</th>
+              <th>是否感知输入分布</th>
+              <th>权重补偿与复杂度</th>
+              <th>大模型表现</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Magnitude Pruning</strong><br><span style="font-size:12px;color:var(--text-muted)">Han et al., 2015</span></td>
+              <td>$S_{ij} = |W_{ij}|$</td>
+              <td>否（仅静态权重）</td>
+              <td>无补偿；$O(d_{\text{out}} d_{\text{in}})$</td>
+              <td>在 LLM 50% 稀疏下 PPL 剧烈崩盘，因为忽略了 LLM 中幅值高出百倍的<strong>异常值激活（Outlier Features）</strong>。</td>
+            </tr>
+            <tr>
+              <td><strong>Wanda</strong><br><span style="font-size:12px;color:var(--text-muted)">Sun et al., ICLR 2024</span></td>
+              <td>$S_{ij} = |W_{ij}| \cdot \|\mathbf{X}_j\|_2$</td>
+              <td>是（逐输入列 $L_2$ 范数）</td>
+              <td>无补偿；逐输出行排序剪枝，零再训练、秒级完成</td>
+              <td>精准衡量单个权重对输出的直接贡献 $|W_{ij} X_j|$，50% 非结构化剪枝几乎无损，完美兼容 2:4 半结构化稀疏。</td>
+            </tr>
+            <tr>
+              <td><strong>SparseGPT</strong><br><span style="font-size:12px;color:var(--text-muted)">Frantar &amp; Alistarh, ICML 2023</span></td>
+              <td>$\min_{\widehat{\mathbf{W}}} \|\mathbf{W}\mathbf{X} - \widehat{\mathbf{W}}\mathbf{X}\|_F^2$<br>误差增量 $\epsilon_q = \frac{w_q^2}{2[\mathbf{H}^{-1}]_{qq}}$</td>
+              <td>是（二阶海森矩阵 $\mathbf{H} = 2\mathbf{X}\mathbf{X}^\top + \lambda \mathbf{I}$）</td>
+              <td><strong>最优二阶补偿</strong>：<br>$\boldsymbol{\delta}_w = -\frac{w_q}{[\mathbf{H}^{-1}]_{qq}}(\mathbf{H}^{-1})_{:,q}$<br>分块 Cholesky 求解 $O(d_{\text{in}}^3)$</td>
+              <td>在砍掉一个权重后，立刻利用特征间的相关性把误差转移到剩余未剪枝权重上，175B 模型在 50% 稀疏下困惑度几乎持平。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout callout-intuition">
+        <div class="callout-title">💡 核心直觉：从“猜哪个不重要”到“逐层输出重建”</div>
+        <p>
+          Wanda 与 SparseGPT 之所以能把启发式剪枝升级为可靠的大模型压缩工具，关键在于<strong>切换了优化视角</strong>：不再盲目比较单个神经元或单个权重的绝对大小，而是把问题精确定义为<strong>保持当前线性子层输出 $\mathbf{Y} = \mathbf{W}\mathbf{X}$ 尽可能不变</strong>。其中 Wanda 相当于海森矩阵 $\mathbf{H}$ 取对角近似的特例（忽略不同输入特征之间的相关性），而 SparseGPT 完整利用了非对角协方差信息进行误差代偿。
+        </p>
+      </div>
+
+      <h3 id="sec-l0-formulation">1.2 统一数学抽象：稀疏重建与 $L_0$ 优化问题</h3>
+      <p>
+        现在，让我们把局部子网络的输入激活记为向量 $\mathbf{x} \in \mathbb{R}^n$，线性变换矩阵记为 $\mathbf{W} \in \mathbb{R}^{m \times n}$，原始完整信号对应的正确输出记为 $\mathbf{y} = \mathbf{W}\mathbf{x} \in \mathbb{R}^m$。我们希望寻找一个<strong>尽可能稀疏</strong>的替代信号 $\mathbf{x}' \in \mathbb{R}^n$，使它经过同一线性变换后，既能忠实还原目标输出 $\mathbf{y}$，又让非零元素个数尽可能少。这直接导出整个稀疏表示理论的母方程：
+      </p>
+      <div class="callout callout-math">
+        <div class="callout-title">📐 稀疏重建母方程（$L_0$-Regularized Sparse Reconstruction）</div>
+        $$
+        \min_{\mathbf{x}' \in \mathbb{R}^n} \; \underbrace{\frac{1}{2} \|\mathbf{y} - \mathbf{W}\mathbf{x}'\|_2^2}_{\text{保真项（信号重建误差）}} \;+\; \lambda \underbrace{\|\mathbf{x}'\|_0}_{\text{稀疏惩罚项}}
+        $$
+        <p>
+          其中 $\lambda \gt 0$ 是拉格朗日权衡系数（控制保真度与压缩率的帕累托前沿）；$\|\mathbf{x}'\|_0 := \#\{i \in \{1,\dots,n\} \mid x'_i \ne 0\}$ 统计向量中非零分量的个数（例如 $\|(1, 2, 3, 0)^\top\|_0 = 3$）。严格来说，由于 $\|\alpha \mathbf{x}\|_0 = \|\mathbf{x}\|_0 \ne |\alpha|\|\mathbf{x}\|_0$（$\alpha \ne 0, |\alpha| \ne 1$），$\|\cdot\|_0$ 不满足绝对齐次性，在泛函分析中称为 <strong>$L_0$ 伪范数（Pseudo-norm）</strong>或基数函数。
+        </p>
+      </div>
+
+      <p>
+        令人震撼的是，大模型效率优化领域中看似风马牛不相及的四大方向，把形式展开后竟然是<strong>完全同构的数学问题</strong>：
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>大模型核心任务</th>
+              <th>保真目标 $\mathbf{y}$</th>
+              <th>稀疏化对象 $\mathbf{x}'$</th>
+              <th>约束与物理含义</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>神经网络权重 / 神经元剪枝</strong></td>
+              <td>原始层输出 $\mathbf{W}\mathbf{x}$</td>
+              <td>剪枝后权重行 $\mathbf{w}'$ 或激活 $\mathbf{x}'$</td>
+              <td>最小化非零参数/通道数，降低 FLOPs 与显存占用</td>
+            </tr>
+            <tr>
+              <td><strong>KV Cache 压缩与驱逐</strong></td>
+              <td>全上下文注意力输出 $\mathbf{o}_t$</td>
+              <td>保留的 Key-Value 缓存子集</td>
+              <td>如 H2O、SnapKV：只留少数高贡献历史 Token 的 KV</td>
+            </tr>
+            <tr>
+              <td><strong>Token Pruning（视觉/文本裁剪）</strong></td>
+              <td>最终表征或任务预测输出</td>
+              <td>序列中存活的 Token 掩码 $\mathbf{m} \in \{0,1\}^L$</td>
+              <td>从数千个 Patch/Token 中筛选最具语义代表性的 $k$ 个</td>
+            </tr>
+            <tr>
+              <td><strong>稀疏注意力（Sparse Attention）</strong></td>
+              <td>全连接注意力 $\operatorname{Softmax}(\mathbf{Q}\mathbf{K}^\top / \sqrt{d})\mathbf{V}$</td>
+              <td>稀疏注意力权重行 $\mathbf{a}_t$（仅 $k$ 个非零位）</td>
+              <td>将 $O(L^2)$ 复杂度降至 $O(Lk)$，同时保住长程关键检索</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        然而，这个优美的母方程在计算复杂性上是一个<strong>绝对的噩梦</strong>：由于 $L_0$ 伪范数在 $x'_i \ne 0$ 处梯度恒为 $0$，在 $x'_i = 0$ 处发生阶跃跳变不可导，它既是<strong>高度非凸</strong>的，也是<strong>非连续</strong>的。若要在 $n$ 维空间中严格找出最优的 $s$ 个非零支集（Support Set），暴力搜索必须枚举 $\binom{n}{s}$ 个子空间——Natarajan (1995) 已严格证明，一般矩阵 $\mathbf{W}$ 下的 $L_0$ 稀疏重建属于 <strong>NP-Hard</strong> 问题。当 $n = 4096, s = 512$ 时，组合数量超过整个可观测宇宙的原子总数！
+      </p>
+
+      <h3 id="sec-deepseek-attention">1.3 业界真相：厘清 DeepSeek MLA、NSA 与 DSA</h3>
+
+      <div class="callout callout-correction">
+        <div class="callout-title">⚠️ 课堂录音关键勘误：DeepSeek 高效注意力的准确命名与机制区分</div>
+        <p>
+          课堂录音中口语提及 DeepSeek 的“DIV / DDHCA / CSA / HCA（Heavily Compressed Attention）”，属于对若干缩写与概念的混记。在 DeepSeek 官方论文与工程体系中，针对长上下文 KV Cache 瓶颈与注意力稀疏化，实际演进出三条界限分明、数学本质迥异的核心架构：<strong>MLA（低秩压缩）</strong>、<strong>NSA（原生三路稀疏）</strong>与 <strong>DSA（闪电索引器细粒度稀疏）</strong>。
+        </p>
+      </div>
+
+      <div class="card-grid">
+        <div class="mini-card">
+          <h4>1. MLA（Multi-Head Latent Attention）</h4>
+          <p style="font-size:14px;color:var(--text-secondary)">
+            <strong>出处</strong>：DeepSeek-V2 / V3。<br>
+            <strong>数学本质：低秩子空间联合压缩（非 Token 丢弃）</strong>。把输入隐藏态 $\mathbf{h}_t \in \mathbb{R}^d$ 投影到极低维潜在向量 $\mathbf{c}_t^{KV} = \mathbf{W}^{DKV}\mathbf{h}_t \in \mathbb{R}^{d_c}$（例如 $d_c = 512 \ll n_h d_h$）。推理时<strong>仅缓存 $\mathbf{c}_t^{KV}$ 和一小段解耦 RoPE 键向量 $\mathbf{k}_t^R$</strong>，并通过<strong>矩阵吸收（Matrix Absorption）</strong>把上投影 $\mathbf{W}^{UK}$ 融合进 Query 侧权重，避免显式解压恢复全维度 K/V，从而将 KV Cache 显存压低 <strong>93%+</strong>，同时精度不降反升。
+          </p>
+        </div>
+        <div class="mini-card">
+          <h4>2. NSA（Native Sparse Attention）</h4>
+          <p style="font-size:14px;color:var(--text-secondary)">
+            <strong>出处</strong>：DeepSeek (2025.02)。<br>
+            <strong>数学本质：硬件对齐的三路并行原生稀疏注意力</strong>。不再像传统稀疏注意力只在推理期硬截断，而是从预训练起就将历史 KV 切分并通过三条并行路径融合：<br>
+            ① <strong>压缩分支（Compressed）</strong>：把连续 KV 块用可学习 MLP 压成块级摘要，覆盖全局大意；<br>
+            ② <strong>精选分支（Selected）</strong>：直接复用压缩分支算出的块级注意力分数，Top-$k$ 选出最关键的原始 KV 块（按 GPU Tensor Core 块尺寸对齐实现真加速）；<br>
+            ③ <strong>滑动窗口（Sliding Window）</strong>：保留近邻局部上下文防止局部语法退化；最后经可学习门控 $g_t^c$ 加权求和。
+          </p>
+        </div>
+        <div class="mini-card">
+          <h4>3. DSA（DeepSeek Sparse Attention）</h4>
+          <p style="font-size:14px;color:var(--text-secondary)">
+            <strong>出处</strong>：DeepSeek-V3.2-Exp (2025.09)。<br>
+            <strong>数学本质：MLA 低秩缓存 + 闪电索引器（Lightning Indexer）</strong>。在继承 MLA 极小潜在 KV 缓存 $\mathbf{c}_t^{KV}$ 的基础上，引入一个极轻量的 <strong>Lightning Indexer</strong>（少数低维头、ReLU 激活、FP8 低精度高速计算），为每个 Query 快速打分并筛选出 Top-$k$ 个细粒度历史 Token 的潜在向量，送入主 MLA 注意力核计算，从而在 128K 超长上下文中实现成本腰斩且质量与稠密 V3.1 持平。
+          </p>
+        </div>
+      </div>
+
+      <!-- Inline SVG Diagram 1: DeepSeek MLA vs NSA vs DSA -->
+      <div class="diagram-box">
+        <svg viewBox="0 0 880 340" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="DeepSeek MLA vs NSA vs DSA 架构机制对比图">
+          <defs>
+            <marker id="arr1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--text-muted)" />
+            </marker>
+            <marker id="arr-acc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)" />
+            </marker>
+          </defs>
+
+          <!-- Panel 1: MLA -->
+          <rect x="10" y="12" width="268" height="316" rx="12" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.2" />
+          <rect x="24" y="24" width="240" height="28" rx="6" fill="var(--accent-soft)" />
+          <text x="144" y="43" text-anchor="middle" font-size="13.5" font-weight="700" fill="var(--accent)">MLA：低秩联合压缩（保留全 Token）</text>
+
+          <rect x="84" y="68" width="120" height="30" rx="6" fill="var(--surface)" stroke="var(--border-strong)" />
+          <text x="144" y="88" text-anchor="middle" font-size="12" fill="var(--text)">输入隐藏态 h<tspan dy="3" font-size="9">t</tspan><tspan dy="-3"> (d 维)</tspan></text>
+
+          <line x1="144" y1="98" x2="144" y2="122" stroke="var(--accent)" stroke-width="1.6" marker-end="url(#arr-acc)" />
+
+          <rect x="44" y="125" width="200" height="40" rx="8" fill="var(--accent)" />
+          <text x="144" y="143" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">低秩潜在缓存 c<tspan dy="3" font-size="8.5">t</tspan><tspan dy="-7" font-size="8.5">KV</tspan></text>
+          <text x="144" y="159" text-anchor="middle" font-size="10.5" fill="#E0E7FF">仅存 d<tspan dy="2" font-size="8">c</tspan><tspan dy="-2"> ≪ n</tspan><tspan dy="2" font-size="8">h</tspan><tspan dy="-2">·d</tspan><tspan dy="2" font-size="8">h</tspan><tspan dy="-2"> + 解耦 RoPE k</tspan><tspan dy="2" font-size="8">t</tspan><tspan dy="-5" font-size="8">R</tspan></text>
+
+          <line x1="100" y1="165" x2="80" y2="195" stroke="var(--text-muted)" stroke-width="1.4" marker-end="url(#arr1)" />
+          <line x1="188" y1="165" x2="208" y2="195" stroke="var(--text-muted)" stroke-width="1.4" marker-end="url(#arr1)" />
+
+          <rect x="26" y="198" width="108" height="36" rx="6" fill="var(--surface)" stroke="var(--teal)" stroke-width="1.2" />
+          <text x="80" y="214" text-anchor="middle" font-size="11" font-weight="600" fill="var(--teal)">W<tspan dy="-4" font-size="8">UK</tspan><tspan dy="4"> 吸收进 Q</tspan></text>
+          <text x="80" y="228" text-anchor="middle" font-size="10" fill="var(--text-muted)">免显式解压 K</text>
+
+          <rect x="154" y="198" width="108" height="36" rx="6" fill="var(--surface)" stroke="var(--teal)" stroke-width="1.2" />
+          <text x="208" y="214" text-anchor="middle" font-size="11" font-weight="600" fill="var(--teal)">W<tspan dy="-4" font-size="8">UV</tspan><tspan dy="4"> 吸收进 O</tspan></text>
+          <text x="208" y="228" text-anchor="middle" font-size="10" fill="var(--text-muted)">免显式解压 V</text>
+
+          <line x1="80" y1="234" x2="124" y2="262" stroke="var(--text-muted)" stroke-width="1.4" marker-end="url(#arr1)" />
+          <line x1="208" y1="234" x2="164" y2="262" stroke="var(--text-muted)" stroke-width="1.4" marker-end="url(#arr1)" />
+
+          <rect x="44" y="264" width="200" height="48" rx="8" fill="var(--surface)" stroke="var(--border-strong)" />
+          <text x="144" y="284" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">稠密全序列注意力输出</text>
+          <text x="144" y="302" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">KV Cache 压低 93%+，计算仍为 O(L²)</text>
+
+          <!-- Panel 2: NSA -->
+          <rect x="292" y="12" width="318" height="316" rx="12" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.2" />
+          <rect x="306" y="24" width="290" height="28" rx="6" fill="var(--teal-soft)" />
+          <text x="451" y="43" text-anchor="middle" font-size="13.5" font-weight="700" fill="var(--teal)">NSA：三路原生稀疏注意力（硬件块对齐）</text>
+
+          <rect x="371" y="66" width="160" height="28" rx="6" fill="var(--surface)" stroke="var(--border-strong)" />
+          <text x="451" y="84" text-anchor="middle" font-size="12" fill="var(--text)">历史 KV 序列（分块切分）</text>
+
+          <!-- Three branch arrows -->
+          <path d="M 410 94 L 352 122" stroke="var(--text-muted)" stroke-width="1.4" fill="none" marker-end="url(#arr1)" />
+          <path d="M 451 94 L 451 122" stroke="var(--text-muted)" stroke-width="1.4" fill="none" marker-end="url(#arr1)" />
+          <path d="M 492 94 L 550 122" stroke="var(--text-muted)" stroke-width="1.4" fill="none" marker-end="url(#arr1)" />
+
+          <!-- Branch 1: Compressed -->
+          <rect x="304" y="125" width="94" height="68" rx="8" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.4" />
+          <text x="351" y="145" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--accent)">① 压缩分支</text>
+          <text x="351" y="162" text-anchor="middle" font-size="10" fill="var(--text-secondary)">MLP 块摘要</text>
+          <text x="351" y="177" text-anchor="middle" font-size="10" fill="var(--text-muted)">全局粗粒度语义</text>
+
+          <!-- Importance score arrow from Compressed to Selected -->
+          <path d="M 398 159 L 404 159" stroke="var(--amber)" stroke-width="2" marker-end="url(#arr1)" />
+
+          <!-- Branch 2: Selected -->
+          <rect x="406" y="125" width="94" height="68" rx="8" fill="var(--surface)" stroke="var(--amber)" stroke-width="1.4" />
+          <text x="453" y="145" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--amber)">② 精选分支</text>
+          <text x="453" y="162" text-anchor="middle" font-size="10" fill="var(--text-secondary)">复用分数 Top-k</text>
+          <text x="453" y="177" text-anchor="middle" font-size="10" fill="var(--text-muted)">块对齐精细检索</text>
+
+          <!-- Branch 3: Sliding Window -->
+          <rect x="508" y="125" width="90" height="68" rx="8" fill="var(--surface)" stroke="var(--emerald)" stroke-width="1.4" />
+          <text x="553" y="145" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--emerald)">③ 滑窗分支</text>
+          <text x="553" y="162" text-anchor="middle" font-size="10" fill="var(--text-secondary)">最近 w Token</text>
+          <text x="553" y="177" text-anchor="middle" font-size="10" fill="var(--text-muted)">防局部模式坍缩</text>
+
+          <!-- Gating convergence -->
+          <line x1="351" y1="193" x2="420" y2="226" stroke="var(--accent)" stroke-width="1.4" marker-end="url(#arr1)" />
+          <line x1="453" y1="193" x2="453" y2="224" stroke="var(--amber)" stroke-width="1.4" marker-end="url(#arr1)" />
+          <line x1="553" y1="193" x2="486" y2="226" stroke="var(--emerald)" stroke-width="1.4" marker-end="url(#arr1)" />
+
+          <rect x="336" y="228" width="230" height="32" rx="16" fill="var(--surface)" stroke="var(--teal)" stroke-width="1.4" />
+          <text x="451" y="248" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--teal)">可学习门控融合 ∑ g<tspan dy="2" font-size="8.5">t</tspan><tspan dy="-5" font-size="8.5">c</tspan><tspan dy="3"> · o</tspan><tspan dy="2" font-size="8.5">t</tspan><tspan dy="-5" font-size="8.5">c</tspan></text>
+
+          <line x1="451" y1="260" x2="451" y2="274" stroke="var(--text-muted)" stroke-width="1.4" marker-end="url(#arr1)" />
+          <rect x="331" y="276" width="240" height="36" rx="8" fill="var(--surface)" stroke="var(--border-strong)" />
+          <text x="451" y="299" text-anchor="middle" font-size="11" font-weight="600" fill="var(--text)">端到端预训练稀疏输出 · 复杂度 O(Lk)</text>
+
+          <!-- Panel 3: DSA -->
+          <rect x="624" y="12" width="246" height="316" rx="12" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.2" />
+          <rect x="638" y="24" width="218" height="28" rx="6" fill="var(--amber-soft)" />
+          <text x="747" y="43" text-anchor="middle" font-size="13.5" font-weight="700" fill="var(--amber)">DSA：MLA + 闪电索引器</text>
+
+          <rect x="646" y="68" width="202" height="44" rx="8" fill="var(--surface)" stroke="var(--amber)" stroke-width="1.4" />
+          <text x="747" y="86" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--amber)">⚡ Lightning Indexer</text>
+          <text x="747" y="102" text-anchor="middle" font-size="10" fill="var(--text-secondary)">轻量头 · ReLU · FP8 极速扫描</text>
+
+          <line x1="747" y1="112" x2="747" y2="136" stroke="var(--amber)" stroke-width="1.5" marker-end="url(#arr1)" />
+
+          <rect x="656" y="139" width="182" height="36" rx="8" fill="var(--surface)" stroke="var(--border-strong)" />
+          <text x="747" y="155" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--text)">细粒度 Top-k Token 筛选</text>
+          <text x="747" y="170" text-anchor="middle" font-size="10" fill="var(--text-muted)">仅提取关键索引 S<tspan dy="2" font-size="8">t</tspan><tspan dy="-2"> = TopK(I</tspan><tspan dy="2" font-size="8">t,:</tspan><tspan dy="-2">)</tspan></text>
+
+          <line x1="747" y1="175" x2="747" y2="199" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#arr-acc)" />
+
+          <rect x="648" y="202" width="198" height="44" rx="8" fill="var(--accent)" />
+          <text x="747" y="220" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FFFFFF">稀疏 MLA 主注意力核</text>
+          <text x="747" y="236" text-anchor="middle" font-size="10" fill="#E0E7FF">仅在 Top-k 潜在向量 c<tspan dy="2" font-size="8">j</tspan><tspan dy="-5" font-size="8">KV</tspan><tspan dy="3"> 上计算</tspan></text>
+
+          <line x1="747" y1="246" x2="747" y2="270" stroke="var(--text-muted)" stroke-width="1.4" marker-end="url(#arr1)" />
+
+          <rect x="646" y="272" width="202" height="40" rx="8" fill="var(--surface)" stroke="var(--border-strong)" />
+          <text x="747" y="289" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text)">双赢：极小显存 + O(Lk) 算力</text>
+          <text x="747" y="304" text-anchor="middle" font-size="10" fill="var(--text-muted)">KV 低秩压缩 × Token 动态稀疏</text>
+        </svg>
+        <div class="diagram-caption">图 1：DeepSeek 高效注意力三条技术路线的本质区别 —— MLA 压缩通道维度，NSA 在硬件块粒度做三路原生稀疏，DSA 将 MLA 低秩缓存与细粒度闪电索引器结合。</div>
+      </div>
+
+      <!-- ======================== SECTION 2 ======================== -->
+      <h2 id="sec-cs"><span class="sec-num">02</span> 压缩感知、RIP 定理与凸松弛（从 NP-Hard 到可解）</h2>
+
+      <h3 id="sec-cs-history">2.1 打破奈奎斯特极限：压缩感知的史实与物理奇迹</h3>
+      <p>
+        既然 $L_0$ 稀疏重建是 NP-Hard 问题，数学界究竟是如何“绝处逢生”的？这一突破源于 21 世纪初应用数学与信号处理领域最具里程碑意义的革命——<strong>压缩感知（Compressed Sensing / Compressive Sampling）</strong>。
+      </p>
+
+      <div class="callout callout-correction">
+        <div class="callout-title">⚠️ 史实与人物背景勘误</div>
+        <p>
+          课堂录音中将压缩感知与 RIP 定理回忆为“上世纪 90 年代”提出，且对陶哲轩的求学经历有所混淆。准确史实如下：压缩感知理论由 <strong>Emmanuel Candès、Justin Romberg、Terence Tao（陶哲轩）</strong>以及 <strong>David Donoho</strong> 在 <strong>2004–2006 年</strong>奠基（发表于 <em>IEEE Transactions on Information Theory</em> 2006）。陶哲轩出生于澳大利亚阿德莱德（澳籍美裔华裔数学家），21 岁获普林斯顿大学数学博士学位，并因在调和分析、偏微分方程、组合数学与压缩感知等方面的开创性贡献于 <strong>2006 年荣获菲尔兹奖</strong>。
+        </p>
+      </div>
+
+      <p>
+        传统信号采集受制于 <strong>Nyquist-Shannon 采样定理</strong>：要无失真还原带宽为 $B$ 的信号，采样频率必须至少为 $2B$；因此传统数字成像都是“<strong>先耗费巨额代价全量采集数百万像素，再通过 JPEG 丢掉 95% 冗余系数</strong>”。压缩感知提出了一个颠覆性反问：<em>既然信号本身在某个域上是高度稀疏的，我们能否在“感知（采样）”的瞬间就直接完成压缩，只采集远少于奈奎斯特下界的少量观测值，再用优化算法精确重建？</em>
+      </p>
+
+      <ul>
+        <li><strong>核磁共振（MRI）$k$-space 欠采样提速</strong>：MRI 扫描仪并不是直接拍空间像素，而是逐行测量人体组织的二维/三维<strong>傅里叶频域数据（$k$-space）</strong>，耗时动辄 30–60 分钟。由于医学影像在小波域和总变差（Total Variation）域高度稀疏，利用压缩感知只需在 $k$-space 随机欠采样 $15\%\sim 25\%$ 的轨迹，再求解稀疏凸优化，即可将扫描时间压缩 4–10 倍且保持诊断级精度（FDA 已于 2017 年起批准西门子、GE、飞利浦的商业压缩感知 MRI 系统）。</li>
+        <li><strong>单像素相机（Single-Pixel Camera, Rice University, 2006）</strong>：用一片数字微镜阵列（DMD）对同一场景连续投射 $m$ 张随机黑白掩膜 $\boldsymbol{\phi}_1^\top, \dots, \boldsymbol{\phi}_m^\top$，每次把整幅图像与掩膜做逐像素内积汇聚到<strong>唯一一个光电二极管</strong>上，记录下 $m$ 个标量观测 $y_i = \langle \boldsymbol{\phi}_i, \mathbf{x} \rangle$。当像素总数 $n = 640 \times 640$ 时，仅需 $m \ll n$ 次随机内积就能重建出清晰图像——在红外、太赫兹等单个传感器极其昂贵的波段价值巨大。</li>
+      </ul>
+
+      <h3 id="sec-rip">2.2 有限等距性（RIP）与 $L_0 \leftrightarrow L_1$ 等价重建定理</h3>
+      <p>
+        为什么在单像素相机或 MRI 中，“只拍左上角一块像素”注定失败，而“套一个随机矩阵做全局线性混叠采样”却能以极高概率完美复原？秘密就藏在 Candès 与 Tao 提出的<strong>有限等距性（Restricted Isometry Property, RIP）</strong>之中。
+      </p>
+      <p>
+        设真实信号 $\mathbf{x} \in \mathbb{R}^n$ 本身是 $s$-稀疏的（或可在某正交基 $\mathbf{\Psi}$ 下写作 $\mathbf{x} = \mathbf{\Psi}\boldsymbol{\alpha}$，$\|\boldsymbol{\alpha}\|_0 \le s$）。观测过程为欠定线性方程组 $\mathbf{y} = \mathbf{\Phi}\mathbf{x} \in \mathbb{R}^m$，其中测量数 $m \ll n$（未知数远多于方程数，线性代数意义上有无穷多解）。
+      </p>
+
+      <div class="callout callout-math">
+        <div class="callout-title">📐 定义：有限等距性（RIP, Restricted Isometry Property）</div>
+        <p>
+          对于测量矩阵 $\mathbf{\Phi} \in \mathbb{R}^{m \times n}$ 和稀疏度 $s \in \{1,\dots,n\}$，如果存在最小的常数 $\delta_s \in (0, 1)$，使得对<strong>所有 $s$-稀疏向量 $\mathbf{x}$</strong>（即 $\|\mathbf{x}\|_0 \le s$）都成立：
+        </p>
+        $$
+        (1 - \delta_s)\|\mathbf{x}\|_2^2 \;\le\; \|\mathbf{\Phi}\mathbf{x}\|_2^2 \;\le\; (1 + \delta_s)\|\mathbf{x}\|_2^2
+        $$
+        <p>
+          则称 $\mathbf{\Phi}$ 满足 $s$-阶 RIP，称 $\delta_s$ 为 $s$-阶有限等距常数（RIC）。
+        </p>
+      </div>
+
+      <p>
+        <strong>RIP 的几何直觉极其优雅</strong>：一个 $m \ll n$ 的胖矩阵 $\mathbf{\Phi}$ 必然有巨大的零空间（Null Space），肯定会把大量稠密向量压扁成 $0$。但 RIP 保证：<strong>当你把视野限制在所有 $s$-稀疏向量构成的并集上时，$\mathbf{\Phi}$ 近似是一个“等距保长变换”</strong>。进一步，任意两个不同的 $s$-稀疏信号 $\mathbf{x}_1, \mathbf{x}_2$ 之差 $\mathbf{x}_1 - \mathbf{x}_2$ 至多是 $2s$-稀疏的；只要 $\delta_{2s} \lt 1$，就有 $\|\mathbf{\Phi}(\mathbf{x}_1 - \mathbf{x}_2)\|_2^2 \ge (1 - \delta_{2s})\|\mathbf{x}_1 - \mathbf{x}_2\|_2^2 \gt 0$，这意味着<strong>任何两个不同的稀疏信号都绝不可能碰撞到同一个低维观测 $\mathbf{y}$ 上</strong>！
+      </p>
+      <p>
+        更令人拍案叫绝的是，Candès-Romberg-Tao 证明了：当把不可解的 $L_0$ 问题松弛为 <strong>$L_1$ 最小化（Basis Pursuit / LASSO）</strong>：
+      </p>
+      $$
+      \min_{\mathbf{x} \in \mathbb{R}^n} \|\mathbf{x}\|_1 \quad \text{s.t.} \quad \mathbf{\Phi}\mathbf{x} = \mathbf{y}
+      \qquad \Longleftrightarrow \qquad
+      \min_{\mathbf{x} \in \mathbb{R}^n} \frac{1}{2}\|\mathbf{y} - \mathbf{\Phi}\mathbf{x}\|_2^2 + \lambda \|\mathbf{x}\|_1
+      $$
+      <p>
+        只要 $\mathbf{\Phi}$ 满足 $\delta_{2s} \lt \sqrt{2} - 1 \approx 0.4142$（后来由 Cai &amp; Zhang 改进至更宽松的 $\delta_{2s} \lt 1/\sqrt{2} \approx 0.7071$），则<strong>凸优化 $L_1$ 问题的唯一解与 NP-Hard 的 $L_0$ 问题严格同解</strong>！而且在存在有界观测噪声 $\|\mathbf{e}\|_2 \le \varepsilon$ 时，重建误差满足稳健上界 $\|\hat{\mathbf{x}} - \mathbf{x}^*\|_2 \le C_0 s^{-1/2}\|\mathbf{x}^* - \mathbf{x}^*_s\|_1 + C_1 \varepsilon$。
+      </p>
+      <p>
+        <strong>什么样的矩阵满足 RIP？</strong> 直接验证一个确定性矩阵是否满足 RIP 本身仍是 NP-Hard 的，但概率几何给出了惊人馈赠——<strong>随机矩阵几乎天生满足 RIP</strong>！具体而言：
+      </p>
+      <ul>
+        <li>若 $\mathbf{\Phi}$ 的每个元素独立同分布于均值为 $0$、方差为 $1/m$ 的<strong>亚高斯分布（Sub-Gaussian，如标准高斯分布或 $\pm 1/\sqrt{m}$ 伯努利分布）</strong>，只要采样次数满足信息论最优下界：
+        $$m \ge C \cdot s \log\!\left(\frac{n}{s}\right)$$
+        则 $\mathbf{\Phi}$ 以压倒性概率 $1 - 2\exp(-c m)$ 满足 RIP，而且这种性质具有<strong>普适非相干性（Universal Incoherence）</strong>——不管信号是在 DCT 基、小波基还是任意固定正交基 $\mathbf{\Psi}$ 下稀疏，$\mathbf{\Phi}\mathbf{\Psi}$ 同样服从亚高斯分布，依然满足 RIP！</li>
+        <li>若 $\mathbf{\Phi}$ 是从 $n \times n$ 离散傅里叶矩阵（DFT）中均匀随机抽取 $m$ 行构成（正是 MRI $k$-space 随机欠采样），则仅需 $m \ge C \cdot s \log^4 n$ 即可高概率满足 RIP。相比之下，“只采样左上角像素”意味着 $\mathbf{\Phi}$ 是单位阵的局部行子集，它对右下角的稀疏基向量直接乘出 $0$，彻底破坏了 $(1-\delta_s)\|\mathbf{x}\|_2^2 \le \|\mathbf{\Phi}\mathbf{x}\|_2^2$ 的下界。</li>
+      </ul>
+
+      <details class="derivation">
+        <summary>定理证明核心脉络：为何 RIP 保证 $L_1$ 最小化精确还原 $s$-稀疏信号？</summary>
+        <div class="deriv-body">
+          <p>设真实信号 $\mathbf{x}^*$ 是 $s$-稀疏的（支集为 $T_0$，$|T_0| \le s$），$\hat{\mathbf{x}}$ 是无噪 $L_1$ 最小化问题的解，令误差向量 $\mathbf{h} = \hat{\mathbf{x}} - \mathbf{x}^*$，显然 $\mathbf{\Phi}\mathbf{h} = \mathbf{0}$。</p>
+          <ol>
+            <li><strong>锥条件（Cone Constraint）</strong>：因为 $\hat{\mathbf{x}}$ 最小化 $L_1$ 范数，必有 $\|\mathbf{x}^* + \mathbf{h}\|_1 \le \|\mathbf{x}^*\|_1$。将 $\mathbf{h}$ 拆为支集内部 $\mathbf{h}_{T_0}$ 与外部 $\mathbf{h}_{T_0^c}$，由反三角不等式：
+            $$\|\mathbf{x}^*\|_1 - \|\mathbf{h}_{T_0}\|_1 + \|\mathbf{h}_{T_0^c}\|_1 \le \|\mathbf{x}^*_{T_0} + \mathbf{h}_{T_0}\|_1 + \|\mathbf{h}_{T_0^c}\|_1 = \|\mathbf{x}^* + \mathbf{h}\|_1 \le \|\mathbf{x}^*\|_1$$
+            消去 $\|\mathbf{x}^*\|_1$ 立即得到关键的<strong>零空间锥不等式</strong>：$\|\mathbf{h}_{T_0^c}\|_1 \le \|\mathbf{h}_{T_0}\|_1$（说明误差能量不能全部逃逸到支集外部）。</li>
+            <li><strong>分块拆解（Shell Partitioning）</strong>：将支集外索引 $T_0^c$ 按 $|h_i|$ 从大到小排序，每 $s$ 个分成一块 $T_1, T_2, \dots$。利用块内均值不等式，每块 $T_j$ ($j \ge 2$) 中的最大幅值不超过前一块 $T_{j-1}$ 的均值，因此：
+            $$\|\mathbf{h}_{T_j}\|_2 \le \sqrt{s}\|\mathbf{h}_{T_j}\|_\infty \le \frac{1}{\sqrt{s}}\|\mathbf{h}_{T_{j-1}}\|_1 \implies \sum_{j \ge 2} \|\mathbf{h}_{T_j}\|_2 \le \frac{1}{\sqrt{s}}\|\mathbf{h}_{T_0^c}\|_1 \le \frac{1}{\sqrt{s}}\|\mathbf{h}_{T_0}\|_1 \le \|\mathbf{h}_{T_0}\|_2$$</li>
+            <li><strong>应用 RIP 导出矛盾</strong>：记 $T_{01} = T_0 \cup T_1$（大小至多 $2s$）。由 $\mathbf{\Phi}\mathbf{h} = \mathbf{0}$ 可得 $\mathbf{\Phi}\mathbf{h}_{T_{01}} = -\sum_{j \ge 2}\mathbf{\Phi}\mathbf{h}_{T_j}$。两边取 $\ell_2$ 范数并分别应用 RIP 下界（对 $T_{01}$）与 RIP 上界（对每个 $T_j$）：
+            $$\sqrt{1 - \delta_{2s}}\|\mathbf{h}_{T_{01}}\|_2 \le \|\mathbf{\Phi}\mathbf{h}_{T_{01}}\|_2 \le \sum_{j \ge 2}\|\mathbf{\Phi}\mathbf{h}_{T_j}\|_2 \le \sqrt{1 + \delta_s}\sum_{j \ge 2}\|\mathbf{h}_{T_j}\|_2 \le \sqrt{1 + \delta_{2s}}\|\mathbf{h}_{T_{01}}\|_2$$
+            利用更精细的内积估计（正交支集下 $|\langle \mathbf{\Phi}\mathbf{u}, \mathbf{\Phi}\mathbf{v}\rangle| \le \delta_{2s}\|\mathbf{u}\|_2\|\mathbf{v}\|_2$），可得：
+            $$(1 - \delta_{2s})\|\mathbf{h}_{T_{01}}\|_2^2 \le \sqrt{2}\delta_{2s}\|\mathbf{h}_{T_{01}}\|_2^2$$
+            只要 $1 - \delta_{2s} \gt \sqrt{2}\delta_{2s}$，即 $\delta_{2s} \lt \sqrt{2} - 1$，就迫使 $\|\mathbf{h}_{T_{01}}\|_2 = 0$，进而 $\mathbf{h} = \mathbf{0}$，证明 $\hat{\mathbf{x}} = \mathbf{x}^*$ 严格成立！</li>
+          </ol>
+        </div>
+      </details>
+
+      <h3 id="sec-l1-convexity">2.3 核心数学纠错：$L_1$ 范数是凸函数，只是非光滑！</h3>
+
+      <div class="callout callout-correction">
+        <div class="callout-title">⚠️ 核心数学纠错：“在 0 点不可导” $\ne$ “非凸函数”！</div>
+        <p>
+          课堂录音中有一处经典口误：<em>“L1 范数是绝对值函数，它在 0 点没有导数，所以它是非凸的，直接梯度下降到不了最优解。”</em> 请务必彻底纠正这一概念混淆——<strong>凸性（Convexity）与光滑性（Smoothness / 可微性）是完全独立的两回事！</strong>
+        </p>
+        <ul>
+          <li><strong>$\|\mathbf{x}\|_1$ 是严格的凸函数（Convex Function）</strong>：由绝对值三角不等式，对任意 $\mathbf{u}, \mathbf{v} \in \mathbb{R}^n$ 和任意 $\theta \in [0, 1]$，恒有
+          $$\|\theta \mathbf{u} + (1 - \theta)\mathbf{v}\|_1 = \sum_{i=1}^n |\theta u_i + (1 - \theta)v_i| \le \theta \|\mathbf{u}\|_1 + (1 - \theta)\|\mathbf{v}\|_1$$
+          因此 LASSO 目标 $F(\mathbf{x}) = \frac{1}{2}\|\mathbf{y} - \mathbf{W}\mathbf{x}\|_2^2 + \lambda\|\mathbf{x}\|_1$ 是<strong>两个凸函数之和，整体属于标准的凸优化问题</strong>！它<strong>不存在陷入劣质局部极小值的风险</strong>——任何满足一阶最优性条件的局部极小点都是全局最优解！</li>
+          <li><strong>真正导致普通梯度下降失效的原因是“非光滑性（Non-smoothness）”</strong>：在 $x_i = 0$ 处存在尖锐折点，导数不存在（只能用次微分 $\partial |0| = [-1, 1]$ 描述）。如果强行在神经网络或 NumPy 里用标准梯度下降（次梯度法）优化，步长固定时会在 $0$ 点左右来回锯齿震荡，几乎永远无法收敛到<strong>精确的 $0$</strong>，也丧失了光滑凸函数的 $O(1/k)$ 速率。</li>
+        </ul>
+      </div>
+
+      <p>
+        从几何等高线看，为什么 <strong>$L_1$ 是诱导稀疏的“最紧凸松弛”</strong>，而光滑的 $L_2$ 却做不到稀疏？在二维参数平面 $(x_1, x_2)$ 上，最小二乘误差 $\frac{1}{2}\|\mathbf{y} - \mathbf{W}\mathbf{x}\|_2^2 = c$ 是一组以无约束最优解 $\mathbf{x}_{\text{OLS}}$ 为中心的同心椭圆。将正则项改写为等价约束 $\|\mathbf{x}\|_p \le r$ 时：
+      </p>
+      <ul>
+        <li><strong>$L_2$ 约束球（圆形）</strong>：边界处处光滑圆润，椭圆向外扩张时首次接触圆周的切点极大概率落在象限内部（$x_1 \ne 0, x_2 \ne 0$），只会缩小坐标值，不会令其精确归零。</li>
+        <li><strong>$L_1$ 约束球（菱形 / 高维交叉多胞体）</strong>：在坐标轴方向伸出极其尖锐的<strong>顶点（尖角）</strong>。随着误差椭圆扩张，绝大多数情况下都会优先撞击到位于坐标轴上的尖角（如 $x_1 = 0, x_2 \ne 0$），从而天然产出<strong>精确稀疏解</strong>！</li>
+      </ul>
+
+      <!-- Inline SVG Diagram 2: L0/L1/L2 Geometry + CS Pipeline -->
+      <div class="diagram-box">
+        <svg viewBox="0 0 880 345" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="L0 L1 L2 几何约束与压缩感知框架图">
+          <defs>
+            <marker id="arr2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--text-muted)" />
+            </marker>
+            <marker id="arr2-acc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)" />
+            </marker>
+          </defs>
+
+          <!-- Left Half: L1 vs L2 Geometry -->
+          <rect x="10" y="10" width="435" height="325" rx="12" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.2" />
+          <text x="227" y="34" text-anchor="middle" font-size="14" font-weight="700" fill="var(--text)">左：几何等高线解释为何 L1 诱导精确稀疏而 L2 不能</text>
+
+          <!-- Sub-panel L1 -->
+          <rect x="24" y="48" width="198" height="240" rx="8" fill="var(--surface)" stroke="var(--border)" />
+          <text x="123" y="68" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--accent)">L1 约束（菱形 · 凸且非光滑）</text>
+          <!-- Axes L1 -->
+          <line x1="40" y1="186" x2="206" y2="186" stroke="var(--border-strong)" stroke-width="1.2" />
+          <line x1="110" y1="86" x2="110" y2="274" stroke="var(--border-strong)" stroke-width="1.2" />
+          <text x="208" y="190" font-size="10.5" fill="var(--text-muted)">x₁</text>
+          <text x="115" y="92" font-size="10.5" fill="var(--text-muted)">x₂</text>
+          <!-- L1 Diamond centered at (110, 186), radius 52 -->
+          <polygon points="110,134 162,186 110,238 58,186" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2" />
+          <!-- Ellipses centered at (158, 108) tangent at (110, 134) -->
+          <g transform="translate(158,108) rotate(-28)">
+            <ellipse cx="0" cy="0" rx="22" ry="13" fill="none" stroke="var(--amber)" stroke-width="1.2" stroke-dasharray="3,2" />
+            <ellipse cx="0" cy="0" rx="40" ry="24" fill="none" stroke="var(--amber)" stroke-width="1.3" stroke-dasharray="3,2" />
+            <ellipse cx="0" cy="0" rx="56" ry="34" fill="none" stroke="var(--amber)" stroke-width="1.8" />
+          </g>
+          <circle cx="158" cy="108" r="3.5" fill="var(--amber)" />
+          <text x="165" y="105" font-size="10" fill="var(--amber)">x_OLS</text>
+          <!-- Tangent point on axis (110, 134) -->
+          <circle cx="110" cy="134" r="5" fill="var(--emerald)" stroke="#fff" stroke-width="1.5" />
+          <text x="34" y="128" font-size="10.5" font-weight="700" fill="var(--emerald)">尖角切点</text>
+          <text x="34" y="142" font-size="10" fill="var(--emerald)">x₁ = 0 (精确稀疏!)</text>
+          <text x="123" y="276" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">L0 退化为十字轴（非凸难解）</text>
+
+          <!-- Sub-panel L2 -->
+          <rect x="234" y="48" width="198" height="240" rx="8" fill="var(--surface)" stroke="var(--border)" />
+          <text x="333" y="68" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--rose)">L2 约束（圆形 · 凸且光滑）</text>
+          <!-- Axes L2 -->
+          <line x1="250" y1="186" x2="416" y2="186" stroke="var(--border-strong)" stroke-width="1.2" />
+          <line x1="320" y1="86" x2="320" y2="274" stroke="var(--border-strong)" stroke-width="1.2" />
+          <text x="418" y="190" font-size="10.5" fill="var(--text-muted)">x₁</text>
+          <text x="325" y="92" font-size="10.5" fill="var(--text-muted)">x₂</text>
+          <!-- L2 Circle centered at (320, 186), r=52 -->
+          <circle cx="320" cy="186" r="52" fill="var(--rose-soft)" stroke="var(--rose)" stroke-width="2" />
+          <!-- Ellipses centered at (368, 108) -->
+          <g transform="translate(368,108) rotate(-28)">
+            <ellipse cx="0" cy="0" rx="18" ry="11" fill="none" stroke="var(--amber)" stroke-width="1.2" stroke-dasharray="3,2" />
+            <ellipse cx="0" cy="0" rx="34" ry="20" fill="none" stroke="var(--amber)" stroke-width="1.3" stroke-dasharray="3,2" />
+            <ellipse cx="0" cy="0" rx="48" ry="29" fill="none" stroke="var(--amber)" stroke-width="1.8" />
+          </g>
+          <circle cx="368" cy="108" r="3.5" fill="var(--amber)" />
+          <text x="375" y="105" font-size="10" fill="var(--amber)">x_OLS</text>
+          <!-- Tangent point off axis ~(343, 139) -->
+          <circle cx="343" cy="139" r="5" fill="var(--rose)" stroke="#fff" stroke-width="1.5" />
+          <text x="245" y="128" font-size="10.5" font-weight="700" fill="var(--rose)">圆弧切点</text>
+          <text x="245" y="142" font-size="10" fill="var(--rose)">x₁≠0, x₂≠0 (稠密)</text>
+          <text x="333" y="276" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">Weight Decay 只做均匀收缩</text>
+
+          <text x="227" y="318" text-anchor="middle" font-size="11.5" fill="var(--text-muted)">结论：L1 是 L0 伪范数在单位超立方体内的最紧凸包络（Tightest Convex Envelope）</text>
+
+          <!-- Right Half: Compressed Sensing Pipeline -->
+          <rect x="460" y="10" width="410" height="325" rx="12" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.2" />
+          <text x="665" y="34" text-anchor="middle" font-size="14" font-weight="700" fill="var(--text)">右：压缩感知（Compressed Sensing）全流程</text>
+
+          <!-- Step 1: Sparse Signal -->
+          <rect x="478" y="54" width="110" height="72" rx="8" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.3" />
+          <text x="533" y="74" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--accent)">1. 原始信号 x</text>
+          <text x="533" y="92" text-anchor="middle" font-size="10" fill="var(--text-secondary)">x = Ψ α (n 维)</text>
+          <text x="533" y="108" text-anchor="middle" font-size="10" fill="var(--text-muted)">在基底 Ψ 下 s-稀疏</text>
+
+          <line x1="588" y1="90" x2="612" y2="90" stroke="var(--accent)" stroke-width="1.6" marker-end="url(#arr2-acc)" />
+
+          <!-- Step 2: Random Sensing Matrix Phi -->
+          <rect x="615" y="54" width="122" height="72" rx="8" fill="var(--surface)" stroke="var(--teal)" stroke-width="1.4" />
+          <text x="676" y="74" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--teal)">2. 测量矩阵 Φ</text>
+          <text x="676" y="92" text-anchor="middle" font-size="10" fill="var(--text-secondary)">m × n (m ≪ n)</text>
+          <text x="676" y="108" text-anchor="middle" font-size="10" fill="var(--text-muted)">随机高斯 / k-space</text>
+
+          <line x1="737" y1="90" x2="760" y2="90" stroke="var(--teal)" stroke-width="1.6" marker-end="url(#arr2)" />
+
+          <!-- Step 3: Compressed Measurement y -->
+          <rect x="763" y="54" width="90" height="72" rx="8" fill="var(--teal)" />
+          <text x="808" y="76" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FFFFFF">3. 欠采样 y</text>
+          <text x="808" y="94" text-anchor="middle" font-size="10.5" fill="#CCFBF1">y = Φx + e</text>
+          <text x="808" y="110" text-anchor="middle" font-size="9.5" fill="#CCFBF1">m = O(s log n/s)</text>
+
+          <!-- RIP Badge Box -->
+          <rect x="492" y="144" width="346" height="46" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-dasharray="4,3" />
+          <text x="665" y="164" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--accent)">RIP 保证：(1 - δ<tspan dy="2" font-size="8.5">s</tspan><tspan dy="-2">)||α||₂² ≤ ||ΦΨα||₂² ≤ (1 + δ</tspan><tspan dy="2" font-size="8.5">s</tspan><tspan dy="-2">)||α||₂²</tspan></text>
+          <text x="665" y="181" text-anchor="middle" font-size="10" fill="var(--text-secondary)">保距不碰撞 ⟹ NP-Hard L0 与凸优化 L1 严格同解</text>
+
+          <!-- Down arrow from y to Reconstruction -->
+          <path d="M 808 126 L 808 214 L 785 214" stroke="var(--text-muted)" stroke-width="1.5" fill="none" marker-end="url(#arr2)" />
+
+          <!-- Step 4: Convex Solver ISTA/FISTA -->
+          <rect x="598" y="204" width="184" height="66" rx="8" fill="var(--surface)" stroke="var(--amber)" stroke-width="1.5" />
+          <text x="690" y="224" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--amber)">4. 凸优化求解（ISTA / FISTA）</text>
+          <text x="690" y="242" text-anchor="middle" font-size="10" fill="var(--text-secondary)">梯度步 + 软阈值算子 S<tspan dy="2" font-size="8">λη</tspan><tspan dy="-2">(·)</tspan></text>
+          <text x="690" y="258" text-anchor="middle" font-size="10" fill="var(--text-muted)">全局最优 · 高效精确归零</text>
+
+          <line x1="598" y1="237" x2="574" y2="237" stroke="var(--emerald)" stroke-width="1.6" marker-end="url(#arr2)" />
+
+          <!-- Step 5: Reconstructed x_hat -->
+          <rect x="478" y="204" width="94" height="66" rx="8" fill="var(--emerald)" />
+          <text x="525" y="226" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FFFFFF">5. 重建 x̂</text>
+          <text x="525" y="244" text-anchor="middle" font-size="10" fill="#D1FAE5">x̂ = Ψ α̂</text>
+          <text x="525" y="259" text-anchor="middle" font-size="9.5" fill="#D1FAE5">高概率无损还原</text>
+
+          <!-- Examples strip -->
+          <rect x="478" y="286" width="375" height="34" rx="6" fill="var(--surface)" stroke="var(--border)" />
+          <text x="665" y="307" text-anchor="middle" font-size="11" fill="var(--text-secondary)">典型应用：核磁共振 MRI (4–10× 提速) · 单像素相机 · 雷达成像 · 神经展开网络</text>
+        </svg>
+        <div class="diagram-caption">图 2：（左）$L_1$ 菱形尖角与 $L_2$ 圆弧的等高线几何对比；（右）从稀疏基底、满足 RIP 的随机观测到 ISTA/FISTA 精确重建的压缩感知闭环。</div>
+      </div>
+
+      <h3 id="sec-ista-fista">2.4 ISTA / FISTA：近端梯度下降与软阈值收缩推导</h3>
+      <p>
+        如何高效、精确地求解 LASSO 这类“<strong>光滑凸项 + 非光滑可分凸项</strong>”的复合优化问题？
+        $$
+        \min_{\mathbf{x} \in \mathbb{R}^n} F(\mathbf{x}) = \underbrace{\frac{1}{2}\|\mathbf{y} - \mathbf{W}\mathbf{x}\|_2^2}_{f(\mathbf{x}),\text{ 光滑凸}} + \underbrace{\lambda\|\mathbf{x}\|_1}_{g(\mathbf{x}),\text{ 非光滑凸}}
+        $$
+        答案是 <strong>ISTA（Iterative Shrinkage-Thresholding Algorithm，迭代收缩阈值算法）</strong>，它是<strong>近端梯度下降（Proximal Gradient Descent）</strong>在 $L_1$ 正则下的特例。其思想极其直观：在每一步迭代中，先仅对光滑保真项 $f(\mathbf{x})$ 迈出一步标准梯度下降，然后再通过<strong>近端算子（Proximal Operator）</strong>处理非光滑的 $L_1$ 惩罚，将小分量直接收缩为精确的 $0$：
+      </p>
+      $$
+      \mathbf{x}^{(k+1)} = \mathcal{S}_{\lambda\eta}\!\Big(\mathbf{x}^{(k)} - \eta \mathbf{W}^\top (\mathbf{W}\mathbf{x}^{(k)} - \mathbf{y})\Big)
+      $$
+      <p>
+        其中 $\mathcal{S}_\tau(\cdot)$ 是按元素作用的<strong>软阈值算子（Soft-Thresholding Operator）</strong>，阈值宽度 $\tau = \lambda\eta$：
+      </p>
+      $$
+      [\mathcal{S}_\tau(\mathbf{z})]_i = \operatorname{sign}(z_i)\max(|z_i| - \tau, \, 0) =
+      \begin{cases}
+      z_i - \tau, & z_i \gt \tau \\
+      0, & |z_i| \le \tau \\
+      z_i + \tau, & z_i \lt -\tau
+      \end{cases}
+      $$
+      <p>
+        <strong>收敛保证与 FISTA 加速</strong>：记 $L = \lambda_{\max}(\mathbf{W}^\top\mathbf{W}) = \|\mathbf{W}\|_2^2$ 为梯度 $\nabla f(\mathbf{x})$ 的 Lipschitz 常数。只要步长满足 $0 \lt \eta \le 1/L$，ISTA 保证目标函数单调下降并以 $O(1/k)$ 速率收敛到全局最优解。若进一步采用 Beck &amp; Teboulle (2009) 提出的 <strong>FISTA（Fast ISTA）</strong>，在迭代步前引入 Nesterov 动量外推点 $\mathbf{v}^{(k)}$：
+      </p>
+      $$
+      \mathbf{x}^{(k+1)} = \mathcal{S}_{\lambda\eta}\!\Big(\mathbf{v}^{(k)} - \eta \nabla f(\mathbf{v}^{(k)})\Big), \qquad
+      t_{k+1} = \frac{1 + \sqrt{1 + 4 t_k^2}}{2}, \qquad
+      \mathbf{v}^{(k+1)} = \mathbf{x}^{(k+1)} + \frac{t_k - 1}{t_{k+1}}\!\left(\mathbf{x}^{(k+1)} - \mathbf{x}^{(k)}\right)
+      $$
+      <p>
+        几乎不增加任何额外计算量，即可将收敛速率从 $O(1/k)$ 提升至一阶凸优化的理论最优速率 <strong>$O(1/k^2)$</strong>！
+      </p>
+
+      <details class="derivation">
+        <summary>完整推导：Majorization-Minimization 构造与软阈值闭式解</summary>
+        <div class="deriv-body">
+          <p><strong>步骤 1：构造局部二次上界（MM 框架）</strong>。因为 $\nabla f(\mathbf{x}) = \mathbf{W}^\top(\mathbf{W}\mathbf{x}-\mathbf{y})$ 满足 $L$-Lipschitz 连续，对任意 $\eta \le 1/L$，在当前点 $\mathbf{x}^{(k)}$ 处有全局二次上界：</p>
+          $$
+          F(\mathbf{x}) \le f(\mathbf{x}^{(k)}) + \langle \nabla f(\mathbf{x}^{(k)}), \mathbf{x} - \mathbf{x}^{(k)} \rangle + \frac{1}{2\eta}\|\mathbf{x} - \mathbf{x}^{(k)}\|_2^2 + \lambda\|\mathbf{x}\|_1
+          $$
+          <p>将前三项配方（忽略与 $\mathbf{x}$ 无关的常数），并令梯度试探点 $\mathbf{z}^{(k)} = \mathbf{x}^{(k)} - \eta \nabla f(\mathbf{x}^{(k)})$，最小化该上界等价于求解近端映射问题：</p>
+          $$
+          \mathbf{x}^{(k+1)} = \arg\min_{\mathbf{x} \in \mathbb{R}^n} \left\{ \frac{1}{2}\|\mathbf{x} - \mathbf{z}^{(k)}\|_2^2 + (\lambda\eta)\|\mathbf{x}\|_1 \right\}
+          $$
+          <p><strong>步骤 2：逐坐标解耦与次微分最优性条件</strong>。上式在各个维度 $i = 1,\dots,n$ 上完全可分离，记 $\tau = \lambda\eta \gt 0$，对单变量问题 $\min_x \frac{1}{2}(x - z)^2 + \tau |x|$ 写出 Fermat 次微分条件 $0 \in (x - z) + \tau \, \partial |x|$，其中：</p>
+          $$
+          \partial |x| = \begin{cases} \{+1\}, & x \gt 0 \\ [-1, +1], & x = 0 \\ \{-1\}, & x \lt 0 \end{cases}
+          $$
+          <ul>
+            <li>若 $x \gt 0$：$x - z + \tau = 0 \implies x = z - \tau$，成立当且仅当 $z \gt \tau$；</li>
+            <li>若 $x \lt 0$：$x - z - \tau = 0 \implies x = z + \tau$，成立当且仅当 $z \lt -\tau$；</li>
+            <li>若 $x = 0$：$0 \in -z + [-\tau, \tau] \iff |z| \le \tau$。</li>
+          </ul>
+          <p>三种情况互不相交且覆盖实数轴 $\mathbb{R}$，合并即得唯一闭式解 $x^* = \operatorname{sign}(z)\max(|z| - \tau, 0) = \mathcal{S}_\tau(z)$。顺带一提，若把 $\|\mathbf{x}\|_1$ 换回 $\|\mathbf{x}\|_0$，同一近端映射导出的是<strong>硬阈值算子（Hard-Thresholding）</strong> $\mathcal{H}_{\sqrt{2\tau}}(z) = z \cdot \mathbb{I}(|z| \gt \sqrt{2\tau})$，在阈值边界存在不连续跳变。</p>
+        </div>
+      </details>
+
+<pre><code>import numpy as np
+
+def soft_threshold(z: np.ndarray, tau: float) -> np.ndarray:
+    """L1 近端映射：软阈值收缩算子 S_tau(z)"""
+    return np.sign(z) * np.maximum(np.abs(z) - tau, 0.0)
+
+def solve_lasso_fista(W: np.ndarray, y: np.ndarray, lam: float, n_iters: int = 200, use_fista: bool = True):
+    """使用 ISTA 或 FISTA 求解 min 0.5*||y - Wx||_2^2 + lam*||x||_1"""
+    L = np.linalg.norm(W, ord=2) ** 2          # 最大奇异值平方 = Lipschitz 常数
+    eta = 1.0 / (L + 1e-12)                   # 理论最大稳定步长
+    x = np.zeros(W.shape[1])
+    v = x.copy()
+    t = 1.0
+    for _ in range(n_iters):
+        grad = W.T @ (W @ v - y)              # 光滑保真项梯度
+        x_next = soft_threshold(v - eta * grad, lam * eta)
+        if use_fista:
+            t_next = 0.5 * (1.0 + np.sqrt(1.0 + 4.0 * t * t))
+            v = x_next + ((t - 1.0) / t_next) * (x_next - x)
+            t = t_next
+        else:
+            v = x_next
+        x = x_next
+    return x</code></pre>
+
+      <!-- ======================== INTERACTIVE WIDGET 1 ======================== -->
+      <div class="widget-card" id="widget-ista">
+        <div class="widget-header">
+          <div class="widget-title">
+            <span>🧪 交互实验 1：L1 软阈值收缩（ISTA / FISTA）与稀疏重建实验室</span>
+          </div>
+          <span class="widget-badge">实时求解 12 维欠定稀疏系统</span>
+        </div>
+        <p style="font-size:13.8px;color:var(--text-secondary);margin-bottom:10px;">
+          观测维度 $m = 9$，信号维度 $n = 12$（真值仅 3 个非零峰，叠加高斯观测噪声）。拖动正则系数 $\lambda$、步长 $\eta$ 与迭代次数 $K$，观察左侧软/硬阈值算子形状变化与右侧信号的迭代稀疏重建效果（注意当 $\eta \cdot L \gt 1$ 时梯度步会震荡发散！）。
+        </p>
+
+        <div class="btn-group">
+          <button type="button" class="w-btn active" id="istaModeBtn">算法：FISTA（加速）</button>
+          <button type="button" class="w-btn" id="istaNewSigBtn">🔀 生成新稀疏信号</button>
+          <button type="button" class="w-btn" id="istaResetBtn">↺ 重置推荐参数</button>
+        </div>
+
+        <div class="controls-grid">
+          <div class="control-item">
+            <div class="control-label"><span>正则系数 $\lambda$</span><span class="control-val" id="valLam">0.18</span></div>
+            <input type="range" id="sliderLam" min="0" max="1.20" step="0.02" value="0.18" />
+          </div>
+          <div class="control-item">
+            <div class="control-label"><span>学习率 / 步长 $\eta$</span><span class="control-val" id="valEta">0.28</span></div>
+            <input type="range" id="sliderEta" min="0.02" max="0.55" step="0.01" value="0.28" />
+          </div>
+          <div class="control-item">
+            <div class="control-label"><span>迭代步数 $K$</span><span class="control-val" id="valIter">60</span></div>
+            <input type="range" id="sliderIter" min="1" max="150" step="1" value="60" />
+          </div>
+        </div>
+
+        <div class="canvas-pair">
+          <div>
+            <canvas id="canvasThresh" class="lab-canvas" height="270"></canvas>
+          </div>
+          <div>
+            <canvas id="canvasSignal" class="lab-canvas" height="270"></canvas>
+          </div>
+        </div>
+
+        <div class="metrics-row">
+          <div class="metric-box">
+            <div class="metric-label">恢复非零数 $\|\hat{\mathbf{x}}\|_0$</div>
+            <div class="metric-num" id="metL0">3 / 12</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">重建误差 MSE</div>
+            <div class="metric-num" id="metMse">0.0042</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">死区半宽 $\tau = \lambda\eta$</div>
+            <div class="metric-num" id="metTau">0.040</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">稳定性 $\eta L$ ($\le 1$ 稳定)</div>
+            <div class="metric-num" id="metStab">0.62</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ======================== SECTION 3 ======================== -->
+      <h2 id="sec-basis"><span class="sec-num">03</span> 可压缩性、信号基底与神经网络压缩优势</h2>
+
+      <h3 id="sec-signal-basis">3.1 从手工正交基到神经非线性流形：什么决定了压缩极限？</h3>
+      <p>
+        压缩感知也好，模型剪枝也罢，所有压缩技术都有一个不可逾越的物理前提：<strong>信号本身必须是可压缩的（低熵 / 具有内在冗余结构）</strong>。如果我们生成一帧完全独立同分布的高斯白噪声图像，它的信息熵达到理论最大值，在傅里叶基、小波基乃至任何可能的正交基下都是稠密的——无论是陶哲轩的 RIP 定理还是万亿参数大模型，都无法将其无损压缩 1 比特（Shannon 信源编码定理 &amp; 鸽巢原理）。
+      </p>
+      <p>
+        自然世界中的图像、语音和文本之所以能被极度压缩（人类日常文本删掉 $70\%$ 仍能读懂大意），是因为它们并不是随机填满高维欧氏空间，而是高度集中在某个极低维的<strong>结构化子空间或非线性流形</strong>上。压缩算法进化的本质，就是<strong>不断寻找让信号变得“更稀疏”的表示基底（Representation Basis）</strong>：
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>压缩范式</th>
+              <th>表示基底 / 编码机制</th>
+              <th>优势与适用对象</th>
+              <th>核心数学局限</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>JPEG (DCT)</strong></td>
+              <td>$8\times 8$ 块二维离散余弦基 $\cos(\cdot)\cos(\cdot)$ + 量化 + 哈夫曼编码</td>
+              <td>能量集中在少数低频分量，计算极快，通用图像事实标准</td>
+              <td>仅做局部线性正交分解，跨块不感知全局语义，极低码率下出现严重方块伪影。</td>
+            </tr>
+            <tr>
+              <td><strong>JPEG 2000 (Wavelet)</strong></td>
+              <td>多尺度正交/双正交小波基（如 Daubechies 9/7）</td>
+              <td>同时具备空域与频域局部化能力，表达图像边缘比 DCT 更稀疏</td>
+              <td>依然是固定、内容无关（Content-Agnostic）的线性手工基，难以利用物体级先验。</td>
+            </tr>
+            <tr>
+              <td><strong>LZ4 / Zstd / Huffman</strong></td>
+              <td>统计字符频率（哈夫曼树）与滑动窗口重复子串字典（LZ77）</td>
+              <td>适用于离散文本与二进制流，极高吞吐无损压缩</td>
+              <td>只捕捉表层词频与字面重复，完全不懂语法、逻辑与世界知识，压缩率很快触顶。</td>
+            </tr>
+            <tr>
+              <td><strong>大规模预训练神经基<br>(VAE / LLM)</strong></td>
+              <td>深度非线性编码器 + 学习数据分布先验 $p_\theta(\mathbf{x})$ + 算术编码</td>
+              <td>从海量数据中自动发现非线性语义流形（如 Latent Diffusion VAE、LLM 通用压缩器）</td>
+              <td>计算开销大、需海量预训练数据支撑；对分布外（OOD）随机噪声无压缩优势。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 id="sec-ae-vs-jpeg">3.2 为何小 Autoencoder 打不过 JPEG，而大模型能全面碾压？</h3>
+      <p>
+        课堂中提出了一个极其犀利的实战拷问：<em>“既然理论上神经网络是万能函数逼近器，为什么我们自己训一个小 Autoencoder 压图片，重建质量和压缩率远远打不过几十年前手工设计的 JPEG？而大规模 Latent Diffusion 的 VAE 或大语言模型却能轻松超越传统算法？”</em> 这背后有两个深刻原因：
+      </p>
+      <ol>
+        <li><strong>归纳偏置与率失真优化地形（Why Small AE Fails）</strong>：JPEG 并非只有一个 DCT 变换，而是融合了人类视觉系统亮度/色度感知权重（量化表）、高频截断和无损熵编码的<strong>二十余道精密率失真（Rate-Distortion）工序</strong>。一个小规模 Autoencoder 若仅在有限数据集上用像素级 MSE 训练，既没有学到普适的自然图像统计规律，也没有显式的码率约束（Entropy Model），梯度下降极易停留在“平滑模糊高频纹理”的平庸局部解上——理论上的“存在性”绝不等于有限算力与数据下的“可优化性”。</li>
+        <li><strong>海量数据流形学习与“压缩即智能”（Why Foundation Models Win）</strong>：当神经网络在数亿张图片（如 SDXL / Flux 的 VAE）或数万亿 Token（如前沿 LLM）上预训练后，它不再把像素或字符当成孤立数值，而是把整个世界的先验结构内化进了参数权重中。信息论中有一条铁律：配合<strong>算术编码（Arithmetic Coding）</strong>，任何自回归概率模型 $p_\theta(x_t \mid x_{\lt t})$ 都可以直接变成一台无损压缩器，其期望压缩码长严格等于交叉熵损失：
+        $$
+        \mathbb{E}[\text{码长（bits/token）}] \;=\; \frac{1}{T}\sum_{t=1}^T -\log_2 p_\theta(x_t \mid x_{\lt t}) \;=\; \frac{\mathcal{L}_{\text{CE}}}{\ln 2}
+        $$
+        正如 DeepMind 在 ICLR 2024 论文 <em>Language Modeling Is Compression</em>（Delétang et al.）及 Ilya Sutskever 反复强调的洞见：<strong>预测下一个 Token 的能力与无损压缩率在数学上完全等价</strong>。Chinchilla 70B 仅作为通用预测器搭配算术编码，甚至在从未专门训练过的 ImageNet 图像和 LibriSpeech 音频上击败了 PNG 和 FLAC！这也是为什么当今顶级医院的 MRI/CT 重建已经从纯手工压缩感知演进到了<strong>深度展开网络（Unrolled Networks，如 ISTA-Net / VarNet）</strong>——把物理测量算子 $\mathbf{\Phi}$ 的数据一致性嵌入网络每一层，同时用大数据学到的神经先验替代传统小波稀疏先验。</li>
+      </ol>
+
+      <h3 id="sec-weight-decay">3.3 概念纠偏：Weight Decay 究竟能不能诱导真正的稀疏？</h3>
+
+      <div class="callout callout-correction">
+        <div class="callout-title">⚠️ 关键概念纠偏：Weight Decay 本质是 $L_2$ 收缩，而非稀疏诱导器！</div>
+        <p>
+          课堂录音中提到：<em>“想让网络变稀疏，更直接的做法是把 Weight Decay 设大一点（比如从 $10^{-2}$ 调到 $10^{-1}$），每轮所有权重乘 0.99 缩着缩着就接近 0 了。”</em> 这一理解混淆了<strong>“权重幅值变小（Shrinkage）”</strong>与<strong>“精确稀疏（Sparsity）”</strong>的本质差异：
+        </p>
+        <ul>
+          <li><strong>衰减力的数学区别</strong>：Weight Decay（SGD 下等价于 $L_2$ 正则 $\frac{\lambda}{2}\|\mathbf{w}\|_2^2$；AdamW 下为解耦缩放 $\mathbf{w}_{t+1} = (1 - \eta\lambda)\mathbf{w}_t - \eta \tilde{\mathbf{g}}_t$）施加给权重 $w_i$ 的向心拉力正比于 $-\lambda w_i$。一旦 $|w_i|$ 变小（如 $0.002$），拉力也随之趋近于零！而 $L_1$ 正则的拉力恒为 $-\lambda \operatorname{sign}(w_i)$，无论 $w_i$ 多接近 $0$ 都以恒定力度将其推入零点。</li>
+          <li><strong>工程后果</strong>：调大 Weight Decay 只会产生一大堆类似 <code>0.0014</code>、<code>-0.0009</code> 的稠密小权重（反而压制模型表达能力导致欠拟合），<strong>几乎不会产生精确为 $0$ 的参数</strong>，无法直接减少硬件计算量。</li>
+        </ul>
+      </div>
+
+      <p>
+        此外，回到课堂中关于 <strong>Transformer 裁剪整条 Token（维度 $d = 4096$）</strong>的痛点：为什么即便换用真正的元素级 $L_1$ 惩罚，依然删不掉整条 Token？因为元素级 $L_1$ 只会零散地把 4096 维里的某些坐标置零，只要还剩几个非零坐标，整条 Token 依然必须参与后续矩阵乘法！要实现硬件友好的<strong>结构化稀疏（Structured Sparsity）</strong>，必须在正则化层面升级：
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>正则化手段</th>
+              <th>数学形式</th>
+              <th>稀疏粒度与零值精确性</th>
+              <th>硬件加速友好度</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Weight Decay ($L_2$)</strong></td>
+              <td>$\frac{\lambda}{2}\sum_{i} w_i^2$</td>
+              <td><strong>非稀疏</strong>（均匀衰减为小浮点数）</td>
+              <td>无稀疏加速（仅用于防过拟合、稳定训练）</td>
+            </tr>
+            <tr>
+              <td><strong>LASSO ($L_1$)</strong></td>
+              <td>$\lambda \sum_{i} |w_i|$</td>
+              <td><strong>非结构化稀疏</strong>（逐元素精确归零）</td>
+              <td>低（随机稀疏访存不连续，需专用 2:4 硬件核）</td>
+            </tr>
+            <tr>
+              <td><strong>Group LASSO ($L_{2,1}$)</strong></td>
+              <td>$\lambda \sum_{g=1}^G \|\mathbf{x}_g\|_2$</td>
+              <td><strong>结构化稀疏</strong>（整条 Token / 整个通道 / 整个注意力头同时归零！）</td>
+              <td><strong>极高</strong>（直接缩减矩阵维度，标准 GEMM 即可加速）</td>
+            </tr>
+            <tr>
+              <td><strong>Hard Concrete $L_0$</strong><br><span style="font-size:12px;color:var(--text-muted)">Louizos et al., ICLR 2018</span></td>
+              <td>拉伸截断 Concrete 门控 $z_g \in [0, 1]$ + 期望激活概率惩罚</td>
+              <td><strong>可微近似 $L_0$</strong>（支持精确取到 $0$ 和 $1$，无幅度收缩偏差）</td>
+              <td><strong>高</strong>（广泛用于 Sheared-LLaMA 等结构化大模型剪枝）</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ======================== SECTION 4 ======================== -->
+      <h2 id="sec-routing"><span class="sec-num">04</span> 离散选择、路由坍缩与可微松弛技巧</h2>
+
+      <h3 id="sec-nas-moe">4.1 从 Inception 多分支到 NAS 与 MoE 动态路由</h3>
+      <p>
+        当我们在网络中面临“<strong>$N$ 选 $1$</strong>”或“<strong>$N$ 选 $K$</strong>”的结构决策时——例如课堂中提到的 <strong>Inception 网络</strong>（不知道该用 $1\times 1$、$3\times 3$ 还是 $5\times 5$ 卷积，干脆全开并拼接，推理时却浪费大量算力）、<strong>神经网络架构搜索（NAS / DARTS）</strong>（从候选算子池中自动挑出最优拓扑）、<strong>动态 Token 筛选</strong>，以及如今大模型的绝对主力 <strong>MoE（Mixture of Experts，混合专家模型）</strong>——我们会为每个分支或专家 $i \in \{1,\dots,N\}$ 引入一个轻量级<strong>门控/路由网络（Router）</strong>计算打分（Logits）$s_i = \mathbf{w}_i^\top \mathbf{h}$。
+      </p>
+      <p>
+        如果只是给每个分支乘一个连续 Sigmoid 门控并加 $L_1$ 惩罚，训练结束后再硬剪枝，往往会出现严重的<strong>训练-推理不一致（Train-Test Mismatch）</strong>；而如果我们直接在前向传播中执行硬性的 <strong>Top-$K$ 离散选择</strong>（只把数据送往得分最高的 $K$ 个分支，其余分支直接置零截断），则会立刻撞上深度学习中最棘手、最经典的灾难之一：<strong>路由坍缩（Mode Collapse / Routing Collapse）</strong>。
+      </p>
+
+      <h3 id="sec-collapse">4.2 路由坍缩（Rich-get-Richer）的数学机理</h3>
+      <p>
+        为什么“按当前得分挑最好的分支去训”听起来合情合理，实战中跑不了几百步就会彻底崩坏？原因在于<strong>非平稳耦合优化引发的马太效应（Rich-get-Richer）正反馈闭环</strong>：
+      </p>
+      <ol>
+        <li><strong>初始随机微弱优势</strong>：初始化阶段，专家/分支 A 碰巧对首批样本输出了略高于专家 B 的路由得分（例如 $s_A = 0.52 \gt s_B = 0.48$）。</li>
+        <li><strong>零梯度饥饿（Zero-Gradient Starvation）</strong>：硬 Top-1 路由把样本全部送给 A，分支 B 的前向掩码为 $0$，因此<strong>分支 B 在反向传播中收到的梯度严格为 $\mathbf{0}$</strong>，权重停留在随机噪声状态；而分支 A 持续吸收样本和梯度，预测误差迅速下降。</li>
+        <li><strong>路由器的“短视强化”</strong>：路由器依据下游任务 Loss 更新打分权重，它观测到“选 A 的 Loss 极低，选 B 的 Loss 极高”（因为 B 压根没被训练过！），于是更加坚定地把 $s_A$ 推向 $+\infty$、把 $s_B$ 压向 $-\infty$。</li>
+        <li><strong>永久性容量降级（Dead Experts）</strong>：极短时间内，几乎 $100\%$ 的 Token 都涌向少数几个“幸运分支”，其余分支彻底死亡，整个 MoE 或多分支网络退化为单分支小网络，再也无法逃出这个次优陷阱！</li>
+      </ol>
+
+      <p>
+        一种最朴素的缓解手段是借用强化学习中的 <strong>$\epsilon$-greedy 探索策略</strong>：以 $1 - \epsilon$ 的概率按最高分选择分支，以 $\epsilon$ 的概率完全随机挑选分支，强行给弱势分支喂样本和梯度。然而，$\epsilon$-greedy 属于粗暴的外部硬切换，其离散跳变仍然不可微，且探索噪声无法根据各分支的相对信心自适应调节，导致训练方差巨大、收敛迟缓。
+      </p>
+
+      <h3 id="sec-gumbel">4.3 核心数学纠错：Gumbel-Softmax Trick 与直通估计（STE）</h3>
+
+      <div class="callout callout-correction">
+        <div class="callout-title">⚠️ 课堂录音关键数学纠错：是 Gumbel(0, 1) 分布，而非 Gamma 分布！</div>
+        <p>
+          课堂录音中口语将该技巧称为“well trick / 加一个服从 Gamma 分布的扰动 $\theta$”。正确的学术名称为 <strong>Gumbel-Softmax Trick</strong>（亦称 Concrete Distribution，由 <strong>Jang, Gu, Poole</strong> 与 <strong>Maddison, Mnih, Teh</strong> 于 <strong>ICLR 2017</strong> 独立提出），所注入的随机噪声严格服从<strong>标准 Gumbel$(0, 1)$ 极值分布</strong>，绝非 Gamma 分布！
+        </p>
+      </div>
+
+      <p>
+        Gumbel-Softmax 优雅地一次性解决了两个难题：<strong>① 随机探索防坍缩</strong>（通过注入精确设计的 Gumbel 噪声实现按概率采样）；<strong>② 离散采样的端到端可微反向传播</strong>（通过重参数化 + 温度松弛将梯度贯通至 Logits $\boldsymbol{\alpha}$）。其完整构造分为三步：
+      </p>
+      <ol>
+        <li><strong>标准 Gumbel 噪声采样</strong>：从均匀分布独立采样 $u_i \sim \operatorname{Uniform}(0, 1)$，通过逆累积分布函数（Inverse CDF）变换得到标准 Gumbel 噪声：
+        $$g_i = -\log(-\log u_i) \sim \operatorname{Gumbel}(0, 1)$$</li>
+        <li><strong>Gumbel-Max 无偏重参数化定理</strong>：设 $K$ 个分支的未归一化对数得分（Logits）为 $\alpha_1, \dots, \alpha_K$（对应分类概率 $\pi_i = \frac{\exp(\alpha_i)}{\sum_j \exp(\alpha_j)}$），则随机变量
+        $$z = \arg\max_{i \in \{1,\dots,K\}} (\alpha_i + g_i)$$
+        在分布意义上<strong>严格等价于</strong>从分类分布 $\operatorname{Categorical}(\pi_1, \dots, \pi_K)$ 中采样！它把原本不可微的“从参数化分布中抽样”拆解成了“确定性参数 $\alpha_i$ + 与参数无关的外部噪声 $g_i$”。</li>
+        <li><strong>温度 $\tau$ 连续松弛（Softmax Relaxation）</strong>：因为 $\arg\max$ 依然不可微，将其替换为带温度系数 $\tau \gt 0$ 的 Softmax：
+        $$y_i = \frac{\exp\!\big((\alpha_i + g_i) / \tau\big)}{\sum_{j=1}^K \exp\!\big((\alpha_j + g_j) / \tau\big)}, \qquad i = 1, \dots, K$$
+        <ul>
+          <li>当 $\tau \to 0^+$ 时，$\mathbf{y}$ 趋近于精确的 One-Hot 离散采样向量（近似偏差趋近 $0$，但梯度方差剧增）；</li>
+          <li>当 $\tau \to +\infty$ 时，$\mathbf{y}$ 趋近于均匀分布 $(1/K, \dots, 1/K)$（梯度极平滑、所有分支都获梯度，但与离散决策偏差大）；</li>
+          <li>工程实战普遍采用<strong>指数温度退火（Annealing）</strong>：训练前期保持较大 $\tau$（如 $\tau = 2.0 \sim 5.0$）保护弱势分支不死亡，后期平滑退火至低温（如 $\tau = 0.1$）收敛至清晰稀疏路由。</li>
+        </ul>
+        </li>
+      </ol>
+
+      <details class="derivation">
+        <summary>严密证明：为什么 $\arg\max_i (\alpha_i + g_i)$ 精确服从 Categorical($\pi$)？</summary>
+        <div class="deriv-body">
+          <p>标准 $\operatorname{Gumbel}(0, 1)$ 分布的概率密度函数（PDF）与累积分布函数（CDF）分别为：</p>
+          $$f(g) = e^{-(g + e^{-g})}, \qquad F(g) = \exp(-e^{-g})$$
+          <p>求分支 $k$ 赢得 $\arg\max$ 的概率，即对所有 $j \ne k$ 满足 $\alpha_j + g_j \lt \alpha_k + g_k$（等价于 $g_j \lt g_k + \alpha_k - \alpha_j$）。由于各 $g_i$ 相互独立，对 $g_k$ 取全概率积分：</p>
+          $$
+          \begin{aligned}
+          P\!\left(k = \arg\max_i (\alpha_i + g_i)\right)
+          &= \int_{-\infty}^{+\infty} f(g_k) \prod_{j \ne k} F(g_k + \alpha_k - \alpha_j) \, dg_k \\
+          &= \int_{-\infty}^{+\infty} e^{-g_k} \exp\!\left(-e^{-g_k}\right) \prod_{j \ne k} \exp\!\left(-e^{-(g_k + \alpha_k - \alpha_j)}\right) dg_k \\
+          &= \int_{-\infty}^{+\infty} e^{-g_k} \exp\!\left(-e^{-g_k} \sum_{j=1}^K e^{\alpha_j - \alpha_k}\right) dg_k
+          \end{aligned}
+          $$
+          <p>作换元 $t = e^{-g_k}$（$dt = -e^{-g_k} dg_k$，积分区间映射为 $\infty \to 0$），并记常数 $C_k = \sum_{j=1}^K e^{\alpha_j - \alpha_k} = e^{-\alpha_k}\sum_{j=1}^K e^{\alpha_j}$：</p>
+          $$
+          P\!\left(k = \arg\max_i (\alpha_i + g_i)\right) = \int_0^{+\infty} e^{-C_k t} \, dt = \frac{1}{C_k} = \frac{e^{\alpha_k}}{\sum_{j=1}^K e^{\alpha_j}} = \pi_k
+          $$
+          <p>证毕！正是 Gumbel 分布独特的双指数形式 $\exp(-e^{-g})$，使得多个独立极值分布的乘积完美合并为指数求和，精确复现了 Softmax 归一化分母——换作高斯分布或 Gamma 分布均无法成立这一解析恒等式！</p>
+        </div>
+      </details>
+
+      <p>
+        <strong>直通估计（Straight-Through Gumbel-Softmax, STE）</strong>：如果前向推理阶段出于算力约束必须只激活唯一的 One-Hot 分支，但在反向传播中仍希望保留软概率 $\mathbf{y}_{\text{soft}}$ 的可微梯度，只需一行极具巧思的“零值恒等式”：
+      </p>
+      $$
+      \mathbf{y}_{\text{ST}} = \operatorname{stop\_grad}\!\left(\mathbf{y}_{\text{hard}} - \mathbf{y}_{\text{soft}}\right) + \mathbf{y}_{\text{soft}}
+      $$
+      <p>
+        前向求值时 $\mathbf{y}_{\text{soft}}$ 恰好抵消，输出严格的离散向量 $\mathbf{y}_{\text{hard}}$；反向求导时 $\operatorname{stop\_grad}$ 项梯度为 $0$，梯度 $\frac{\partial \mathcal{L}}{\partial \mathbf{y}_{\text{ST}}}$ 原封不动地流回 $\mathbf{y}_{\text{soft}}$ 并更新路由器参数 $\boldsymbol{\alpha}$。
+      </p>
+
+<pre><code>import torch
+import torch.nn.functional as F
+
+def gumbel_softmax_ste(logits: torch.Tensor, tau: float = 0.5, hard: bool = True) -> torch.Tensor:
+    """手写 Gumbel-Softmax 与 Straight-Through Estimator"""
+    u = torch.rand_like(logits).clamp_(1e-9, 1.0 - 1e-9)
+    g = -torch.log(-torch.log(u))                       # 采样 Gumbel(0, 1) 噪声
+    y_soft = F.softmax((logits + g) / tau, dim=-1)      # 温度松弛软概率
+    if not hard:
+        return y_soft
+    idx = y_soft.argmax(dim=-1, keepdim=True)
+    y_hard = torch.zeros_like(logits).scatter_(-1, idx, 1.0)
+    # 前向严格等于 y_hard，反向梯度完全等价于 y_soft
+    return (y_hard - y_soft).detach() + y_soft</code></pre>
+
+      <h3 id="sec-moe-balance">4.4 业界 MoE 负载均衡实战演进（直至 DeepSeek-V3）</h3>
+      <p>
+        在真实千亿级 MoE 大模型预训练（如 Switch Transformer、Mixtral、DeepSeek-V3）中，单纯靠 Gumbel 噪声还不足以防止在数万亿 Token 上出现专家冷热不均（不仅造成模型退化，更会导致多卡 Expert Parallelism 通信严重木桶效应）。工业界演化出了三代核心负载均衡技术：
+      </p>
+      <ul>
+        <li><strong>第一代：Auxiliary Load-Balancing Loss（GShard / Switch Transformer）</strong>：
+        $$\mathcal{L}_{\text{aux}} = \alpha \cdot N \sum_{i=1}^N f_i \cdot P_i$$
+        其中 $f_i$ 是当前 Batch 中实际被路由到第 $i$ 个专家的 Token 比例（不可微统计量），$P_i$ 是路由器分配给专家 $i$ 的平均 Softmax 概率（可微）。根据柯西-施瓦茨不等式，当所有专家负载完全均匀 $f_i = P_i = 1/N$ 时，$\mathcal{L}_{\text{aux}}$ 达到全局下界 $\alpha$。<strong>痛点</strong>：权重系数 $\alpha$ 是极其敏感的跷跷板——设大了会强行把语义不相关的 Token 塞给冷门专家，破坏主任务语言建模梯度；设小了则压不住坍缩。</li>
+        <li><strong>第二代：Router Z-Loss（ST-MoE, Zoph et al., 2022）</strong>：
+        $$\mathcal{L}_z = \frac{1}{B}\sum_{b=1}^B \left(\log \sum_{i=1}^N e^{s_{b,i}}\right)^2$$
+        惩罚路由器 Logits 的对数配分函数平方，防止 Logits 绝对值无限制膨胀，显著提升了 BF16/FP8 混合精度下 Softmax 门控的数值稳定性。</li>
+        <li><strong>第三代：Auxiliary-Loss-Free Load Balancing（DeepSeek-V3, 2024.12）</strong>：
+        彻底颠覆了“靠加辅助惩罚项打架”的思路！DeepSeek-V3 <strong>直接砍掉梯度级别的辅助负载均衡损失</strong>，改为给每个专家维护一个<strong>动态偏置标量 $b_i$</strong>：
+        <ul>
+          <li>在决定 Top-$K$ 选谁时，比较<strong>带偏置的亲和度得分</strong> $s_{t,i} + b_i$；</li>
+          <li>选定专家后，计算加权输出聚合时<strong>只使用原始无偏置分数 $s_{t,i}$</strong>；</li>
+          <li>每完成一个训练步，根据该步每个专家的实际负载做极简负反馈微调：过载则 $b_i \leftarrow b_i - \gamma$，欠载则 $b_i \leftarrow b_i + \gamma$（$\gamma$ 为极小更新速度）。</li>
+        </ul>
+        这一设计实现了<strong>“主任务梯度零污染”与“专家硬件负载高度均衡”的双重最优</strong>，已成为新一代 MoE 架构的行业标杆。</li>
+      </ul>
+
+      <!-- Inline SVG Diagram 3: Mode Collapse vs Gumbel-Softmax STE & DeepSeek-V3 Bias -->
+      <div class="diagram-box">
+        <svg viewBox="0 0 880 315" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="硬路由坍缩与 Gumbel-Softmax 及 DeepSeek-V3 无辅助损失路由对比图">
+          <defs>
+            <marker id="arr3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--text-muted)" />
+            </marker>
+            <marker id="arr3-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--rose)" />
+            </marker>
+            <marker id="arr3-ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--emerald)" />
+            </marker>
+          </defs>
+
+          <!-- Left Panel: Mode Collapse -->
+          <rect x="10" y="10" width="278" height="295" rx="12" fill="var(--surface-2)" stroke="var(--rose)" stroke-width="1.3" />
+          <rect x="24" y="22" width="250" height="28" rx="6" fill="var(--rose-soft)" />
+          <text x="149" y="41" text-anchor="middle" font-size="13" font-weight="700" fill="var(--rose)">灾难：朴素硬 Top-K 路由坍缩</text>
+
+          <rect x="54" y="64" width="190" height="34" rx="7" fill="var(--surface)" stroke="var(--border-strong)" />
+          <text x="149" y="85" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--text)">1. 初始化微弱优势 s<tspan dy="2" font-size="8.5">A</tspan><tspan dy="-2"> &gt; s</tspan><tspan dy="2" font-size="8.5">B</tspan></text>
+
+          <line x1="149" y1="98" x2="149" y2="120" stroke="var(--rose)" stroke-width="1.5" marker-end="url(#arr3-rose)" />
+
+          <rect x="34" y="123" width="230" height="44" rx="7" fill="var(--surface)" stroke="var(--rose)" stroke-width="1.2" />
+          <text x="149" y="141" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--rose)">2. 仅 A 获得样本 · B 梯度 = 0</text>
+          <text x="149" y="158" text-anchor="middle" font-size="10" fill="var(--text-secondary)">A 迅速变强，B 停留在随机噪声</text>
+
+          <line x1="149" y1="167" x2="149" y2="189" stroke="var(--rose)" stroke-width="1.5" marker-end="url(#arr3-rose)" />
+
+          <rect x="34" y="192" width="230" height="44" rx="7" fill="var(--surface)" stroke="var(--rose)" stroke-width="1.2" />
+          <text x="149" y="210" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--rose)">3. 路由器狂推 s<tspan dy="2" font-size="8.5">A</tspan><tspan dy="-2"> → +∞</tspan></text>
+          <text x="149" y="227" text-anchor="middle" font-size="10" fill="var(--text-secondary)">马太效应（Rich-get-Richer）</text>
+
+          <line x1="149" y1="236" x2="149" y2="255" stroke="var(--rose)" stroke-width="1.5" marker-end="url(#arr3-rose)" />
+
+          <rect x="44" y="258" width="210" height="34" rx="7" fill="var(--rose)" />
+          <text x="149" y="279" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FFFFFF">4. 其余分支永久“脑死亡”</text>
+
+          <!-- Middle Panel: Gumbel-Softmax STE -->
+          <rect x="302" y="10" width="286" height="295" rx="12" fill="var(--surface-2)" stroke="var(--accent)" stroke-width="1.3" />
+          <rect x="316" y="22" width="258" height="28" rx="6" fill="var(--accent-soft)" />
+          <text x="445" y="41" text-anchor="middle" font-size="13" font-weight="700" fill="var(--accent)">解法 A：Gumbel-Softmax + STE</text>
+
+          <rect x="322" y="64" width="110" height="36" rx="7" fill="var(--surface)" stroke="var(--border-strong)" />
+          <text x="377" y="80" text-anchor="middle" font-size="11" font-weight="600" fill="var(--text)">Logits α<tspan dy="2" font-size="8">i</tspan></text>
+          <text x="377" y="94" text-anchor="middle" font-size="9.5" fill="var(--text-muted)">可学习路由打分</text>
+
+          <rect x="458" y="64" width="112" height="36" rx="7" fill="var(--surface)" stroke="var(--amber)" stroke-width="1.2" />
+          <text x="514" y="80" text-anchor="middle" font-size="11" font-weight="700" fill="var(--amber)">g<tspan dy="2" font-size="8">i</tspan><tspan dy="-2"> ~ Gumbel(0,1)</tspan></text>
+          <text x="514" y="94" text-anchor="middle" font-size="9.5" fill="var(--text-muted)">-log(-log u<tspan dy="2" font-size="7.5">i</tspan><tspan dy="-2">)</tspan></text>
+
+          <line x1="377" y1="100" x2="425" y2="122" stroke="var(--text-muted)" stroke-width="1.4" marker-end="url(#arr3)" />
+          <line x1="514" y1="100" x2="465" y2="122" stroke="var(--amber)" stroke-width="1.4" marker-end="url(#arr3)" />
+
+          <rect x="334" y="124" width="222" height="40" rx="8" fill="var(--accent)" />
+          <text x="445" y="142" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FFFFFF">y_soft = Softmax((α + g) / τ)</text>
+          <text x="445" y="157" text-anchor="middle" font-size="10" fill="#E0E7FF">温度 τ 退火：前期探索 → 后期锐化</text>
+
+          <!-- Forward solid & Backward dashed -->
+          <line x1="395" y1="164" x2="395" y2="200" stroke="var(--text)" stroke-width="1.6" marker-end="url(#arr3)" />
+          <text x="352" y="186" font-size="9.5" fill="var(--text-secondary)">前向 One-Hot</text>
+
+          <line x1="495" y1="200" x2="495" y2="168" stroke="var(--emerald)" stroke-width="1.8" stroke-dasharray="4,3" marker-end="url(#arr3-ok)" />
+          <text x="504" y="186" font-size="9.5" font-weight="600" fill="var(--emerald)">反向软梯度</text>
+
+          <rect x="328" y="203" width="234" height="40" rx="7" fill="var(--surface)" stroke="var(--emerald)" stroke-width="1.3" />
+          <text x="445" y="220" text-anchor="middle" font-size="11" font-weight="700" fill="var(--emerald)">STE：sg(y_hard - y_soft) + y_soft</text>
+          <text x="445" y="235" text-anchor="middle" font-size="9.5" fill="var(--text-secondary)">稀疏前向执行 × 端到端梯度回传</text>
+
+          <rect x="328" y="256" width="234" height="36" rx="7" fill="var(--surface)" stroke="var(--border)" />
+          <text x="445" y="278" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">适用：DARTS / Token 筛选 / 离散潜变量</text>
+
+          <!-- Right Panel: DeepSeek-V3 Aux-Loss-Free MoE -->
+          <rect x="602" y="10" width="268" height="295" rx="12" fill="var(--surface-2)" stroke="var(--emerald)" stroke-width="1.3" />
+          <rect x="616" y="22" width="240" height="28" rx="6" fill="var(--emerald-soft)" />
+          <text x="736" y="41" text-anchor="middle" font-size="13" font-weight="700" fill="var(--emerald)">解法 B：DeepSeek-V3 动态偏置</text>
+
+          <rect x="626" y="64" width="220" height="38" rx="7" fill="var(--surface)" stroke="var(--border-strong)" />
+          <text x="736" y="81" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--text)">原始专家亲和度 s<tspan dy="2" font-size="8.5">t,i</tspan></text>
+          <text x="736" y="96" text-anchor="middle" font-size="9.5" fill="var(--text-muted)">由主语言模型 Loss 独立训练</text>
+
+          <!-- Split into two paths -->
+          <line x1="686" y1="102" x2="672" y2="128" stroke="var(--emerald)" stroke-width="1.5" marker-end="url(#arr3-ok)" />
+          <line x1="786" y1="102" x2="800" y2="128" stroke="var(--text-muted)" stroke-width="1.5" marker-end="url(#arr3)" />
+
+          <rect x="616" y="131" width="114" height="58" rx="7" fill="var(--surface)" stroke="var(--emerald)" stroke-width="1.4" />
+          <text x="673" y="150" text-anchor="middle" font-size="11" font-weight="700" fill="var(--emerald)">选路：s<tspan dy="2" font-size="8">t,i</tspan><tspan dy="-2"> + b</tspan><tspan dy="2" font-size="8">i</tspan></text>
+          <text x="673" y="166" text-anchor="middle" font-size="9.5" fill="var(--text-secondary)">Top-K 门控索引</text>
+          <text x="673" y="180" text-anchor="middle" font-size="9.5" fill="var(--text-muted)">动态调节负载</text>
+
+          <rect x="742" y="131" width="114" height="58" rx="7" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.4" />
+          <text x="799" y="150" text-anchor="middle" font-size="11" font-weight="700" fill="var(--accent)">加权：仅用 s<tspan dy="2" font-size="8">t,i</tspan></text>
+          <text x="799" y="166" text-anchor="middle" font-size="9.5" fill="var(--text-secondary)">不含偏置 b<tspan dy="2" font-size="7.5">i</tspan></text>
+          <text x="799" y="180" text-anchor="middle" font-size="9.5" fill="var(--text-muted)">主梯度零干扰!</text>
+
+          <!-- Feedback loop on b_i -->
+          <rect x="622" y="206" width="228" height="44" rx="7" fill="var(--emerald-soft)" stroke="var(--emerald)" stroke-dasharray="4,3" />
+          <text x="736" y="224" text-anchor="middle" font-size="11" font-weight="700" fill="var(--emerald)">无梯度负反馈更新偏置 b<tspan dy="2" font-size="8">i</tspan></text>
+          <text x="736" y="241" text-anchor="middle" font-size="10" fill="var(--text-secondary)">过载 b<tspan dy="2" font-size="7.5">i</tspan><tspan dy="-2"> ← b</tspan><tspan dy="2" font-size="7.5">i</tspan><tspan dy="-2"> - γ ｜ 欠载 b</tspan><tspan dy="2" font-size="7.5">i</tspan><tspan dy="-2"> ← b</tspan><tspan dy="2" font-size="7.5">i</tspan><tspan dy="-2"> + γ</tspan></text>
+
+          <rect x="622" y="260" width="228" height="32" rx="7" fill="var(--emerald)" />
+          <text x="736" y="280" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFFFF">取消 Aux Loss · 质量与均衡双赢</text>
+        </svg>
+        <div class="diagram-caption">图 3：从硬 Top-K 路由坍缩的马太效应死循环，到 Gumbel-Softmax + STE 可微重参数化与 DeepSeek-V3 无辅助损失动态偏置路由的演进对比。</div>
+      </div>
+
+      <!-- ======================== INTERACTIVE WIDGET 2 ======================== -->
+      <div class="widget-card" id="widget-gumbel">
+        <div class="widget-header">
+          <div class="widget-title">
+            <span>🎲 交互实验 2：Gumbel-Softmax 温度 $\tau$ 采样实验室</span>
+          </div>
+          <span class="widget-badge">5 分支 Logits · 噪声扰动 · 熵演化</span>
+        </div>
+        <p style="font-size:13.8px;color:var(--text-secondary);margin-bottom:10px;">
+          自由调整 5 个专家/分支的 Logits $\alpha_1 \dots \alpha_5$ 和温度 $\tau \in [0.05, 5.00]$，点击“重采样 Gumbel 噪声”观察单次 Gumbel-Softmax 软采样分布如何随 $\tau$ 变化；右侧同步展示 2000 次 Gumbel-Max 蒙特卡洛硬采样频率，直观验证它与理论 Softmax 概率 $\pi_i$ 的严格无偏等价性！
+        </p>
+
+        <div class="btn-group">
+          <button type="button" class="w-btn active" id="btnResampleGumbel">🎲 重采样 Gumbel 噪声</button>
+          <button type="button" class="w-btn" id="btnLowTemp">🔥 低温退火 (τ=0.08)</button>
+          <button type="button" class="w-btn" id="btnHighTemp">🧊 高温探索 (τ=3.0)</button>
+          <button type="button" class="w-btn" id="btnBalancedLogits">⚖️ 均衡 Logits</button>
+          <button type="button" class="w-btn" id="btnResetGumbel">↺ 默认配置</button>
+        </div>
+
+        <div class="control-item" style="margin:12px 0;">
+          <div class="control-label">
+            <span>温度参数 $\tau$（低温 $\to$ 离散 One-Hot，高温 $\to$ 均匀分布）</span>
+            <span class="control-val" id="valTau">0.50</span>
+          </div>
+          <input type="range" id="sliderTau" min="0.05" max="5.00" step="0.05" value="0.50" />
+        </div>
+
+        <div class="controls-grid-5">
+          <div class="control-item">
+            <div class="control-label"><span>分支 A ($\alpha_1$)</span><span class="control-val" id="valL0">2.0</span></div>
+            <input type="range" class="logit-slider" data-idx="0" min="-3.0" max="4.0" step="0.1" value="2.0" />
+          </div>
+          <div class="control-item">
+            <div class="control-label"><span>分支 B ($\alpha_2$)</span><span class="control-val" id="valL1">1.2</span></div>
+            <input type="range" class="logit-slider" data-idx="1" min="-3.0" max="4.0" step="0.1" value="1.2" />
+          </div>
+          <div class="control-item">
+            <div class="control-label"><span>分支 C ($\alpha_3$)</span><span class="control-val" id="valL2">0.5</span></div>
+            <input type="range" class="logit-slider" data-idx="2" min="-3.0" max="4.0" step="0.1" value="0.5" />
+          </div>
+          <div class="control-item">
+            <div class="control-label"><span>分支 D ($\alpha_4$)</span><span class="control-val" id="valL3">-0.3</span></div>
+            <input type="range" class="logit-slider" data-idx="3" min="-3.0" max="4.0" step="0.1" value="-0.3" />
+          </div>
+          <div class="control-item">
+            <div class="control-label"><span>分支 E ($\alpha_5$)</span><span class="control-val" id="valL4">-1.0</span></div>
+            <input type="range" class="logit-slider" data-idx="4" min="-3.0" max="4.0" step="0.1" value="-1.0" />
+          </div>
+        </div>
+
+        <div class="canvas-pair">
+          <div>
+            <canvas id="canvasGumbelBar" class="lab-canvas" height="275"></canvas>
+          </div>
+          <div>
+            <canvas id="canvasGumbelMC" class="lab-canvas" height="275"></canvas>
+          </div>
+        </div>
+
+        <div class="metrics-row">
+          <div class="metric-box">
+            <div class="metric-label">标准 Softmax 熵 $H(\pi)$</div>
+            <div class="metric-num" id="metEntSoft">1.15</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">当前样本熵 $H(\mathbf{y})$</div>
+            <div class="metric-num" id="metEntGumbel">0.42</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">本次胜出分支 &amp; 权重</div>
+            <div class="metric-num" id="metWinner">A (0.89)</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">有效分支数 $e^{H(\mathbf{y})}$</div>
+            <div class="metric-num" id="metEffK">1.52 / 5</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ======================== SECTION 5 ======================== -->
+      <h2 id="sec-quiz"><span class="sec-num">05</span> 深度自测思考题（Mastery Self-Check）</h2>
+      <p>合上推导过程，尝试用严谨的数学直觉和工程视角回答以下 4 道核心问题，然后展开参考解答对照检验。</p>
+
+      <div class="quiz-item">
+        <div class="quiz-q">Q1. 为什么在 LLaMA 等大语言模型中，传统 Magnitude Pruning（按 $|W_{ij}|$ 剪枝）在 50% 稀疏度下会出现困惑度（PPL）雪崩，而 Wanda 仅需 $|W_{ij}| \cdot \|\mathbf{X}_j\|_2$ 就能零再训练维持高精度？SparseGPT 相比 Wanda 又多利用了什么信息？</div>
+        <details>
+          <summary>查看参考解答</summary>
+          <div class="quiz-a">
+            <p><strong>核心原因在于大语言模型的激活异常值（Emergent Outliers）现象</strong>：当模型参数规模突破数十亿后，隐藏层激活的少数固定特征维度会出现比普通维度大 $10\times \sim 100\times$ 的持续高幅值。若对应权重 $|W_{ij}|$ 偏小，Magnitude Pruning 会将其误删，但乘积项 $W_{ij} X_j$ 对输出残差流的贡献其实极大，导致误差剧烈放大。</p>
+            <p><strong>Wanda</strong> 将判据修正为权重幅值与输入列 $L_2$ 范数的乘积 $|W_{ij}|\|\mathbf{X}_j\|_2$，等价于在局部线性重建目标 $\|\mathbf{W}\mathbf{X} - \widehat{\mathbf{W}}\mathbf{X}\|_F^2$ 下对海森矩阵 $\mathbf{H} = 2\mathbf{X}\mathbf{X}^\top$ 取<strong>对角近似</strong>（直接衡量单元素置零引起的输出变化），因此能精准保护异常值通道。</p>
+            <p><strong>SparseGPT</strong> 更进一步，完整利用了海森矩阵 $\mathbf{H}$ 的<strong>非对角元素（不同输入特征间的协方差相关性）</strong>：当某个权重 $w_q$ 被置零后，立即按 $\boldsymbol{\delta}_w = -\frac{w_q}{[\mathbf{H}^{-1}]_{qq}}(\mathbf{H}^{-1})_{:,q}$ 调整同一行中尚未被剪枝的剩余权重，用相关通道的线性组合去“代偿”被删掉的误差，从而在更高稀疏率下仍保持极低重建失真。</p>
+          </div>
+        </details>
+      </div>
+
+      <div class="quiz-item">
+        <div class="quiz-q">Q2. 为什么说“$L_1$ 范数非光滑但依然是凸函数”？既然 $L_1$ 诱导稀疏，为什么不能直接调大 AdamW 的 Weight Decay 来给模型做稀疏化，又该如何把元素级稀疏改造成能直接裁掉 Transformer 整条 Token（4096 维向量）的结构化稀疏？</div>
+        <details>
+          <summary>查看参考解答</summary>
+          <div class="quiz-a">
+            <p><strong>① 凸性 vs 光滑性</strong>：凸性只要求函数图像上任意两点的弦位于曲线上方，即 $\|\theta \mathbf{u} + (1-\theta)\mathbf{v}\|_1 \le \theta \|\mathbf{u}\|_1 + (1-\theta)\|\mathbf{v}\|_1$（由绝对值三角不等式直接保证），完全不要求处处可导。非光滑只是在 $x_i = 0$ 处存在尖角，需要用近端算子（ISTA 软阈值）替代普通梯度下降，但凸性保证了全局最优解的存在性与无局部陷阱性质。</p>
+            <p><strong>② Weight Decay 的本质</strong>：Weight Decay 对应 $L_2$ 收缩，对权重施加的拉力为 $-\lambda w_i$，随 $|w_i| \to 0$ 而同步衰减至 $0$，因此只能把权重整体压成稠密小浮点数，无法在有限步内推入精确的 $0$；调大反而会导致欠拟合。</p>
+            <p><strong>③ 裁掉整条 Token 的改造方案</strong>：将元素级 $L_1$ 升级为 <strong>Group LASSO（$L_{2,1}$ 混合范数）</strong> $\lambda \sum_{t=1}^L \|\mathbf{h}_t\|_2$（组内用 $L_2$ 捆绑，组间用 $L_1$ 竞争，对应的近端算子是块软阈值 $\mathcal{S}_\tau^{\text{group}}(\mathbf{h}_t) = \max(1 - \tau / \|\mathbf{h}_t\|_2, 0)\mathbf{h}_t$，一旦整条向量模长低于 $\tau$ 即整条归零），或者为每条 Token 引入独立的标量路由门控（如 Hard Concrete $L_0$ 门控或 Lightning Indexer Top-$k$ 筛选）。</p>
+          </div>
+        </details>
+      </div>
+
+      <div class="quiz-item">
+        <div class="quiz-q">Q3. 在核磁共振（MRI）压缩感知成像中，一幅 $256 \times 256$ 图像在二维小波基下只需 $s = 2000$ 个系数就能高保真近似。为什么只采集图像左上角区域或仅采低频块无法无损重建，而采用 $k$-space 随机欠采样再求解 LASSO 却能成功？</div>
+        <details>
+          <summary>查看参考解答</summary>
+          <div class="quiz-a">
+            <p>成功重建的充要数学条件是复合传感矩阵 $\mathbf{A} = \mathbf{\Phi}\mathbf{\Psi}$ 满足 <strong>RIP（有限等距性）</strong>，这要求测量基 $\mathbf{\Phi}$ 与信号稀疏基 $\mathbf{\Psi}$ 之间具有<strong>高度非相干性（Incoherence）</strong>——即每次观测都必须把能量弥散到几乎所有稀疏基分量上。</p>
+            <p>若只拍左上角像素，空域采样向量与局部小波基高度相干，对右下角区域的小波系数内积恒为 $0$，存在大量非零稀疏向量落入 $\mathbf{\Phi}$ 的零空间，彻底违背 $(1-\delta_s)\|\boldsymbol{\alpha}\|_2^2 \le \|\mathbf{A}\boldsymbol{\alpha}\|_2^2$；而若只采低频块，所有高频边缘细节被系统性丢弃，重建图会严重模糊。相反，傅里叶频域（$k$-space）的每一个频率点都是全图空间像素的全局加权叠加，与局部化的小波基天然高度非相干；在 $k$-space 随机欠采样 $m = O(s \log^4 n)$ 个点时，能够以极高概率满足 RIP，使 $L_1$ 凸优化精确分离并恢复所有稀疏小波系数。</p>
+          </div>
+        </details>
+      </div>
+
+      <div class="quiz-item">
+        <div class="quiz-q">Q4. 在 MoE 路由或可微架构搜索中，使用 Gumbel-Softmax 时为什么通常要做“温度退火（$\tau$ 由大到小）”？对比传统 Auxiliary Load-Balancing Loss 与 DeepSeek-V3 的 Auxiliary-Loss-Free 策略，后者是如何打破“均衡与精度不可兼得”的僵局的？</div>
+        <details>
+          <summary>查看参考解答</summary>
+          <div class="quiz-a">
+            <p><strong>① 温度退火的权衡逻辑</strong>：在 Gumbel-Softmax 中，温度 $\tau$ 控制了“方差-偏差权衡（Bias-Variance Tradeoff）”。训练初期各分支尚未分化，若直接用极低温度（$\tau \to 0$），梯度方差爆炸且极易快速固化导致路由坍缩；使用较大 $\tau$（如 $2.0 \sim 5.0$）能保持较平缓的概率分布，让所有分支都充分获得梯度与样本。随着各分支能力趋于成熟，再逐步降低 $\tau$ 消除连续松弛带来的偏差，使模型平滑过渡到推理期的硬离散 Top-$K$ 路由。</p>
+            <p><strong>② DeepSeek-V3 打破僵局的关键</strong>：传统 Auxiliary Loss（$\alpha N \sum f_i P_i$）直接向路由器与上游隐层注入额外的均衡梯度，强迫模型把原本不匹配冷门专家的 Token 硬塞过去，导致均衡强度 $\alpha$ 一旦调大就会直接损害语言建模的交叉熵指标。DeepSeek-V3 将<strong>“选路（Routing Selection）”</strong>与<strong>“加权融合（Gating Weighting）”</strong>解耦：仅在 Top-$K$ 竞争阶段加上无梯度的动态负载偏置 $b_i$（过载减 $\gamma$、欠载加 $\gamma$），而在计算专家输出加权和时只用原始无偏置分数 $s_{t,i}$，从而彻底消除了干扰语言建模的辅助梯度，实现了高质量与高硬件利用率双赢。</p>
+          </div>
+        </details>
+      </div>
+
+      <!-- Footer Chapter Navigation -->
+      <nav class="chapter-nav" aria-label="章节导航">
+        <a class="nav-card prev" href="08_大模型算法数学原理全景与深度学习路线.html">
+          <div class="nav-dir">← 系列总纲 / 数学全景</div>
+          <div class="nav-title">第 8 讲：大模型算法数学原理全景与深度学习路线</div>
+        </a>
+        <a class="nav-card next" href="02_强化学习原理_状态估计与最优控制实践.html">
+          <div class="nav-dir">下一讲 →</div>
+          <div class="nav-title">第 2 讲：强化学习原理、状态估计与最优控制实践</div>
+        </a>
+      </nav>
+    </main>
+  </div>
+
+  <!-- Shared Scripts (KaTeX + Theme + TOC + ScrollSpy + Expand All) -->
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"
+          onerror="var s=document.createElement('script');s.src='https://unpkg.com/katex@0.16.11/dist/katex.min.js';document.head.appendChild(s);"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+          onerror="var s=document.createElement('script');s.src='https://unpkg.com/katex@0.16.11/dist/contrib/auto-render.min.js';document.head.appendChild(s);"></script>
+  <script>
+    (function () {
+      // 1. Theme persistence
+      const saved = localStorage.getItem('llm-notes-theme');
+      if (saved === 'dark' || (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+      const themeBtn = document.getElementById('themeToggle');
+      function syncThemeBtn() {
+        if (!themeBtn) return;
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        themeBtn.textContent = isDark ? '☀️ 浅色' : '🌙 深色';
+      }
+      syncThemeBtn();
+      if (themeBtn) {
+        themeBtn.addEventListener('click', () => {
+          const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+          document.documentElement.setAttribute('data-theme', isDark ? 'light' : 'dark');
+          localStorage.setItem('llm-notes-theme', isDark ? 'light' : 'dark');
+          syncThemeBtn();
+          window.dispatchEvent(new Event('themechange'));
+        });
+      }
+      // 2. Mobile sidebar toggle
+      const sidebar = document.getElementById('sidebar');
+      const tocBtn = document.getElementById('mobileTocBtn');
+      if (tocBtn && sidebar) {
+        tocBtn.addEventListener('click', () => sidebar.classList.toggle('open'));
+        sidebar.addEventListener('click', (e) => {
+          if (e.target.tagName === 'A') sidebar.classList.remove('open');
+        });
+      }
+      // 3. Expand / Collapse all derivations
+      const expandBtn = document.getElementById('expandAllBtn');
+      let allExpanded = false;
+      if (expandBtn) {
+        expandBtn.addEventListener('click', () => {
+          allExpanded = !allExpanded;
+          document.querySelectorAll('details.derivation').forEach(d => { d.open = allExpanded; });
+          expandBtn.textContent = allExpanded ? '收起推导' : '展开全部推导';
+        });
+      }
+      // 4. Auto-generate TOC & ScrollSpy
+      const tocList = document.getElementById('tocList');
+      const headings = Array.from(document.querySelectorAll('main.content h2, main.content h3'));
+      if (tocList && headings.length) {
+        headings.forEach((h, idx) => {
+          if (!h.id) h.id = 'sec-' + idx;
+          const li = document.createElement('li');
+          const a = document.createElement('a');
+          a.href = '#' + h.id;
+          a.textContent = h.textContent.replace(/^\d+\.\s*/, '');
+          a.className = 'toc-link ' + (h.tagName === 'H3' ? 'toc-h3' : 'toc-h2');
+          li.appendChild(a);
+          tocList.appendChild(li);
+        });
+        const links = Array.from(tocList.querySelectorAll('a'));
+        const onScroll = () => {
+          const scrollTop = window.scrollY;
+          const docH = document.documentElement.scrollHeight - window.innerHeight;
+          const prog = document.getElementById('progressFill');
+          if (prog && docH > 0) prog.style.width = Math.min(100, (scrollTop / docH) * 100) + '%';
+          let activeIdx = 0;
+          for (let i = 0; i < headings.length; i++) {
+            if (headings[i].getBoundingClientRect().top <= 110) activeIdx = i;
+          }
+          links.forEach((l, i) => l.classList.toggle('active', i === activeIdx));
+        };
+        window.addEventListener('scroll', onScroll, { passive: true });
+        onScroll();
+      }
+      // 5. KaTeX auto-render with safe retry
+      function tryRenderMath(tries) {
+        if (typeof renderMathInElement === 'function') {
+          renderMathInElement(document.body, {
+            delimiters: [
+              { left: '$$', right: '$$', display: true },
+              { left: '$', right: '$', display: false },
+              { left: '\\(', right: '\\)', display: false },
+              { left: '\\[', right: '\\]', display: true }
+            ],
+            throwOnError: false,
+            strict: false
+          });
+        } else if (tries > 0) {
+          setTimeout(() => tryRenderMath(tries - 1), 150);
+        }
+      }
+      window.addEventListener('DOMContentLoaded', () => tryRenderMath(25));
+    })();
+  </script>
+
+  <!-- Interactive Widgets Script -->
+  <script>
+    (function () {
+      // Helper: read current theme CSS variables cleanly
+      function getThemePalette() {
+        const cs = getComputedStyle(document.documentElement);
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        return {
+          isDark,
+          bg: cs.getPropertyValue('--surface-2').trim() || (isDark ? '#1E2530' : '#F3F1EA'),
+          surface: cs.getPropertyValue('--surface').trim() || (isDark ? '#161B22' : '#FFFFFF'),
+          text: cs.getPropertyValue('--text').trim() || (isDark ? '#E6EDF3' : '#1B1F27'),
+          textSec: cs.getPropertyValue('--text-secondary').trim() || (isDark ? '#B1BAC4' : '#4B5565'),
+          muted: cs.getPropertyValue('--text-muted').trim() || (isDark ? '#8B949E' : '#737D8C'),
+          border: cs.getPropertyValue('--border-strong').trim() || (isDark ? '#3D4756' : '#D1CBBF'),
+          grid: cs.getPropertyValue('--border').trim() || (isDark ? '#2B3340' : '#E5E0D5'),
+          accent: cs.getPropertyValue('--accent').trim() || (isDark ? '#818CF8' : '#4F46E5'),
+          teal: cs.getPropertyValue('--teal').trim() || (isDark ? '#2DD4BF' : '#0D9488'),
+          amber: cs.getPropertyValue('--amber').trim() || (isDark ? '#FBBF24' : '#D97706'),
+          rose: cs.getPropertyValue('--rose').trim() || (isDark ? '#FB7185' : '#E11D48'),
+          emerald: cs.getPropertyValue('--emerald').trim() || (isDark ? '#34D399' : '#059669')
+        };
+      }
+
+      // Helper: Setup Retina Canvas
+      function setupCanvas(canvas, cssHeight) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        const rect = canvas.getBoundingClientRect();
+        const w = Math.max(240, rect.width || 380);
+        const h = cssHeight || 270;
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        canvas.style.height = h + 'px';
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { ctx, w, h };
+      }
+
+      // Seeded PRNG for reproducible yet regenerable signals
+      let rngSeed = 42;
+      function rand() {
+        rngSeed = (rngSeed * 1664525 + 1013904223) >>> 0;
+        return rngSeed / 4294967296;
+      }
+      function randn() {
+        const u1 = Math.max(1e-9, rand());
+        const u2 = rand();
+        return Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
+      }
+
+      /* ================================================================
+         WIDGET 1: ISTA / FISTA Soft-Thresholding & Sparse Reconstruction
+         ================================================================ */
+      const M = 9, N = 12;
+      let W = [], xTrue = [], yObs = [], lipL = 2.8;
+      let useFista = true;
+
+      function generateSparseProblem(seed) {
+        if (typeof seed === 'number') rngSeed = seed;
+        // Build M x N tight-frame RIP sensing matrix (orthonormalized rows scaled to exact L = 2.4)
+        W = Array.from({ length: M }, () => Array.from({ length: N }, () => randn()));
+        for (let i = 0; i < M; i++) {
+          for (let p = 0; p < i; p++) {
+            let dot = 0;
+            for (let j = 0; j < N; j++) dot += W[i][j] * W[p][j];
+            for (let j = 0; j < N; j++) W[i][j] -= dot * W[p][j];
+          }
+          let n2 = 0;
+          for (let j = 0; j < N; j++) n2 += W[i][j] * W[i][j];
+          const inv = 1.0 / (Math.sqrt(n2) || 1);
+          for (let j = 0; j < N; j++) W[i][j] *= inv;
+        }
+        const scale = Math.sqrt(2.4);
+        for (let i = 0; i < M; i++) for (let j = 0; j < N; j++) W[i][j] *= scale;
+        lipL = 2.4;
+
+        // Generate 3-sparse true signal in 12D
+        xTrue = new Array(N).fill(0);
+        const indices = Array.from({ length: N }, (_, i) => i);
+        for (let k = 0; k < 3; k++) {
+          const pick = k + Math.floor(rand() * (N - k));
+          const tmp = indices[k]; indices[k] = indices[pick]; indices[pick] = tmp;
+        }
+        const amps = [1.55, -1.25, 1.05];
+        for (let k = 0; k < 3; k++) {
+          const jitter = 0.90 + 0.20 * rand();
+          xTrue[indices[k]] = Math.round(amps[k] * jitter * 100) / 100;
+        }
+        // Compute noisy measurements y = W xTrue + e
+        yObs = new Array(M).fill(0);
+        for (let i = 0; i < M; i++) {
+          let s = 0;
+          for (let j = 0; j < N; j++) s += W[i][j] * xTrue[j];
+          yObs[i] = s + 0.04 * randn();
+        }
+      }
+
+      function softThresh(z, tau) {
+        if (z > tau) return z - tau;
+        if (z < -tau) return z + tau;
+        return 0;
+      }
+
+      function runISTA(lam, eta, iters, fista) {
+        let x = new Array(N).fill(0);
+        let v = new Array(N).fill(0);
+        let t = 1.0;
+        const tau = lam * eta;
+        let diverged = false;
+
+        for (let k = 0; k < iters; k++) {
+          // residual r = W v - y
+          const r = new Array(M).fill(0);
+          for (let i = 0; i < M; i++) {
+            let s = -yObs[i];
+            for (let j = 0; j < N; j++) s += W[i][j] * v[j];
+            r[i] = s;
+          }
+          // grad = W^T r
+          const xNext = new Array(N).fill(0);
+          for (let j = 0; j < N; j++) {
+            let g = 0;
+            for (let i = 0; i < M; i++) g += W[i][j] * r[i];
+            let val = softThresh(v[j] - eta * g, tau);
+            if (!isFinite(val) || Math.abs(val) > 50) {
+              diverged = true;
+              val = Math.max(-50, Math.min(50, isFinite(val) ? val : 50));
+            }
+            xNext[j] = val;
+          }
+          if (fista) {
+            const tNext = 0.5 * (1 + Math.sqrt(1 + 4 * t * t));
+            const mom = (t - 1) / tNext;
+            for (let j = 0; j < N; j++) v[j] = xNext[j] + mom * (xNext[j] - x[j]);
+            t = tNext;
+          } else {
+            for (let j = 0; j < N; j++) v[j] = xNext[j];
+          }
+          x = xNext;
+          if (diverged) break;
+        }
+        return { x, diverged };
+      }
+
+      const sliderLam = document.getElementById('sliderLam');
+      const sliderEta = document.getElementById('sliderEta');
+      const sliderIter = document.getElementById('sliderIter');
+      const canvasThresh = document.getElementById('canvasThresh');
+      const canvasSignal = document.getElementById('canvasSignal');
+
+      function drawISTAWidget() {
+        const pal = getThemePalette();
+        const lam = parseFloat(sliderLam.value);
+        const eta = parseFloat(sliderEta.value);
+        const iters = parseInt(sliderIter.value, 10);
+        const tau = lam * eta;
+        const hardTau = Math.sqrt(2 * tau);
+
+        document.getElementById('valLam').textContent = lam.toFixed(2);
+        document.getElementById('valEta').textContent = eta.toFixed(2);
+        document.getElementById('valIter').textContent = iters;
+
+        // ---- Left Canvas: Soft vs Hard Thresholding Curves ----
+        {
+          const { ctx, w, h } = setupCanvas(canvasThresh, 270);
+          ctx.fillStyle = pal.bg;
+          ctx.fillRect(0, 0, w, h);
+
+          const padL = 38, padR = 16, padT = 32, padB = 30;
+          const pw = w - padL - padR, ph = h - padT - padB;
+          const zMax = 1.6;
+          const toX = z => padL + ((z + zMax) / (2 * zMax)) * pw;
+          const toY = y => padT + ((zMax - y) / (2 * zMax)) * ph;
+
+          // Title
+          ctx.fillStyle = pal.text;
+          ctx.font = '600 12px "PingFang SC", sans-serif';
+          ctx.fillText('软阈值 S_τ(z) vs 硬阈值 H(z)', padL, 19);
+
+          // Dead zone band [-tau, +tau]
+          const dzLeft = Math.max(padL, toX(-tau));
+          const dzRight = Math.min(padL + pw, toX(tau));
+          ctx.fillStyle = pal.isDark ? 'rgba(129,140,248,0.14)' : 'rgba(79,70,229,0.09)';
+          ctx.fillRect(dzLeft, padT, Math.max(0, dzRight - dzLeft), ph);
+
+          // Grid & Axes
+          ctx.strokeStyle = pal.grid;
+          ctx.lineWidth = 1;
+          for (const v of [-1, 0, 1]) {
+            ctx.beginPath(); ctx.moveTo(padL, toY(v)); ctx.lineTo(padL + pw, toY(v)); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(toX(v), padT); ctx.lineTo(toX(v), padT + ph); ctx.stroke();
+          }
+          ctx.strokeStyle = pal.border;
+          ctx.lineWidth = 1.3;
+          ctx.beginPath(); ctx.moveTo(padL, toY(0)); ctx.lineTo(padL + pw, toY(0)); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(toX(0), padT); ctx.lineTo(toX(0), padT + ph); ctx.stroke();
+
+          // Identity line y = z
+          ctx.strokeStyle = pal.muted;
+          ctx.lineWidth = 1.2;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(toX(-zMax), toY(-zMax));
+          ctx.lineTo(toX(zMax), toY(zMax));
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Hard-thresholding curve (L0 proximal)
+          const ht = Math.min(zMax, hardTau);
+          ctx.strokeStyle = pal.amber;
+          ctx.lineWidth = 1.9;
+          ctx.beginPath();
+          ctx.moveTo(toX(-zMax), toY(-zMax)); ctx.lineTo(toX(-ht), toY(-ht));
+          ctx.moveTo(toX(-ht), toY(0)); ctx.lineTo(toX(ht), toY(0));
+          ctx.moveTo(toX(ht), toY(ht)); ctx.lineTo(toX(zMax), toY(zMax));
+          ctx.stroke();
+          // Vertical jump markers for hard threshold
+          if (ht > 0.01 && ht < zMax) {
+            ctx.setLineDash([2, 2]);
+            ctx.beginPath();
+            ctx.moveTo(toX(ht), toY(0)); ctx.lineTo(toX(ht), toY(ht));
+            ctx.moveTo(toX(-ht), toY(0)); ctx.lineTo(toX(-ht), toY(-ht));
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+
+          // Soft-thresholding curve (L1 proximal)
+          ctx.strokeStyle = pal.accent;
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          for (let i = 0; i <= 160; i++) {
+            const z = -zMax + (2 * zMax * i) / 160;
+            const y = softThresh(z, tau);
+            const px = toX(z), py = toY(y);
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+
+          // Axis labels & Legend
+          ctx.fillStyle = pal.muted;
+          ctx.font = '10.5px "JetBrains Mono", monospace';
+          ctx.fillText('z', padL + pw - 8, toY(0) - 5);
+          ctx.fillText('0', toX(0) + 4, toY(0) + 12);
+          ctx.fillText('死区 [-τ, τ]', Math.max(padL + 2, toX(0) - 34), padT + 13);
+
+          // Legend bottom
+          ctx.font = '11px "PingFang SC", sans-serif';
+          ctx.fillStyle = pal.accent; ctx.fillRect(padL, h - 16, 12, 3);
+          ctx.fillStyle = pal.textSec; ctx.fillText('L1 软阈值(连续)', padL + 16, h - 11);
+          ctx.fillStyle = pal.amber; ctx.fillRect(padL + 112, h - 16, 12, 3);
+          ctx.fillStyle = pal.textSec; ctx.fillText('L0 硬阈值(跳变)', padL + 128, h - 11);
+        }
+
+        // ---- Right Canvas: 12D Sparse Signal Reconstruction ----
+        const { x: xHat, diverged } = runISTA(lam, eta, iters, useFista);
+        let l0Count = 0, mse = 0;
+        for (let j = 0; j < N; j++) {
+          if (Math.abs(xHat[j]) > 1e-3) l0Count++;
+          const diff = xHat[j] - xTrue[j];
+          mse += diff * diff;
+        }
+        mse /= N;
+        const stab = eta * lipL;
+
+        {
+          const { ctx, w, h } = setupCanvas(canvasSignal, 270);
+          ctx.fillStyle = pal.bg;
+          ctx.fillRect(0, 0, w, h);
+
+          const padL = 40, padR = 14, padT = 32, padB = 34;
+          const pw = w - padL - padR, ph = h - padT - padB;
+          const maxAmp = Math.max(2.0, ...xTrue.map(Math.abs), ...xHat.map(v => Math.min(4.0, Math.abs(v)))) * 1.12;
+          const toY = v => padT + ((maxAmp - Math.max(-maxAmp, Math.min(maxAmp, v))) / (2 * maxAmp)) * ph;
+          const zeroY = toY(0);
+
+          ctx.fillStyle = pal.text;
+          ctx.font = '600 12px "PingFang SC", sans-serif';
+          ctx.fillText('12 维稀疏信号重建：真值 x* (虚框) vs 估计 x̂ (实柱)', padL, 19);
+
+          // Horizontal grid
+          ctx.strokeStyle = pal.grid;
+          ctx.lineWidth = 1;
+          for (const g of [-1, 0, 1]) {
+            const gy = toY(g);
+            if (gy > padT && gy < padT + ph) {
+              ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(padL + pw, gy); ctx.stroke();
+              ctx.fillStyle = pal.muted;
+              ctx.font = '10px "JetBrains Mono", monospace';
+              ctx.fillText(g.toFixed(0), 14, gy + 3);
+            }
+          }
+          ctx.strokeStyle = pal.border;
+          ctx.lineWidth = 1.3;
+          ctx.beginPath(); ctx.moveTo(padL, zeroY); ctx.lineTo(padL + pw, zeroY); ctx.stroke();
+
+          const slotW = pw / N;
+          const barW = Math.max(10, slotW * 0.56);
+
+          for (let j = 0; j < N; j++) {
+            const cx = padL + slotW * (j + 0.5);
+            // True signal outline bar
+            if (Math.abs(xTrue[j]) > 1e-4) {
+              const ty = toY(xTrue[j]);
+              const top = Math.min(zeroY, ty);
+              const bh = Math.abs(ty - zeroY);
+              ctx.fillStyle = pal.isDark ? 'rgba(52,211,153,0.18)' : 'rgba(5,150,105,0.14)';
+              ctx.strokeStyle = pal.emerald;
+              ctx.lineWidth = 1.8;
+              ctx.setLineDash([3, 2]);
+              ctx.fillRect(cx - barW * 0.62, top, barW * 1.24, bh);
+              ctx.strokeRect(cx - barW * 0.62, top, barW * 1.24, bh);
+              ctx.setLineDash([]);
+            }
+            // Reconstructed bar
+            const hv = xHat[j];
+            if (Math.abs(hv) > 1e-3) {
+              const hy = toY(hv);
+              const top = Math.min(zeroY, hy);
+              const bh = Math.max(2, Math.abs(hy - zeroY));
+              ctx.fillStyle = diverged ? pal.rose : (Math.abs(xTrue[j]) > 1e-4 ? pal.accent : pal.amber);
+              ctx.fillRect(cx - barW * 0.38, top, barW * 0.76, bh);
+            } else {
+              // Exact zero dot
+              ctx.fillStyle = pal.muted;
+              ctx.beginPath();
+              ctx.arc(cx, zeroY, 2.5, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            // Index label
+            ctx.fillStyle = pal.muted;
+            ctx.font = '10px "JetBrains Mono", monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText('x' + (j + 1), cx, h - 18);
+          }
+          ctx.textAlign = 'left';
+
+          // Legend bottom
+          ctx.font = '10.5px "PingFang SC", sans-serif';
+          ctx.strokeStyle = pal.emerald; ctx.setLineDash([2, 2]);
+          ctx.strokeRect(padL, h - 12, 10, 7); ctx.setLineDash([]);
+          ctx.fillStyle = pal.textSec; ctx.fillText('真值 x*', padL + 14, h - 5);
+
+          ctx.fillStyle = pal.accent; ctx.fillRect(padL + 66, h - 12, 10, 7);
+          ctx.fillStyle = pal.textSec; ctx.fillText('命中非零', padL + 80, h - 5);
+
+          ctx.fillStyle = pal.amber; ctx.fillRect(padL + 142, h - 12, 10, 7);
+          ctx.fillStyle = pal.textSec; ctx.fillText('伪非零噪声', padL + 156, h - 5);
+
+          if (diverged || stab > 1.0) {
+            ctx.fillStyle = pal.rose;
+            ctx.font = '700 11px "PingFang SC", sans-serif';
+            ctx.fillText('⚠ 步长超界 ηL > 1，迭代发散！', padL + pw - 168, padT + 14);
+          }
+        }
+
+        // Metrics update
+        const l0El = document.getElementById('metL0');
+        l0El.textContent = l0Count + ' / ' + N;
+        l0El.className = 'metric-num ' + (l0Count === 3 ? 'ok' : '');
+
+        const mseEl = document.getElementById('metMse');
+        mseEl.textContent = diverged ? '发散!' : mse.toFixed(4);
+        mseEl.className = 'metric-num ' + (diverged ? 'warn' : (mse < 0.02 ? 'ok' : ''));
+
+        document.getElementById('metTau').textContent = tau.toFixed(3);
+
+        const stabEl = document.getElementById('metStab');
+        stabEl.textContent = stab.toFixed(2) + (stab > 1 ? ' (不稳)' : ' (稳定)');
+        stabEl.className = 'metric-num ' + (stab > 1 ? 'warn' : 'ok');
+      }
+
+      document.getElementById('istaModeBtn').addEventListener('click', function () {
+        useFista = !useFista;
+        this.textContent = useFista ? '算法：FISTA（加速）' : '算法：ISTA（标准）';
+        this.classList.toggle('active', useFista);
+        drawISTAWidget();
+      });
+      document.getElementById('istaNewSigBtn').addEventListener('click', () => {
+        generateSparseProblem();
+        drawISTAWidget();
+      });
+      document.getElementById('istaResetBtn').addEventListener('click', () => {
+        sliderLam.value = '0.18';
+        sliderEta.value = '0.28';
+        sliderIter.value = '60';
+        useFista = true;
+        const mb = document.getElementById('istaModeBtn');
+        mb.textContent = '算法：FISTA（加速）';
+        mb.classList.add('active');
+        generateSparseProblem(13);
+        drawISTAWidget();
+      });
+      [sliderLam, sliderEta, sliderIter].forEach(el => el.addEventListener('input', drawISTAWidget));
+
+      /* ================================================================
+         WIDGET 2: Gumbel-Softmax Temperature Sampling Laboratory
+         ================================================================ */
+      const branchNames = ['A', 'B', 'C', 'D', 'E'];
+      let logits = [2.0, 1.2, 0.5, -0.3, -1.0];
+      let gumbelNoise = [0, 0, 0, 0, 0];
+      const sliderTau = document.getElementById('sliderTau');
+      const logitSliders = Array.from(document.querySelectorAll('.logit-slider'));
+      const canvasGumbelBar = document.getElementById('canvasGumbelBar');
+      const canvasGumbelMC = document.getElementById('canvasGumbelMC');
+
+      function sampleGumbelArray(k) {
+        const arr = [];
+        for (let i = 0; i < k; i++) {
+          const u = Math.min(1 - 1e-9, Math.max(1e-9, Math.random()));
+          arr.push(-Math.log(-Math.log(u)));
+        }
+        return arr;
+      }
+
+      function softmax(arr) {
+        const m = Math.max(...arr);
+        const exps = arr.map(v => Math.exp(v - m));
+        const s = exps.reduce((a, b) => a + b, 0);
+        return exps.map(v => v / s);
+      }
+
+      function entropy(probs) {
+        let h = 0;
+        for (const p of probs) if (p > 1e-12) h -= p * Math.log(p);
+        return h;
+      }
+
+      function resampleGumbel() {
+        gumbelNoise = sampleGumbelArray(5);
+      }
+
+      function drawGumbelWidget() {
+        const pal = getThemePalette();
+        const tau = parseFloat(sliderTau.value);
+        document.getElementById('valTau').textContent = tau.toFixed(2);
+        logitSliders.forEach((sl, i) => {
+          logits[i] = parseFloat(sl.value);
+          document.getElementById('valL' + i).textContent = logits[i].toFixed(1);
+        });
+
+        const pi = softmax(logits);
+        const yGumbel = softmax(logits.map((a, i) => (a + gumbelNoise[i]) / tau));
+
+        // Winner
+        let winIdx = 0;
+        for (let i = 1; i < 5; i++) if (yGumbel[i] > yGumbel[winIdx]) winIdx = i;
+
+        // ---- Left Canvas: Standard Softmax vs Single Gumbel-Softmax Sample ----
+        {
+          const { ctx, w, h } = setupCanvas(canvasGumbelBar, 275);
+          ctx.fillStyle = pal.bg;
+          ctx.fillRect(0, 0, w, h);
+
+          const padL = 38, padR = 14, padT = 36, padB = 46;
+          const pw = w - padL - padR, ph = h - padT - padB;
+          const toY = p => padT + (1 - p) * ph;
+
+          ctx.fillStyle = pal.text;
+          ctx.font = '600 12px "PingFang SC", sans-serif';
+          ctx.fillText('标准 Softmax π_i vs 单次 Gumbel-Softmax y_i(τ)', padL, 20);
+
+          // Grid lines 0, 0.25, 0.5, 0.75, 1.0
+          ctx.strokeStyle = pal.grid;
+          ctx.lineWidth = 1;
+          ctx.font = '10px "JetBrains Mono", monospace';
+          for (const tick of [0, 0.25, 0.5, 0.75, 1.0]) {
+            const gy = toY(tick);
+            ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(padL + pw, gy); ctx.stroke();
+            ctx.fillStyle = pal.muted;
+            ctx.fillText(tick.toFixed(2), 6, gy + 3);
+          }
+
+          const slotW = pw / 5;
+          const barW = Math.min(26, slotW * 0.34);
+
+          for (let i = 0; i < 5; i++) {
+            const cx = padL + slotW * (i + 0.5);
+            // Softmax bar (left)
+            const sy = toY(pi[i]);
+            ctx.fillStyle = pal.isDark ? 'rgba(148,163,184,0.45)' : 'rgba(100,116,139,0.38)';
+            ctx.fillRect(cx - barW - 2, sy, barW, toY(0) - sy);
+
+            // Gumbel-Softmax bar (right)
+            const gy = toY(yGumbel[i]);
+            ctx.fillStyle = i === winIdx ? pal.accent : pal.teal;
+            ctx.fillRect(cx + 2, gy, barW, toY(0) - gy);
+
+            // Value above Gumbel bar
+            ctx.fillStyle = i === winIdx ? pal.accent : pal.textSec;
+            ctx.font = '600 10px "JetBrains Mono", monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText(yGumbel[i].toFixed(2), cx + 2 + barW / 2, Math.max(padT + 9, gy - 4));
+
+            // Branch label & Gumbel noise value
+            ctx.fillStyle = pal.text;
+            ctx.font = '700 11.5px "PingFang SC", sans-serif';
+            ctx.fillText('分支 ' + branchNames[i], cx, h - 28);
+            ctx.fillStyle = pal.muted;
+            ctx.font = '9.5px "JetBrains Mono", monospace';
+            ctx.fillText('g=' + (gumbelNoise[i] >= 0 ? '+' : '') + gumbelNoise[i].toFixed(1), cx, h - 14);
+          }
+          ctx.textAlign = 'left';
+
+          // Legend
+          ctx.font = '10.5px "PingFang SC", sans-serif';
+          ctx.fillStyle = pal.isDark ? 'rgba(148,163,184,0.55)' : 'rgba(100,116,139,0.45)';
+          ctx.fillRect(padL, padT - 10, 10, 7);
+          ctx.fillStyle = pal.textSec; ctx.fillText('标准 Softmax π', padL + 14, padT - 3);
+
+          ctx.fillStyle = pal.accent; ctx.fillRect(padL + 108, padT - 10, 10, 7);
+          ctx.fillStyle = pal.textSec; ctx.fillText('Gumbel-Softmax (胜出高亮)', padL + 122, padT - 3);
+        }
+
+        // ---- Right Canvas: 2000-trial Monte Carlo Gumbel-Max Verification ----
+        const trials = 2000;
+        const counts = [0, 0, 0, 0, 0];
+        for (let t = 0; t < trials; t++) {
+          let bestI = 0, bestV = -Infinity;
+          for (let i = 0; i < 5; i++) {
+            const u = Math.min(1 - 1e-9, Math.max(1e-9, Math.random()));
+            const v = logits[i] - Math.log(-Math.log(u));
+            if (v > bestV) { bestV = v; bestI = i; }
+          }
+          counts[bestI]++;
+        }
+        const empFreq = counts.map(c => c / trials);
+
+        {
+          const { ctx, w, h } = setupCanvas(canvasGumbelMC, 275);
+          ctx.fillStyle = pal.bg;
+          ctx.fillRect(0, 0, w, h);
+
+          const padL = 38, padR = 14, padT = 36, padB = 46;
+          const pw = w - padL - padR, ph = h - padT - padB;
+          const toY = p => padT + (1 - p) * ph;
+
+          ctx.fillStyle = pal.text;
+          ctx.font = '600 12px "PingFang SC", sans-serif';
+          ctx.fillText('2000 次 Gumbel-Max 采样频率 vs 理论 Softmax 概率', padL, 20);
+
+          ctx.strokeStyle = pal.grid;
+          ctx.lineWidth = 1;
+          ctx.font = '10px "JetBrains Mono", monospace';
+          for (const tick of [0, 0.25, 0.5, 0.75, 1.0]) {
+            const gy = toY(tick);
+            ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(padL + pw, gy); ctx.stroke();
+            ctx.fillStyle = pal.muted;
+            ctx.fillText(tick.toFixed(2), 6, gy + 3);
+          }
+
+          const slotW = pw / 5;
+          const barW = Math.min(28, slotW * 0.48);
+
+          for (let i = 0; i < 5; i++) {
+            const cx = padL + slotW * (i + 0.5);
+            // Empirical frequency bar
+            const ey = toY(empFreq[i]);
+            ctx.fillStyle = pal.emerald;
+            ctx.fillRect(cx - barW / 2, ey, barW, toY(0) - ey);
+
+            // Theoretical probability horizontal diamond/marker
+            const py = toY(pi[i]);
+            ctx.strokeStyle = pal.amber;
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.moveTo(cx - barW * 0.72, py);
+            ctx.lineTo(cx + barW * 0.72, py);
+            ctx.stroke();
+
+            ctx.fillStyle = pal.amber;
+            ctx.beginPath();
+            ctx.arc(cx, py, 3.8, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = pal.textSec;
+            ctx.font = '9.5px "JetBrains Mono", monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText((empFreq[i] * 100).toFixed(1) + '%', cx, Math.max(padT + 9, Math.min(ey, py) - 6));
+
+            ctx.fillStyle = pal.text;
+            ctx.font = '700 11.5px "PingFang SC", sans-serif';
+            ctx.fillText('分支 ' + branchNames[i], cx, h - 28);
+            ctx.fillStyle = pal.muted;
+            ctx.font = '9.5px "JetBrains Mono", monospace';
+            ctx.fillText('π=' + (pi[i] * 100).toFixed(1) + '%', cx, h - 14);
+          }
+          ctx.textAlign = 'left';
+
+          ctx.font = '10.5px "PingFang SC", sans-serif';
+          ctx.fillStyle = pal.emerald; ctx.fillRect(padL, padT - 10, 10, 7);
+          ctx.fillStyle = pal.textSec; ctx.fillText('蒙特卡洛硬采样频率', padL + 14, padT - 3);
+
+          ctx.fillStyle = pal.amber; ctx.fillRect(padL + 130, padT - 8, 12, 3);
+          ctx.fillStyle = pal.textSec; ctx.fillText('理论 π_i（严格吻合）', padL + 146, padT - 3);
+        }
+
+        // Metrics update
+        const hPi = entropy(pi);
+        const hY = entropy(yGumbel);
+        document.getElementById('metEntSoft').textContent = hPi.toFixed(2) + ' nats';
+        document.getElementById('metEntGumbel').textContent = hY.toFixed(2) + ' nats';
+        document.getElementById('metWinner').textContent = branchNames[winIdx] + ' (' + yGumbel[winIdx].toFixed(2) + ')';
+        document.getElementById('metEffK').textContent = Math.exp(hY).toFixed(2) + ' / 5';
+      }
+
+      document.getElementById('btnResampleGumbel').addEventListener('click', () => {
+        resampleGumbel();
+        drawGumbelWidget();
+      });
+      document.getElementById('btnLowTemp').addEventListener('click', () => {
+        sliderTau.value = '0.08';
+        drawGumbelWidget();
+      });
+      document.getElementById('btnHighTemp').addEventListener('click', () => {
+        sliderTau.value = '3.00';
+        drawGumbelWidget();
+      });
+      document.getElementById('btnBalancedLogits').addEventListener('click', () => {
+        const vals = [0.5, 0.5, 0.5, 0.5, 0.5];
+        logitSliders.forEach((sl, i) => sl.value = vals[i].toFixed(1));
+        resampleGumbel();
+        drawGumbelWidget();
+      });
+      document.getElementById('btnResetGumbel').addEventListener('click', () => {
+        const vals = [2.0, 1.2, 0.5, -0.3, -1.0];
+        logitSliders.forEach((sl, i) => sl.value = vals[i].toFixed(1));
+        sliderTau.value = '0.50';
+        resampleGumbel();
+        drawGumbelWidget();
+      });
+      sliderTau.addEventListener('input', drawGumbelWidget);
+      logitSliders.forEach(sl => sl.addEventListener('input', drawGumbelWidget));
+
+      // Initialize both widgets & hook responsive / theme events
+      generateSparseProblem(13);
+      resampleGumbel();
+
+      function redrawAll() {
+        drawISTAWidget();
+        drawGumbelWidget();
+      }
+      window.addEventListener('DOMContentLoaded', redrawAll);
+      window.addEventListener('themechange', redrawAll);
+      let resizeTimer = null;
+      window.addEventListener('resize', () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(redrawAll, 80);
+      });
+    })();
+  </script>
+</body>
+</html>
